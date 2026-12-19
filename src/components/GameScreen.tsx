@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   CircleSlash,
   Flag,
+  HelpCircle,
   Music,
   RotateCcw,
   Volume2,
@@ -30,6 +31,7 @@ interface GameScreenProps {
   musicEnabled: boolean;
   onToggleSound: () => void;
   onToggleMusic: () => void;
+  onOpenRules: () => void;
   onRecordTurn: (combo: ComboType) => void;
   onAdvanceTurn: () => void;
   onUndo: () => void;
@@ -57,6 +59,7 @@ export function GameScreen({
   musicEnabled,
   onToggleSound,
   onToggleMusic,
+  onOpenRules,
   onRecordTurn,
   onAdvanceTurn,
   onUndo,
@@ -138,14 +141,14 @@ export function GameScreen({
     <div className="h-[100dvh] w-full overflow-hidden pastel-canvas flex flex-col">
       <div className="flex-1 min-h-0 w-full max-w-xl lg:max-w-4xl mx-auto px-3.5 sm:px-5 safe-pt safe-pb flex flex-col gap-2.5 sm:gap-3.5">
         {/* Top HUD Bar */}
-        <header className="shrink-0 h-12 flex items-center justify-between gap-2">
-          <div className="flex items-baseline gap-2 min-w-0">
-            <span className="font-display font-extrabold text-xl sm:text-2xl text-[#3A2E35] tabular-nums whitespace-nowrap">
+        <header className="shrink-0 h-12 flex items-center justify-between gap-1.5">
+          <div className="flex items-baseline gap-1.5 min-w-0">
+            <span className="font-display font-extrabold text-lg sm:text-2xl text-[#3A2E35] tabular-nums whitespace-nowrap">
               Runda {round}
             </span>
             {players.length > 1 && (
               <>
-                <span className="text-[#C7B3BC] text-sm" aria-hidden="true">
+                <span className="text-[#C7B3BC] text-xs sm:text-sm" aria-hidden="true">
                   ·
                 </span>
                 <span className="text-xs sm:text-sm font-bold text-[#7A6770] tabular-nums whitespace-nowrap">
@@ -155,7 +158,18 @@ export function GameScreen({
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                playTapSound(soundEnabled);
+                onOpenRules();
+              }}
+              aria-label="Instrukcja gry"
+              className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white/85 border border-[#EFE0E5] flex items-center justify-center text-[#6B5761] hover:bg-white active:scale-95 transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A97]"
+            >
+              <HelpCircle className="w-4 h-4 sm:w-5 sm:h-5" />
+            </button>
             <button
               type="button"
               onClick={onToggleMusic}
@@ -180,9 +194,9 @@ export function GameScreen({
             <button
               type="button"
               onClick={handleFinishClick}
-              className="h-10 sm:h-11 px-3.5 rounded-xl bg-white/90 border border-[#EEDCE3] hover:bg-white text-[#5E4A54] text-xs sm:text-sm font-extrabold flex items-center gap-1.5 whitespace-nowrap active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A97]"
+              className="h-10 sm:h-11 px-2.5 sm:px-3.5 rounded-xl bg-white/90 border border-[#EEDCE3] hover:bg-white text-[#5E4A54] text-xs sm:text-sm font-extrabold flex items-center gap-1 whitespace-nowrap active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A97]"
             >
-              <Flag className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#E05A97]" />
+              <Flag className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#E05A97] shrink-0" />
               <span>Zakończ</span>
             </button>
           </div>

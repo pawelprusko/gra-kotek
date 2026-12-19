@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Play, Volume2, VolumeX } from 'lucide-react';
+import { Check, HelpCircle, Play, Volume2, VolumeX } from 'lucide-react';
 import { CatAvatar } from './CatAvatar';
 import {
   ACCENT_ORDER,
@@ -16,6 +16,7 @@ interface SetupScreenProps {
   players: Player[];
   soundEnabled: boolean;
   onToggleSound: () => void;
+  onOpenRules: () => void;
   onChangeCount: (count: number) => void;
   onUpdatePlayer: (index: number, patch: Partial<Pick<Player, 'name' | 'color' | 'cat'>>) => void;
   onStartGame: () => void;
@@ -26,6 +27,7 @@ export function SetupScreen({
   players,
   soundEnabled,
   onToggleSound,
+  onOpenRules,
   onChangeCount,
   onUpdatePlayer,
   onStartGame,
@@ -64,11 +66,21 @@ export function SetupScreen({
       <div className="flex-1 min-h-0 w-full max-w-xl lg:max-w-3xl mx-auto px-4 safe-pt safe-pb flex flex-col gap-2.5 sm:gap-4 justify-between">
         {/* Top bar */}
         <header className="flex items-center justify-between shrink-0 h-12 sm:h-14">
-          <div className="w-11" aria-hidden="true" />
+          <button
+            type="button"
+            onClick={() => {
+              playTapSound(soundEnabled);
+              onOpenRules();
+            }}
+            aria-label="Instrukcja gry"
+            className="w-11 h-11 rounded-2xl bg-white/80 border border-[#F0DFE5] flex items-center justify-center text-[#6B5761] hover:bg-white active:scale-95 transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A97]"
+          >
+            <HelpCircle className="w-5 h-5" />
+          </button>
           <div className="flex items-center gap-2">
             <CatAvatar style="bow" color="rose" className="w-9 h-9 sm:w-10 sm:h-10 shrink-0" />
             <h1 className="font-display font-extrabold text-2xl sm:text-3xl tracking-tight text-[#3A2E35] whitespace-nowrap">
-              Słodki Kotek
+              Kotek Gules
             </h1>
           </div>
           <button

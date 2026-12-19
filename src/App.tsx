@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { SetupScreen } from './components/SetupScreen';
 import { GameScreen } from './components/GameScreen';
 import { SummaryScreen } from './components/SummaryScreen';
+import { SplashScreen } from './components/SplashScreen';
+import { RulesModal } from './components/RulesModal';
 import {
   COMBO_META,
   createDefaultPlayers,
@@ -114,6 +116,12 @@ export default function App() {
   const [history, setHistory] = useState<TurnRecord[]>(initial.history);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(initial.soundEnabled);
   const [musicEnabled, setMusicEnabled] = useState<boolean>(initial.musicEnabled);
+  const [showSplash, setShowSplash] = useState<boolean>(true);
+  const [showRules, setShowRules] = useState<boolean>(false);
+
+  const handleSplashDone = useCallback(() => {
+    setShowSplash(false);
+  }, []);
 
   useEffect(() => {
     const stateToSave: PersistedState = {
@@ -133,9 +141,9 @@ export default function App() {
     }
   }, [screen, playerCount, players, currentPlayerIndex, round, history, soundEnabled, musicEnabled]);
 
-  // Run cheerful background music only during active play when sound & music are enabled
+  // Run cheerful background music only during active play after splash finishes
   useEffect(() => {
-    const shouldPlay = screen === 'PLAYING' && soundEnabled && musicEnabled;
+    const shouldPlay = !showSplash && screen === 'PLAYING' && soundEnabled && musicEnabled;
 
     const syncVisibility = () => {
       if (document.hidden) {
@@ -165,7 +173,7 @@ export default function App() {
       document.removeEventListener('visibilitychange', syncVisibility);
       window.removeEventListener('pointerdown', handleFirstGesture);
     };
-  }, [screen, soundEnabled, musicEnabled]);
+  }, [showSplash, screen, soundEnabled, musicEnabled]);
 
   useEffect(() => {
     return () => {
@@ -298,47 +306,58 @@ export default function App() {
     setScreen('SETUP');
   };
 
-  if (screen === 'SETUP') {
+  if (showSplash) {
+    const splashPlayer = players[0];
     return (
-      <SetupScreen
-        playerCount={playerCount}
-        players={players}
-        soundEnabled={soundEnabled}
-        onToggleSound={handleToggleSound}
-        onChangeCount={handleChangeCount}
-        onUpdatePlayer={handleUpdatePlayer}
-        onStartGame={handleStartGame}
-      />
-    );
-  }
-
-  if (screen === 'SUMMARY') {
-    return (
-      <SummaryScreen
-        players={activePlayers}
-        round={round}
-        soundEnabled={soundEnabled}
-        onPlayAgain={handlePlayAgain}
-        onResumeGame={handleResumeGame}
-        onEditPlayers={handleEditPlayers}
+      <SplashScreen
+        cat={splashPlayer?.cat ?? 'bow'}
+        color={splashPlayer?.color ?? 'rose'}
+        onDone={handleSplashDone}
       />
     );
   }
 
   return (
-    <GameScreen
-      players={activePlayers}
-      currentPlayerIndex={currentPlayerIndex}
-      round={round}
-      canUndo={history.length > 0}
-      soundEnabled={soundEnabled}
-      musicEnabled={musicEnabled}
-      onToggleSound={handleToggleSound}
-      onToggleMusic={handleToggleMusic}
-      onRecordTurn={handleRecordTurn}
-      onAdvanceTurn={handleAdvanceTurn}
-      onUndo={handleUndo}
-      onFinishGame={handleFinishGame}
-    />
+    <>
+      {screen === 'SETUP' ? (
+        <SetupScreen
+          playerCount={playerCount}
+          players={players}
+          soundEnabled={soundEnabled}
+          onToggleSound={handleToggleSound}
+          onOpenRules={() => setShowRules(true)}
+          onChangeCount={handleChangeCount}
+          onUpdatePlayer={handleUpdatePlayer}
+          onStartGame={handleStartGame}
+        />
+      ) : screen === 'SUMMARY' ? (
+        <SummaryScreen
+          players={activePlayers}
+          round={round}
+          soundEnabled={soundEnabled}
+          onPlayAgain={handlePlayAgain}
+          onResumeGame={handleResumeGame}
+          onEditPlayers={handleEditPlayers}
+        />
+      ) : (
+        <GameScreen
+          players={activePlayers}
+          currentPlayerIndex={currentPlayerIndex}
+          round={round}
+          canUndo={history.length > 0}
+          soundEnabled={soundEnabled}
+          musicEnabled={musicEnabled}
+          onToggleSound={handleToggleSound}
+          onToggleMusic={handleToggleMusic}
+          onOpenRules={() => setShowRules(true)}
+          onRecordTurn={handleRecordTurn}
+          onAdvanceTurn={handleAdvanceTurn}
+          onUndo={handleUndo}
+          onFinishGame={handleFinishGame}
+        />
+      )}
+
+      {showRules && <RulesModal onClose={() => setShowRules(false)} />}
+    </>
   );
 }
