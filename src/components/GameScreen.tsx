@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   CircleSlash,
   Flag,
+  Music,
   RotateCcw,
   Volume2,
   VolumeX,
@@ -26,7 +27,9 @@ interface GameScreenProps {
   round: number;
   canUndo: boolean;
   soundEnabled: boolean;
+  musicEnabled: boolean;
   onToggleSound: () => void;
+  onToggleMusic: () => void;
   onRecordTurn: (combo: ComboType) => void;
   onAdvanceTurn: () => void;
   onUndo: () => void;
@@ -51,7 +54,9 @@ export function GameScreen({
   round,
   canUndo,
   soundEnabled,
+  musicEnabled,
   onToggleSound,
+  onToggleMusic,
   onRecordTurn,
   onAdvanceTurn,
   onUndo,
@@ -150,11 +155,24 @@ export function GameScreen({
             )}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onToggleMusic}
+              aria-label={musicEnabled && soundEnabled ? 'Wyłącz muzykę' : 'Włącz muzykę'}
+              aria-pressed={musicEnabled && soundEnabled}
+              className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl border flex items-center justify-center active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A97] ${
+                musicEnabled && soundEnabled
+                  ? 'bg-[#FDF2F7] border-[#F5B5D2] text-[#C94682]'
+                  : 'bg-white/85 border-[#EFE0E5] text-[#9A8790] hover:bg-white'
+              }`}
+            >
+              <Music className="w-4 h-4 sm:w-5 sm:h-5" />
+            </button>
             <button
               type="button"
               onClick={onToggleSound}
-              aria-label={soundEnabled ? 'Wycisz dźwięk' : 'Włącz dźwięk'}
+              aria-label={soundEnabled ? 'Wycisz dźwięki' : 'Włącz dźwięki'}
               className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white/85 border border-[#EFE0E5] flex items-center justify-center text-[#6B5761] hover:bg-white active:scale-95 transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A97]"
             >
               {soundEnabled ? <Volume2 className="w-4 h-4 sm:w-5 sm:h-5" /> : <VolumeX className="w-4 h-4 sm:w-5 sm:h-5" />}

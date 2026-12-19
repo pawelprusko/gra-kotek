@@ -119,6 +119,7 @@ export interface PersistedState {
   round: number;
   history: TurnRecord[];
   soundEnabled: boolean;
+  musicEnabled: boolean;
 }
 
 export function createDefaultPlayers(count: number): Player[] {
