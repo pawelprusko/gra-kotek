@@ -56,9 +56,9 @@ export function PWAInstallButton() {
       <button
         type="button"
         onClick={handleInstall}
-        className="min-h-[40px] px-3 rounded-xl bg-white/90 border border-[#F0DFE5] hover:bg-white text-[#5C4A53] text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A97]"
+        className="min-h-[42px] px-3 rounded-xl bg-white/90 border border-[#E3E0D6] hover:bg-white text-[#263038] text-sm font-extrabold flex items-center gap-1.5 whitespace-nowrap active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2A8C82]"
       >
-        <Download className="w-3.5 h-3.5 text-[#E05A97]" />
+        <Download className="w-4 h-4 text-[#2A8C82]" />
         <span>Zainstaluj</span>
       </button>
     );
@@ -70,43 +70,43 @@ export function PWAInstallButton() {
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className="min-h-[40px] px-3 rounded-xl bg-white/90 border border-[#F0DFE5] hover:bg-white text-[#5C4A53] text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A97]"
+          className="min-h-[42px] px-3 rounded-xl bg-white/90 border border-[#E3E0D6] hover:bg-white text-[#263038] text-sm font-extrabold flex items-center gap-1.5 whitespace-nowrap active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2A8C82]"
         >
-          <Download className="w-3.5 h-3.5 text-[#E05A97]" />
+          <Download className="w-4 h-4 text-[#2A8C82]" />
           <span>Na ekran</span>
         </button>
 
         {showIOSGuide && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#3A2E35]/35 backdrop-blur-[2px]"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#263038]/35 backdrop-blur-[2px]"
             onClick={() => setShowIOSGuide(false)}
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-xs bg-white rounded-3xl border-2 border-[#F3DCE6] p-5 shadow-xl animate-modal-spring"
+              className="w-full max-w-xs bg-white rounded-3xl border-2 border-[#E3E0D6] p-5 shadow-xl animate-modal-spring"
             >
               <div className="flex items-center justify-between mb-2">
-                <h3 className="font-display font-extrabold text-xl text-[#3A2E35]">
+                <h3 className="font-display font-extrabold text-xl text-[#263038]">
                   Dodaj na ekran
                 </h3>
                 <button
                   type="button"
                   onClick={() => setShowIOSGuide(false)}
                   aria-label="Zamknij"
-                  className="w-9 h-9 rounded-xl bg-[#FAF6F8] flex items-center justify-center text-[#6B5761]"
+                  className="w-10 h-10 rounded-xl bg-[#F4F2EC] flex items-center justify-center text-[#3D4A54] cursor-pointer"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-5 h-5" />
                 </button>
               </div>
-              <p className="text-sm font-semibold text-[#5C4A53] leading-relaxed">
-                1. Dotknij ikony <Share className="inline w-4 h-4 text-[#E05A97] mx-0.5" /> <strong>Udostępnij</strong> w Safari.
+              <p className="text-base font-semibold text-[#3D4A54] leading-[1.4]">
+                1. Dotknij <Share className="inline w-4 h-4 text-[#2A8C82] mx-0.5" /> <strong>Udostępnij</strong> w Safari.
                 <br />
-                2. Wybierz <strong>Dodaj do ekranu początkowego</strong>, aby grać na pełnym ekranie.
+                2. Wybierz <strong>Dodaj do ekranu</strong>.
               </p>
               <button
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
-                className="mt-4 w-full h-11 rounded-2xl bg-[#E05A97] text-white font-display font-extrabold text-base cursor-pointer"
+                className="mt-4 w-full h-12 rounded-2xl bg-[#2A8C82] hover:bg-[#22736B] text-white font-display font-extrabold text-lg cursor-pointer"
               >
                 Rozumiem
               </button>

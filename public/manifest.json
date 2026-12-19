@@ -2,13 +2,13 @@
   "id": "/",
   "name": "Kocie Oczka",
   "short_name": "Kocie Oczka",
-  "description": "Pastelowa gra kostkowa dla dzieci 6+ i całych rodzin z liczeniem punktów na żywo.",
+  "description": "Rodzinna gra 4 kostkami dla dzieci 6+ z liczeniem punktów na żywo.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "theme_color": "#FFF7F9",
-  "background_color": "#FFF7F9",
+  "theme_color": "#FAF7F0",
+  "background_color": "#FAF7F0",
   "lang": "pl",
   "icons": [
     {

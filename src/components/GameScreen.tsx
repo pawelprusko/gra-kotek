@@ -107,7 +107,15 @@ function useAnimatedNumber(target: number) {
   return display;
 }
 
-function AnimatedScore({ value, className, style }: { value: number; className: string; style?: React.CSSProperties }) {
+function AnimatedScore({
+  value,
+  className,
+  style,
+}: {
+  value: number;
+  className: string;
+  style?: React.CSSProperties;
+}) {
   const shown = useAnimatedNumber(value);
   return (
     <span style={style} className={className}>
@@ -154,7 +162,7 @@ export function GameScreen({
     };
   }, []);
 
-  // Detect leader change for crown hop + royal chime
+  // Detect leader change for crown hop + chime
   useEffect(() => {
     const key = leaderIds.join(',');
     if (key !== prevLeadersRef.current) {
@@ -173,7 +181,7 @@ export function GameScreen({
     }
   }, [pendingChallenge]);
 
-  // Play magical glissando when surprise modal opens
+  // Play gentle glissando when surprise modal opens
   useEffect(() => {
     if (pendingSurprise) {
       playSurpriseOpen();
@@ -185,7 +193,7 @@ export function GameScreen({
   const nextPlayerIndex = (currentPlayerIndex + 1) % players.length;
   const nextPlayer = players[nextPlayerIndex];
 
-  // Dynamic descending ranking for top bar (does NOT change turn order!)
+  // Dynamic descending ranking for top bar (turn order never changes!)
   const rankedPlayers = [...players].sort((a, b) => {
     if (b.score !== a.score) return b.score - a.score;
     return players.findIndex((p) => p.id === a.id) - players.findIndex((p) => p.id === b.id);
@@ -196,7 +204,10 @@ export function GameScreen({
   const rankOrderKey = rankedPlayers.map((p) => p.id).join(',');
 
   useLayoutEffect(() => {
-    if (typeof window === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (
+      typeof window === 'undefined' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
       return;
     }
 
@@ -215,7 +226,7 @@ export function GameScreen({
 
       el.style.transition = 'none';
       el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
-      el.getBoundingClientRect(); // force reflow
+      el.getBoundingClientRect();
       el.style.transition = 'transform 400ms cubic-bezier(0.22, 1, 0.36, 1)';
       el.style.transform = 'translate3d(0, 0, 0)';
     });
@@ -244,13 +255,12 @@ export function GameScreen({
       setScoreFlash({
         playerId: currentPlayer.id,
         label: result.isJackpot ? `+${result.totalEarned}!` : `+${result.totalEarned}`,
-        accent: result.isJackpot ? '#D49A1A' : palette.accent,
+        accent: result.isJackpot ? '#C98A18' : palette.accent,
         key: flashCounterRef.current,
       });
     }
 
     if (result.hasSurprise) {
-      // Surprise modal takes over right away; no temporary feedback needed
       return;
     }
 
@@ -282,7 +292,7 @@ export function GameScreen({
       setScoreFlash({
         playerId: currentPlayer.id,
         label: '+1',
-        accent: '#D49A1A',
+        accent: '#C98A18',
         key: flashCounterRef.current,
       });
     } else {
@@ -302,7 +312,7 @@ export function GameScreen({
     setScoreFlash({
       playerId: currentPlayer.id,
       label: '★',
-      accent: '#D49A1A',
+      accent: '#C98A18',
       key: flashCounterRef.current,
     });
     onAcceptSurprise();
@@ -331,27 +341,25 @@ export function GameScreen({
   const isLargeCrew = players.length >= 5;
 
   return (
-    <div className="h-[100dvh] w-full overflow-hidden pastel-canvas flex flex-col">
+    <div className="h-[100dvh] w-full overflow-hidden calm-canvas flex flex-col">
       <ConfettiCanvas activeKey={confettiKey} />
 
-      <div className="flex-1 min-h-0 w-full max-w-xl lg:max-w-4xl mx-auto px-3 sm:px-5 safe-pt safe-pb flex flex-col gap-2 sm:gap-3">
+      <div className="flex-1 min-h-0 w-full max-w-xl lg:max-w-4xl mx-auto px-2.5 sm:px-5 safe-pt safe-pb flex flex-col gap-2 sm:gap-2.5">
         {/* Top HUD Bar */}
-        <header className="shrink-0 h-11 flex items-center justify-between gap-1.5">
-          <div className="flex items-baseline gap-1.5 min-w-0">
-            <span className="font-display font-extrabold text-lg sm:text-2xl text-[#3A2E35] tabular-nums whitespace-nowrap">
-              Runda {round}/{totalRounds}
-            </span>
-          </div>
+        <header className="shrink-0 h-11 sm:h-12 flex items-center justify-between gap-1.5">
+          <span className="font-display font-extrabold text-xl sm:text-2xl text-[#263038] tabular-nums whitespace-nowrap">
+            Runda {round}/{totalRounds}
+          </span>
 
-          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             {canUndo && (
               <button
                 type="button"
                 onClick={handleUndo}
                 aria-label="Cofnij ostatni ruch"
-                className="h-9 sm:h-10 px-2 sm:px-2.5 rounded-xl bg-white/85 border border-[#EFE0E5] hover:bg-white text-[#6B5761] text-xs font-extrabold flex items-center gap-1 active:scale-90 transition-transform cursor-pointer"
+                className="min-w-[40px] h-10 sm:h-11 px-2.5 rounded-xl bg-white/90 border border-[#E3E0D6] hover:bg-white text-[#263038] text-sm font-extrabold flex items-center justify-center gap-1 active:scale-90 transition-transform cursor-pointer"
               >
-                <RotateCcw className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <RotateCcw className="w-4 h-4 sm:w-5 sm:h-5" />
                 <span className="hidden sm:inline">Cofnij</span>
               </button>
             )}
@@ -372,19 +380,19 @@ export function GameScreen({
                 setShowFinishConfirm(true);
               }}
               aria-label="Zakończ grę"
-              className="h-9 sm:h-10 px-2 sm:px-3 rounded-xl bg-white/90 border border-[#EEDCE3] hover:bg-white text-[#5E4A54] text-xs font-extrabold flex items-center gap-1 whitespace-nowrap active:scale-90 transition-all cursor-pointer"
+              className="min-w-[40px] h-10 sm:h-11 px-2.5 rounded-xl bg-white/90 border border-[#E3E0D6] hover:bg-white text-[#263038] text-sm font-extrabold flex items-center justify-center gap-1 whitespace-nowrap active:scale-90 transition-all cursor-pointer"
             >
-              <Flag className="w-3.5 h-3.5 text-[#E05A97] shrink-0" />
+              <Flag className="w-4 h-4 sm:w-5 sm:h-5 text-[#2A8C82] shrink-0" />
               <span className="hidden sm:inline">Zakończ</span>
             </button>
           </div>
         </header>
 
         {/* Dynamic Ranked Scoreboard */}
-        <section aria-label="Ranking graczy" className="shrink-0">
+        <section aria-label="Wyniki graczy" className="shrink-0">
           {isLargeCrew ? (
-            /* Horizontal scroll strip for 5-8 players with leader on the left */
-            <div className="flex items-stretch gap-2 overflow-x-auto no-scrollbar pb-0.5 snap-x">
+            /* Horizontal scroll strip for 5-8 players with leader first */
+            <div className="flex items-stretch gap-2 overflow-x-auto no-scrollbar py-1 snap-x">
               {rankedPlayers.map((player) => {
                 const pPal = ACCENT_PALETTES[player.color];
                 const isLeader = leaderIds.includes(player.id) && player.score > 0;
@@ -400,39 +408,52 @@ export function GameScreen({
                     }}
                     style={{
                       backgroundColor: isCurrent ? pPal.soft : '#FFFFFF',
-                      borderColor: isLeader ? '#E6B229' : isCurrent ? pPal.accent : '#EFE0E5',
-                      boxShadow: isLeader ? '0 0 0 2px rgba(243,210,107,0.35)' : undefined,
+                      borderColor: isLeader ? '#E8A828' : isCurrent ? pPal.accent : '#E3E0D6',
+                      boxShadow: isLeader ? '0 0 0 2px rgba(244,192,74,0.32)' : undefined,
                     }}
-                    className="relative shrink-0 w-[108px] snap-start rounded-2xl border-2 px-2 py-1.5 flex items-center gap-1.5 transition-colors duration-300 ease-out"
+                    className="relative shrink-0 w-[132px] snap-start rounded-2xl border-2 px-2 py-1.5 flex items-center gap-2 transition-colors duration-300 ease-out"
                   >
                     {isLeader && (
                       <span
                         key={`crown-${crownHopKey}-${player.id}`}
-                        className="absolute -top-2 -left-1.5 w-5 h-5 rounded-full bg-[#FFE082] border border-[#D49A1A] flex items-center justify-center animate-crown-hop"
-                        aria-label="Lider"
+                        className="absolute -top-2.5 -left-1.5 px-1.5 h-5 rounded-full bg-[#FFE082] border border-[#D49A1A] flex items-center gap-0.5 text-sm font-extrabold text-[#7D5508] animate-crown-hop"
+                        aria-label="Pierwsze miejsce"
                       >
-                        <Crown className="w-3 h-3 fill-[#D49A1A] text-[#9E6E15]" />
+                        <Crown className="w-3.5 h-3.5 fill-[#E8A828] text-[#805506]" />
+                        <span>#1</span>
                       </span>
                     )}
-                    <CatAvatar style={player.cat} color={player.color} className="w-8 h-8 shrink-0" />
+                    <CatAvatar
+                      style={player.cat}
+                      color={player.color}
+                      className="w-11 h-11 shrink-0"
+                    />
                     <div className="min-w-0 flex-1">
-                      <p className="text-[11px] font-extrabold text-[#3A2E35] truncate leading-tight">
+                      <p className="text-sm font-extrabold text-[#263038] truncate leading-tight">
                         {player.name}
                       </p>
-                      <div className="flex items-baseline gap-0.5 leading-none mt-0.5">
+                      <div className="flex items-baseline gap-1 leading-none mt-0.5">
                         <AnimatedScore
                           value={player.score}
-                          style={{ color: isCurrent ? pPal.text : '#3A2E35' }}
-                          className={`font-display font-extrabold text-lg tabular-nums ${
+                          style={{ color: isCurrent ? pPal.text : '#263038' }}
+                          className={`font-display font-extrabold text-[28px] tabular-nums leading-none ${
                             isFlashing ? 'animate-score-bump' : ''
                           }`}
                         />
-                        {isLeader && (
-                          <span className="text-[9px] font-extrabold text-[#A8740B] ml-0.5">#1</span>
+                        {isCurrent && (
+                          <span
+                            style={{ color: pPal.text }}
+                            className="text-sm font-extrabold leading-none"
+                          >
+                            •
+                          </span>
                         )}
                       </div>
                       {isCurrent && (
-                        <p style={{ color: pPal.text }} className="text-[9px] font-extrabold leading-none mt-0.5">
+                        <p
+                          style={{ color: pPal.text }}
+                          className="text-sm font-extrabold leading-none mt-0.5"
+                        >
                           Teraz
                         </p>
                       )}
@@ -442,7 +463,7 @@ export function GameScreen({
                       <span
                         key={`f-${scoreFlash.key}`}
                         style={{ color: scoreFlash.accent }}
-                        className="pointer-events-none absolute -top-4 right-1 font-display font-extrabold text-sm animate-float-up"
+                        className="pointer-events-none absolute -top-4 right-1 font-display font-extrabold text-base animate-float-up"
                       >
                         {scoreFlash.label}
                       </span>
@@ -454,7 +475,7 @@ export function GameScreen({
           ) : (
             /* 1-4 players grid */
             <div
-              className={`grid gap-1.5 sm:gap-2.5 ${
+              className={`grid gap-2 sm:gap-2.5 pt-1 ${
                 players.length === 1
                   ? 'grid-cols-1'
                   : players.length === 2
@@ -478,74 +499,70 @@ export function GameScreen({
                       else rankCardRefs.current.delete(player.id);
                     }}
                     style={{
-                      backgroundColor: isCurrent ? pPal.soft : 'rgba(255,255,255,0.9)',
-                      borderColor: isLeader ? '#E6B229' : isCurrent ? pPal.accent : '#EFE0E5',
+                      backgroundColor: isCurrent ? pPal.soft : 'rgba(255,255,255,0.94)',
+                      borderColor: isLeader ? '#E8A828' : isCurrent ? pPal.accent : '#E3E0D6',
                       boxShadow: isLeader
-                        ? '0 0 0 2px rgba(243,210,107,0.38), 0 6px 14px -10px rgba(212,154,26,0.45)'
+                        ? '0 0 0 2px rgba(244,192,74,0.34), 0 6px 14px -10px rgba(201,138,24,0.42)'
                         : isCurrent
-                        ? '0 6px 16px -10px rgba(90,50,70,0.22)'
+                        ? '0 6px 16px -10px rgba(38,48,56,0.2)'
                         : undefined,
                     }}
                     className={`relative rounded-2xl border-2 transition-colors duration-300 ease-out flex items-center justify-between gap-1.5 ${
                       players.length === 3
-                        ? 'flex-col justify-center px-1.5 py-1.5 text-center sm:flex-row sm:text-left sm:px-3 sm:py-2'
-                        : 'px-2.5 sm:px-3.5 py-1.5 sm:py-2'
+                        ? 'flex-col justify-center px-1.5 py-2 text-center sm:flex-row sm:text-left sm:px-3 sm:py-2'
+                        : 'px-2 sm:px-3.5 py-1.5 sm:py-2'
                     }`}
                   >
                     {isLeader && (
                       <span
                         key={`crown-${crownHopKey}-${player.id}`}
-                        className="absolute -top-2.5 -left-1.5 px-1.5 h-5 rounded-full bg-[#FFE082] border border-[#D49A1A] flex items-center gap-0.5 text-[10px] font-extrabold text-[#7D5508] animate-crown-hop shadow-xs"
+                        className="absolute -top-3 -left-1.5 px-2 h-6 rounded-full bg-[#FFE082] border border-[#D49A1A] flex items-center gap-0.5 text-sm font-extrabold text-[#7D5508] animate-crown-hop shadow-xs"
                       >
-                        <Crown className="w-3 h-3 fill-[#D49A1A] text-[#9E6E15]" />
+                        <Crown className="w-3.5 h-3.5 fill-[#E8A828] text-[#805506]" />
                         <span>#1</span>
                       </span>
                     )}
 
                     <div
                       className={`flex items-center gap-1.5 min-w-0 ${
-                        players.length === 3 ? 'flex-col sm:flex-row gap-0.5 sm:gap-2' : ''
+                        players.length === 3 ? 'flex-col sm:flex-row gap-1 sm:gap-2' : ''
                       }`}
                     >
                       <CatAvatar
                         style={player.cat}
                         color={player.color}
-                        className={`shrink-0 ${
-                          players.length === 1
-                            ? 'w-11 h-11 sm:w-13 sm:h-13'
-                            : players.length === 4
-                            ? 'w-8 h-8 sm:w-10 sm:h-10'
-                            : 'w-9 h-9 sm:w-11 sm:h-11'
-                        }`}
+                        className="shrink-0 w-11 h-11 sm:w-12 sm:h-12"
                       />
                       <div className="min-w-0">
-                        <p className="text-xs sm:text-sm font-extrabold text-[#3A2E35] truncate leading-tight">
+                        <p className="text-sm sm:text-base font-extrabold text-[#263038] truncate leading-tight">
                           {player.name}
                         </p>
-                        <p
-                          style={{ color: isCurrent ? pPal.text : '#96838C' }}
-                          className="text-[10px] sm:text-xs font-bold leading-tight whitespace-nowrap"
-                        >
-                          {isCurrent ? 'Teraz' : `${player.turnsPlayed} rz.`}
-                        </p>
+                        {isCurrent && (
+                          <p
+                            style={{ color: pPal.text }}
+                            className="text-sm font-extrabold leading-tight whitespace-nowrap"
+                          >
+                            Teraz
+                          </p>
+                        )}
                       </div>
                     </div>
 
                     <div className="relative shrink-0 flex items-baseline gap-0.5">
                       <AnimatedScore
                         value={player.score}
-                        style={{ color: isCurrent ? pPal.text : '#3A2E35' }}
-                        className={`font-display font-extrabold tabular-nums leading-none ${
-                          players.length === 1 ? 'text-3xl sm:text-4xl' : 'text-2xl sm:text-3xl'
-                        } ${isFlashing ? 'animate-score-bump' : ''}`}
+                        style={{ color: isCurrent ? pPal.text : '#263038' }}
+                        className={`font-display font-extrabold tabular-nums leading-none text-[28px] sm:text-[32px] ${
+                          isFlashing ? 'animate-score-bump' : ''
+                        }`}
                       />
-                      <span className="text-[10px] font-bold text-[#96838C]">pkt</span>
+                      <span className="text-sm font-bold text-[#5A6770]">pkt</span>
 
                       {isFlashing && (
                         <span
                           key={`f-${scoreFlash.key}`}
                           style={{ color: scoreFlash.accent }}
-                          className="pointer-events-none absolute -top-5 right-0 font-display font-extrabold text-sm sm:text-base tabular-nums animate-float-up"
+                          className="pointer-events-none absolute -top-5 right-0 font-display font-extrabold text-base tabular-nums animate-float-up"
                         >
                           {scoreFlash.label}
                         </span>
@@ -558,45 +575,42 @@ export function GameScreen({
           )}
         </section>
 
-        {/* Active Turn Card (immutable order!) */}
+        {/* Active Turn Board */}
         <main
           style={{ borderColor: palette.border }}
-          className="flex-1 min-h-0 bg-white rounded-3xl border-2 p-3 sm:p-4 flex flex-col gap-2 sm:gap-2.5 shadow-[0_12px_28px_-14px_rgba(140,86,112,0.18)]"
+          className="flex-1 min-h-0 bg-white rounded-3xl border-2 p-2.5 sm:p-4 flex flex-col gap-2 sm:gap-2.5 shadow-[0_12px_28px_-14px_rgba(38,48,56,0.16)]"
         >
-          {/* Fixed Active Turn Banner */}
+          {/* Active Turn Banner */}
           <div
             key={`turn-${currentPlayer.id}-${round}`}
             style={{ backgroundColor: palette.soft, borderColor: palette.border }}
             className="shrink-0 rounded-2xl border px-3 py-1.5 sm:py-2 flex items-center justify-between gap-2 animate-banner-slide"
           >
-            <div className="flex items-center gap-2 min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0">
               <CatAvatar
                 style={currentPlayer.cat}
                 color={currentPlayer.color}
-                className="w-9 h-9 sm:w-10 sm:h-10 shrink-0"
+                className="w-11 h-11 sm:w-12 sm:h-12 shrink-0"
               />
               <div className="min-w-0">
-                <p className="font-display font-extrabold text-base sm:text-lg text-[#3A2E35] truncate leading-tight">
+                <p className="font-display font-extrabold text-lg sm:text-xl text-[#263038] truncate leading-tight">
                   Kolej: {currentPlayer.name}
                 </p>
                 {players.length > 1 && (
-                  <p style={{ color: palette.text }} className="text-[11px] font-bold leading-none">
-                    Następny: {nextPlayer.name}
+                  <p
+                    style={{ color: palette.text }}
+                    className="text-sm sm:text-base font-bold leading-tight truncate"
+                  >
+                    Potem: {nextPlayer.name}
                   </p>
                 )}
               </div>
             </div>
-            <span
-              style={{ color: palette.text }}
-              className="text-[11px] font-extrabold whitespace-nowrap shrink-0"
-            >
-              Wybierz wynik
-            </span>
           </div>
 
           {feedback ? (
             /* Quick joyful feedback state */
-            <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-2 animate-pop-in text-center px-2">
+            <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-2.5 animate-pop-in text-center px-2">
               <div
                 className={
                   feedback.isJackpot
@@ -609,14 +623,14 @@ export function GameScreen({
                 <CatAvatar
                   style={feedback.player.cat}
                   color={feedback.player.color}
-                  className="w-20 h-20 sm:w-24 sm:h-24"
+                  className="w-24 h-24 sm:w-28 sm:h-28"
                 />
               </div>
 
               {feedback.isJackpot && (
-                <div className="px-3.5 py-1 rounded-full bg-[#FFF6D1] border-2 border-[#E6B229] text-[#8A6008] font-display font-extrabold text-base sm:text-lg flex items-center gap-1.5 animate-gold-pulse">
-                  <Sparkles className="w-4 h-4 text-[#D49A1A]" />
-                  <span>Koci Jackpot: +{JACKPOT_BONUS} pkt extra!</span>
+                <div className="px-4 py-1.5 rounded-full bg-[#FFF8E6] border-2 border-[#E8A828] text-[#805506] font-display font-extrabold text-lg sm:text-xl flex items-center gap-1.5 animate-gold-pulse">
+                  <Sparkles className="w-5 h-5 text-[#C98A18]" />
+                  <span>Koci bonus: +{JACKPOT_BONUS} pkt!</span>
                 </div>
               )}
 
@@ -624,17 +638,17 @@ export function GameScreen({
                 style={{
                   color:
                     feedback.combo === 'none'
-                      ? '#6D5A63'
+                      ? '#5A6770'
                       : feedback.isJackpot
-                      ? '#D49A1A'
+                      ? '#C98A18'
                       : palette.accent,
                 }}
-                className="font-display font-extrabold text-4xl sm:text-5xl tabular-nums leading-none"
+                className="font-display font-extrabold text-5xl sm:text-6xl tabular-nums leading-none"
               >
                 {feedback.combo === 'none' ? '0 pkt' : `+${feedback.totalEarned} pkt`}
               </p>
 
-              <p className="text-sm font-bold text-[#7D6973]">
+              <p className="text-base sm:text-lg font-bold text-[#3D4A54]">
                 {feedback.player.name} ·{' '}
                 {feedback.combo === 'none' ? 'brak pary' : COMBO_META[feedback.combo].label}
               </p>
@@ -648,20 +662,27 @@ export function GameScreen({
                   type="button"
                   onClick={() => handleComboChoice('pair', false)}
                   style={{ backgroundColor: palette.soft, borderColor: palette.border }}
-                  className="rounded-tl-2xl rounded-tr-2xl rounded-bl-2xl rounded-br-[52px] sm:rounded-br-[60px] border-2 p-2 pb-5 pr-5 sm:p-3 flex flex-col items-center justify-center gap-1.5 active:scale-[0.97] hover:brightness-[0.98] transition-all cursor-pointer"
+                  className="rounded-tl-2xl rounded-tr-2xl rounded-bl-2xl rounded-br-[56px] sm:rounded-br-[64px] border-2 px-2 py-2 pb-7 pr-4 sm:p-3 flex flex-col items-center justify-center gap-1.5 active:scale-[0.97] hover:brightness-[0.98] transition-all cursor-pointer"
                 >
                   <MiniDiceCluster
                     count={2}
                     value={COMBO_META.pair.sampleDie}
-                    accent={palette.accent}
-                    border={palette.border}
-                    sizeClass="w-7 h-7 sm:w-9 sm:h-9"
+                    sizeClass="w-9 h-9 sm:w-10 sm:h-10"
                   />
-                  <p className="font-display font-extrabold text-2xl sm:text-3xl text-[#3A2E35] leading-none">
+                  <p className="font-display font-extrabold text-[22px] sm:text-2xl text-[#263038] leading-none">
                     Para
                   </p>
-                  <p style={{ color: palette.text }} className="text-[11px] sm:text-xs font-extrabold leading-none">
-                    2 takie same · +2 pkt
+                  <p
+                    style={{ color: palette.text }}
+                    className="text-base font-bold leading-tight text-center"
+                  >
+                    2 takie same
+                  </p>
+                  <p
+                    style={{ color: palette.text }}
+                    className="text-base font-extrabold leading-none tabular-nums"
+                  >
+                    +2 pkt
                   </p>
                 </button>
 
@@ -670,79 +691,91 @@ export function GameScreen({
                   type="button"
                   onClick={() => handleComboChoice('triple', false)}
                   style={{ backgroundColor: palette.soft, borderColor: palette.border }}
-                  className="rounded-tr-2xl rounded-tl-2xl rounded-br-2xl rounded-bl-[52px] sm:rounded-bl-[60px] border-2 p-2 pb-5 pl-5 sm:p-3 flex flex-col items-center justify-center gap-1.5 active:scale-[0.97] hover:brightness-[0.98] transition-all cursor-pointer"
+                  className="rounded-tr-2xl rounded-tl-2xl rounded-br-2xl rounded-bl-[56px] sm:rounded-bl-[64px] border-2 px-2 py-2 pb-7 pl-4 sm:p-3 flex flex-col items-center justify-center gap-1.5 active:scale-[0.97] hover:brightness-[0.98] transition-all cursor-pointer"
                 >
                   <MiniDiceCluster
                     count={3}
                     value={COMBO_META.triple.sampleDie}
-                    accent={palette.accent}
-                    border={palette.border}
-                    sizeClass="w-6 h-6 sm:w-8 sm:h-8"
+                    sizeClass="w-8 h-8 sm:w-9 sm:h-9"
                   />
-                  <p className="font-display font-extrabold text-2xl sm:text-3xl text-[#3A2E35] leading-none">
+                  <p className="font-display font-extrabold text-[22px] sm:text-2xl text-[#263038] leading-none">
                     Trójka
                   </p>
-                  <p style={{ color: palette.text }} className="text-[11px] sm:text-xs font-extrabold leading-none">
-                    3 takie same · +3 pkt
+                  <p
+                    style={{ color: palette.text }}
+                    className="text-base font-bold leading-tight text-center"
+                  >
+                    3 takie same
+                  </p>
+                  <p
+                    style={{ color: palette.text }}
+                    className="text-base font-extrabold leading-none tabular-nums"
+                  >
+                    +3 pkt
                   </p>
                 </button>
 
-                {/* Bottom-Left: CZWÓRKA */}
+                {/* Bottom-Left: CZWÓRKA (clean bright neutral surface with subtle gold border + 2x2 dice) */}
                 <button
                   type="button"
                   onClick={() => handleComboChoice('quad', false)}
-                  style={{ backgroundColor: palette.softStrong, borderColor: palette.accent }}
-                  className="rounded-bl-2xl rounded-tl-2xl rounded-br-2xl rounded-tr-[52px] sm:rounded-tr-[60px] border-2 p-2 pt-5 pr-5 sm:p-3 flex flex-col items-center justify-center gap-1.5 active:scale-[0.97] hover:brightness-[0.98] transition-all cursor-pointer"
+                  className="rounded-bl-2xl rounded-tl-2xl rounded-br-2xl rounded-tr-[56px] sm:rounded-tr-[64px] border-2 border-[#E8A828] bg-[#FFFDF8] hover:bg-[#FFF8E6] px-2 py-2 pt-7 pr-4 sm:p-3 flex flex-col items-center justify-center gap-1 active:scale-[0.97] transition-all cursor-pointer"
                 >
                   <MiniDiceCluster
                     count={4}
                     value={COMBO_META.quad.sampleDie}
-                    accent={palette.accent}
-                    border={palette.border}
-                    sizeClass="w-6 h-6 sm:w-7 sm:h-7"
+                    grid2x2
+                    sizeClass="w-8 h-8 sm:w-9 sm:h-9"
                   />
-                  <p className="font-display font-extrabold text-2xl sm:text-3xl text-[#3A2E35] leading-none">
+                  <p className="font-display font-extrabold text-[22px] sm:text-2xl text-[#263038] leading-none">
                     Czwórka
                   </p>
-                  <p style={{ color: palette.text }} className="text-[11px] sm:text-xs font-extrabold leading-none">
-                    4 takie same · +4 (+2)
+                  <p className="text-base font-bold text-[#3D4A54] leading-tight text-center">
+                    4 takie same
                   </p>
+                  <div className="flex flex-wrap items-center justify-center gap-1.5 leading-none">
+                    <span className="text-base font-extrabold text-[#263038] tabular-nums">
+                      +4 pkt
+                    </span>
+                    <span className="px-2 py-0.5 rounded-lg bg-[#FFF2C6] border border-[#EFC968] text-sm font-extrabold text-[#805506] tabular-nums">
+                      +{JACKPOT_BONUS} bonus
+                    </span>
+                  </div>
                 </button>
 
                 {/* Bottom-Right: BRAK PARY */}
                 <button
                   type="button"
                   onClick={() => handleComboChoice('none', false)}
-                  className="rounded-br-2xl rounded-bl-2xl rounded-tr-2xl rounded-tl-[52px] sm:rounded-tl-[60px] border-2 border-[#E6DBE0] bg-[#FAF7F8] hover:bg-[#F2EBEE] p-2 pt-5 pl-5 sm:p-3 flex flex-col items-center justify-center gap-1.5 active:scale-[0.97] transition-all cursor-pointer"
+                  className="rounded-br-2xl rounded-bl-2xl rounded-tr-2xl rounded-tl-[56px] sm:rounded-tl-[64px] border-2 border-[#E0DDD4] bg-[#F7F5F0] hover:bg-[#EFECE4] px-2 py-2 pt-7 pl-4 sm:p-3 flex flex-col items-center justify-center gap-1.5 active:scale-[0.97] transition-all cursor-pointer"
                 >
-                  <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white border-2 border-[#DFD2D7] flex items-center justify-center text-[#8B7680]">
-                    <CircleSlash className="w-4 h-4 sm:w-5 sm:h-5" />
+                  <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-white border-2 border-[#D4D0C6] flex items-center justify-center text-[#5A6770]">
+                    <CircleSlash className="w-5 h-5 sm:w-6 sm:h-6" />
                   </span>
-                  <p className="font-display font-extrabold text-xl sm:text-2xl text-[#5E4D56] leading-none">
+                  <p className="font-display font-extrabold text-[22px] sm:text-2xl text-[#3D4A54] leading-none text-center">
                     Brak pary
                   </p>
-                  <p className="text-[11px] sm:text-xs font-bold text-[#94808A] leading-none">
+                  <p className="text-base font-bold text-[#5A6770] leading-none tabular-nums">
                     0 pkt
                   </p>
                 </button>
               </div>
 
-              {/* Centered large circular "2 PARY" medallion button */}
+              {/* Centered circular "2 PARY" amber medallion button */}
               <button
                 type="button"
                 onClick={() => {
                   playClick();
                   setShowTwoPairs(true);
                 }}
-                aria-label="2 PARY — dogrywka"
-                className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-[88px] h-[88px] sm:w-[98px] sm:h-[98px] rounded-full bg-gradient-to-br from-[#FFF3C4] via-[#FFE082] to-[#F7C948] border-[4px] border-white ring-2 ring-[#E6B229] flex flex-col items-center justify-center text-[#6E4906] animate-gold-pulse active:scale-90 transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#E05A97]"
+                aria-label="2 PARY — 4 rzuty"
+                className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-[94px] h-[94px] sm:w-[104px] sm:h-[104px] rounded-full bg-gradient-to-br from-[#FFF3C4] via-[#F9D86B] to-[#E8A828] border-[4px] border-white ring-2 ring-[#D49A1A] flex flex-col items-center justify-center text-[#5C3D04] animate-gold-pulse active:scale-90 transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#2A8C82]"
               >
-                <Sparkles className="w-4 h-4 text-[#B87D10] mb-0.5" aria-hidden="true" />
-                <span className="font-display font-extrabold text-base sm:text-lg leading-none">
+                <span className="font-display font-extrabold text-xl sm:text-[22px] leading-none">
                   2 PARY
                 </span>
-                <span className="text-[9px] font-extrabold tracking-tight text-[#8A6008] mt-0.5 leading-none">
-                  dogrywka
+                <span className="text-sm font-extrabold text-[#6E4906] mt-0.5 leading-none">
+                  4 rzuty
                 </span>
               </button>
             </div>

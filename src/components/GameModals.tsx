@@ -84,37 +84,36 @@ export function TwoPairsModal({ player, onResolve, onCancel }: TwoPairsModalProp
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3.5 bg-[#3A2E35]/40 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-[#263038]/40 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="two-pairs-title"
     >
       <div
-        style={{ borderColor: '#F3D26B' }}
-        className="w-full max-w-md bg-white rounded-3xl border-2 p-4 sm:p-5 shadow-[0_20px_44px_-14px_rgba(140,100,20,0.3)] flex flex-col gap-3 animate-modal-spring"
+        className="w-full max-w-md bg-white rounded-3xl border-2 border-[#EFC968] p-4 sm:p-5 shadow-[0_20px_44px_-14px_rgba(128,85,6,0.28)] flex flex-col gap-3 animate-modal-spring"
       >
         <div className="text-center">
-          <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#9E6E15] mb-1">
-            <Sparkles className="w-4 h-4 text-[#D49A1A]" />
-            <span>Dogrywka specjalna</span>
-          </div>
+          <p className="text-sm font-extrabold text-[#805506] flex items-center justify-center gap-1 mb-0.5">
+            <Sparkles className="w-4 h-4 text-[#C98A18]" />
+            <span>4 rzuty</span>
+          </p>
           <h2
             id="two-pairs-title"
-            className="font-display font-extrabold text-3xl text-[#3A2E35] leading-none"
+            className="font-display font-extrabold text-3xl text-[#263038] leading-none"
           >
-            2 PARY!
+            2 PARY
           </h2>
-          <p className="text-xs sm:text-sm font-semibold text-[#5C4A53] leading-snug mt-2">
-            Masz 2 pary! Zostaw jedną parę na stole. Drugą parą rzucasz do <strong className="text-[#3A2E35]">4 razy</strong>. Jeśli trafisz kolejną pasującą kostkę, odłóż ją i rzucaj tylko ostatnią!
+          <p className="text-[19px] sm:text-[20px] font-bold text-[#263038] leading-[1.4] mt-2">
+            Zostaw jedną parę. Drugą rzucaj 4 razy.
           </p>
         </div>
 
         {/* 4 Clickable Paw Attempt Counters */}
-        <div className="bg-[#FFFBE9] border border-[#F3D26B] rounded-2xl p-3 flex flex-col items-center gap-2">
-          <p className="text-xs font-extrabold text-[#8A6008] tabular-nums">
-            Próby rzutu: {attemptsDone} z 4
+        <div className="bg-[#FFF8E6] border border-[#EFC968] rounded-2xl p-3 flex flex-col items-center gap-2">
+          <p className="text-base font-extrabold text-[#805506] tabular-nums">
+            Rzuty: {attemptsDone} z 4
           </p>
-          <div className="grid grid-cols-4 gap-2.5 w-full max-w-[260px]">
+          <div className="grid grid-cols-4 gap-2.5 w-full max-w-[280px]">
             {[1, 2, 3, 4].map((num) => {
               const checked = num <= attemptsDone;
               return (
@@ -122,16 +121,16 @@ export function TwoPairsModal({ player, onResolve, onCancel }: TwoPairsModalProp
                   key={num}
                   type="button"
                   onClick={() => handleTogglePaw(num)}
-                  aria-label={`Próba ${num}`}
+                  aria-label={`Rzut ${num}`}
                   aria-pressed={checked}
                   className={`relative aspect-square rounded-2xl border-2 flex flex-col items-center justify-center gap-0.5 transition-all active:scale-90 cursor-pointer ${
                     checked
-                      ? 'bg-[#FFE082] border-[#D49A1A] text-[#6E4906]'
-                      : 'bg-white border-[#EFD996] text-[#C6AE69]'
+                      ? 'bg-[#FFE082] border-[#C98A18] text-[#5C3D04]'
+                      : 'bg-white border-[#EFC968] text-[#B59A55]'
                   } ${checked && popPaw === num ? 'animate-score-bump' : ''}`}
                 >
                   <PawPrint className="w-6 h-6" />
-                  <span className="text-[10px] font-extrabold tabular-nums leading-none">
+                  <span className="text-sm font-extrabold tabular-nums leading-none">
                     {num}
                   </span>
                 </button>
@@ -165,13 +164,13 @@ export function TwoPairsModal({ player, onResolve, onCancel }: TwoPairsModalProp
           <button
             type="button"
             onClick={() => onResolve('quad')}
-            className="w-full h-13 rounded-2xl bg-[#E05A97] hover:bg-[#C94682] text-white font-display font-extrabold text-lg flex items-center justify-between px-4 shadow-sm active:scale-[0.98] transition-all cursor-pointer"
+            className="w-full h-13 rounded-2xl bg-[#E8A828] hover:bg-[#D1941C] text-[#3F2A03] font-display font-extrabold text-lg flex items-center justify-between px-4 shadow-sm active:scale-[0.98] transition-all cursor-pointer"
           >
             <span className="flex items-center gap-1.5">
               <Sparkles className="w-4 h-4" />
-              Weszła Czwórka!
+              Weszła Czwórka
             </span>
-            <span className="tabular-nums">+4 +{JACKPOT_BONUS} pkt</span>
+            <span className="tabular-nums">+4 (+{JACKPOT_BONUS})</span>
           </button>
         </div>
 
@@ -181,7 +180,7 @@ export function TwoPairsModal({ player, onResolve, onCancel }: TwoPairsModalProp
             playClick();
             onCancel();
           }}
-          className="w-full h-10 rounded-xl bg-[#FAF6F8] hover:bg-[#F1E8EC] text-[#6E5B64] text-sm font-bold flex items-center justify-center gap-1 cursor-pointer"
+          className="w-full h-11 rounded-xl bg-[#F4F2EC] hover:bg-[#EAE6DC] text-[#3D4A54] text-base font-bold flex items-center justify-center gap-1 cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Wróć</span>
@@ -191,7 +190,7 @@ export function TwoPairsModal({ player, onResolve, onCancel }: TwoPairsModalProp
   );
 }
 
-/* 2. Physical Mini-Challenge Overlay */
+/* 2. Physical Calm Task Overlay */
 interface ChallengeOverlayProps {
   player: Player;
   challenge: ChallengeCard;
@@ -210,17 +209,16 @@ export function ChallengeOverlay({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#3A2E35]/35 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#263038]/35 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
     >
       <div
         style={{
-          borderColor: isGold ? '#E6B229' : pal.border,
+          borderColor: isGold ? '#E8A828' : pal.border,
         }}
-        className={`relative overflow-hidden w-full max-w-sm bg-white rounded-3xl border-[3px] p-5 shadow-[0_20px_44px_-14px_rgba(80,50,68,0.28)] flex flex-col items-center text-center gap-3.5 animate-card-flip-in`}
+        className="relative overflow-hidden w-full max-w-sm bg-white rounded-3xl border-[3px] p-5 shadow-[0_20px_44px_-14px_rgba(38,48,56,0.28)] flex flex-col items-center text-center gap-3.5 animate-card-flip-in"
       >
-        {/* Golden shimmer sweep */}
         {isGold && (
           <div
             aria-hidden="true"
@@ -230,11 +228,11 @@ export function ChallengeOverlay({
           </div>
         )}
 
-        <div className="relative z-10 flex flex-col items-center gap-2">
+        <div className="relative z-10 flex flex-col items-center gap-2.5">
           <div
             style={{
-              backgroundColor: isGold ? '#FFF6D1' : pal.softStrong,
-              color: isGold ? '#A8740B' : pal.accent,
+              backgroundColor: isGold ? '#FFF8E6' : pal.softStrong,
+              color: isGold ? '#805506' : pal.accent,
             }}
             className="w-16 h-16 rounded-2xl flex items-center justify-center shadow-xs"
           >
@@ -242,13 +240,13 @@ export function ChallengeOverlay({
           </div>
 
           <p
-            style={{ color: isGold ? '#A8740B' : pal.text }}
-            className="text-xs font-extrabold tracking-wide"
+            style={{ color: isGold ? '#805506' : pal.text }}
+            className="text-base font-extrabold"
           >
-            {isGold ? 'Złote Wyzwanie · +1 pkt za odwagę!' : 'Mini-wyzwanie dla ' + player.name}
+            {isGold ? 'Złote zadanie · +1 pkt' : `Zadanie: ${player.name}`}
           </p>
 
-          <h2 className="font-display font-extrabold text-xl sm:text-2xl text-[#3A2E35] leading-snug">
+          <h2 className="font-display font-bold text-[21px] sm:text-[22px] text-[#263038] leading-[1.4]">
             {challenge.text}
           </h2>
         </div>
@@ -258,7 +256,7 @@ export function ChallengeOverlay({
             type="button"
             onClick={onComplete}
             style={{
-              backgroundColor: isGold ? '#D49A1A' : pal.accent,
+              backgroundColor: isGold ? '#C98A18' : pal.accent,
             }}
             className="w-full h-13 rounded-2xl text-white font-display font-extrabold text-lg active:scale-[0.98] hover:brightness-95 transition-all cursor-pointer shadow-sm"
           >
@@ -268,7 +266,7 @@ export function ChallengeOverlay({
           <button
             type="button"
             onClick={onSkip}
-            className="w-full h-10 rounded-xl bg-[#FAF6F8] hover:bg-[#F2E9ED] text-[#7A6670] text-sm font-bold cursor-pointer"
+            className="w-full h-11 rounded-xl bg-[#F4F2EC] hover:bg-[#EAE6DC] text-[#3D4A54] text-base font-bold cursor-pointer"
           >
             Pomiń
           </button>
@@ -297,16 +295,16 @@ export function SurpriseModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#3A2E35]/40 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#263038]/40 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
     >
       <div
         style={{
-          borderColor: isBig ? '#E6B229' : pal.accent,
+          borderColor: isBig ? '#E8A828' : pal.accent,
           backgroundColor: '#FFFFFF',
         }}
-        className="relative w-full max-w-sm rounded-3xl border-[3px] p-5 shadow-[0_24px_48px_-14px_rgba(70,40,60,0.34)] flex flex-col items-center text-center gap-3 animate-surprise-pop"
+        className="relative w-full max-w-sm rounded-3xl border-[3px] p-5 shadow-[0_24px_48px_-14px_rgba(38,48,56,0.32)] flex flex-col items-center text-center gap-3 animate-surprise-pop"
       >
         <div className="relative">
           <CatAvatar
@@ -314,26 +312,26 @@ export function SurpriseModal({
             color={player.color}
             className="w-20 h-20 animate-gentle-bob"
           />
-          <Sparkles className="w-6 h-6 text-[#E0A92A] absolute -top-1 -right-1" />
+          <Sparkles className="w-6 h-6 text-[#E8A828] absolute -top-1 -right-1" />
         </div>
 
         <div>
           <p
-            style={{ color: isBig ? '#A8740B' : pal.text }}
-            className="text-xs font-extrabold tracking-wide"
+            style={{ color: isBig ? '#805506' : pal.text }}
+            className="text-base font-extrabold"
           >
             {story.title}
           </p>
-          <p className="font-display font-bold text-lg sm:text-xl text-[#3A2E35] leading-snug mt-1">
+          <p className="font-display font-bold text-[20px] sm:text-[22px] text-[#263038] leading-[1.4] mt-1">
             {story.text}
           </p>
         </div>
 
         <div
           style={{
-            backgroundColor: isBig ? '#FFF6D1' : pal.softStrong,
-            color: isBig ? '#8A6008' : pal.text,
-            borderColor: isBig ? '#F3D26B' : pal.border,
+            backgroundColor: isBig ? '#FFF8E6' : pal.softStrong,
+            color: isBig ? '#805506' : pal.text,
+            borderColor: isBig ? '#EFC968' : pal.border,
           }}
           className="px-4 py-1.5 rounded-2xl border-2 font-display font-extrabold text-2xl tabular-nums"
         >
@@ -343,7 +341,7 @@ export function SurpriseModal({
         <button
           type="button"
           onClick={onAccept}
-          style={{ backgroundColor: isBig ? '#D49A1A' : pal.accent }}
+          style={{ backgroundColor: isBig ? '#C98A18' : pal.accent }}
           className="w-full h-13 rounded-2xl text-white font-display font-extrabold text-lg active:scale-[0.98] hover:brightness-95 transition-all cursor-pointer shadow-sm"
         >
           Super! Dalej
@@ -362,33 +360,33 @@ interface FinishConfirmModalProps {
 export function FinishConfirmModal({ onConfirm, onCancel }: FinishConfirmModalProps) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#3A2E35]/40 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#263038]/40 backdrop-blur-[2px]"
       onClick={onCancel}
       role="dialog"
       aria-modal="true"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xs bg-white rounded-3xl border-2 border-[#F3DCE6] p-5 shadow-xl flex flex-col items-center text-center gap-3.5 animate-modal-spring"
+        className="w-full max-w-xs bg-white rounded-3xl border-2 border-[#E3E0D6] p-5 shadow-xl flex flex-col items-center text-center gap-3.5 animate-modal-spring"
       >
-        <h2 className="font-display font-extrabold text-2xl text-[#3A2E35] leading-tight">
-          Na pewno zakończyć grę?
+        <h2 className="font-display font-extrabold text-2xl text-[#263038] leading-tight">
+          Zakończyć grę?
         </h2>
-        <p className="text-sm font-semibold text-[#7D6973] leading-snug">
-          Zobaczysz podium z dotychczasowymi punktami.
+        <p className="text-base font-semibold text-[#5A6770] leading-[1.4]">
+          Zobaczysz wyniki wszystkich graczy.
         </p>
         <div className="w-full flex flex-col gap-2">
           <button
             type="button"
             onClick={onConfirm}
-            className="w-full h-12 rounded-2xl bg-[#E05A97] hover:bg-[#C94682] text-white font-display font-extrabold text-lg cursor-pointer active:scale-[0.98]"
+            className="w-full h-12 rounded-2xl bg-[#2A8C82] hover:bg-[#22736B] text-white font-display font-extrabold text-lg cursor-pointer active:scale-[0.98]"
           >
             Zakończ grę
           </button>
           <button
             type="button"
             onClick={onCancel}
-            className="w-full h-11 rounded-2xl bg-[#FAF6F8] hover:bg-[#F1E8EC] text-[#5C4A53] font-bold text-sm cursor-pointer"
+            className="w-full h-11 rounded-2xl bg-[#F4F2EC] hover:bg-[#EAE6DC] text-[#263038] font-bold text-base cursor-pointer"
           >
             Wróć do gry
           </button>

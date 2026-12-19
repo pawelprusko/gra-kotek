@@ -512,7 +512,7 @@ export default function App() {
     return (
       <SplashScreen
         cat={lastSquad?.players[0]?.cat ?? 'gules'}
-        color={lastSquad?.players[0]?.color ?? 'rose'}
+        color={lastSquad?.players[0]?.color ?? 'teal'}
         onDone={handleSplashDone}
       />
     );

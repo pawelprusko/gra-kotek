@@ -6,14 +6,14 @@ interface ConfettiCanvasProps {
 }
 
 const PASTEL_COLORS = [
-  '#F48FB8',
-  '#B197F5',
-  '#6CD4B5',
-  '#F8AB78',
-  '#6CB8F5',
-  '#FFE07D',
-  '#F68D80',
-  '#FFFFFF',
+  '#3CA69B',
+  '#5DA6E2',
+  '#F4C04A',
+  '#7CA879',
+  '#EC955D',
+  '#9684D9',
+  '#E8A828',
+  '#FAF7F0',
 ];
 
 interface Particle {

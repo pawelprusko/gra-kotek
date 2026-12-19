@@ -1,22 +1,22 @@
 export type AccentColorId =
-  | 'rose'
-  | 'lavender'
-  | 'mint'
-  | 'peach'
+  | 'teal'
   | 'sky'
-  | 'lemon'
-  | 'coral'
-  | 'sage';
+  | 'amber'
+  | 'sage'
+  | 'apricot'
+  | 'lavender'
+  | 'indigo'
+  | 'coral';
 
 export type CatStyleId =
-  | 'bow'
+  | 'scarf'
+  | 'bandana'
   | 'sleepy'
-  | 'patch'
-  | 'crown'
   | 'gules'
-  | 'paczek'
-  | 'karmelka'
-  | 'chmurka';
+  | 'leaf'
+  | 'bell'
+  | 'explorer'
+  | 'star';
 
 export type ComboType = 'pair' | 'triple' | 'quad' | 'none';
 
@@ -40,113 +40,113 @@ export interface AccentPalette {
 }
 
 export const ACCENT_PALETTES: Record<AccentColorId, AccentPalette> = {
-  rose: {
-    id: 'rose',
-    label: 'Różowy',
-    shortLabel: 'Różowy',
-    soft: '#FDF2F7',
-    softStrong: '#FCE2EE',
-    border: '#F5B5D2',
-    accent: '#E05A97',
-    accentHover: '#C94682',
-    text: '#A82E67',
-    swatch: '#F48FB8',
-  },
-  lavender: {
-    id: 'lavender',
-    label: 'Lawendowy',
-    shortLabel: 'Lawend.',
-    soft: '#F5F2FF',
-    softStrong: '#E7E0FE',
-    border: '#C8B8FA',
-    accent: '#8562E8',
-    accentHover: '#6F4AD4',
-    text: '#5837B8',
-    swatch: '#B197F5',
-  },
-  mint: {
-    id: 'mint',
-    label: 'Miętowy',
-    shortLabel: 'Miętowy',
-    soft: '#EEFBF7',
-    softStrong: '#D3F4E9',
-    border: '#98E2CA',
-    accent: '#23A580',
-    accentHover: '#1A8B6B',
-    text: '#136B52',
-    swatch: '#6CD4B5',
-  },
-  peach: {
-    id: 'peach',
-    label: 'Brzoskwiniowy',
-    shortLabel: 'Brzoskw.',
-    soft: '#FFF5EE',
-    softStrong: '#FEE5D2',
-    border: '#FBC59E',
-    accent: '#EA7D38',
-    accentHover: '#D46A28',
-    text: '#A94B11',
-    swatch: '#F8AB78',
+  teal: {
+    id: 'teal',
+    label: 'Turkusowy',
+    shortLabel: 'Turkus',
+    soft: '#ECF6F4',
+    softStrong: '#D5ECE8',
+    border: '#8FC7C0',
+    accent: '#2A8C82',
+    accentHover: '#22736B',
+    text: '#1B615A',
+    swatch: '#3CA69B',
   },
   sky: {
     id: 'sky',
     label: 'Błękitny',
     shortLabel: 'Błękit',
-    soft: '#EFF8FF',
-    softStrong: '#D8EEFE',
-    border: '#9ACCF7',
-    accent: '#2E89D6',
-    accentHover: '#2272B6',
-    text: '#195B96',
-    swatch: '#6CB8F5',
+    soft: '#EEF6FC',
+    softStrong: '#D7EBF9',
+    border: '#93C4EC',
+    accent: '#2E7EC2',
+    accentHover: '#2567A0',
+    text: '#1E588C',
+    swatch: '#5DA6E2',
   },
-  lemon: {
-    id: 'lemon',
-    label: 'Miodowy',
-    shortLabel: 'Miodowy',
-    soft: '#FFFBE9',
-    softStrong: '#FEF0B8',
-    border: '#F3D26B',
-    accent: '#D49A1A',
-    accentHover: '#B98412',
-    text: '#8A6008',
-    swatch: '#F7CE5B',
-  },
-  coral: {
-    id: 'coral',
-    label: 'Koralowy',
-    shortLabel: 'Koral',
-    soft: '#FFF2F0',
-    softStrong: '#FDDDD8',
-    border: '#F8ABA0',
-    accent: '#DF5A4B',
-    accentHover: '#C74638',
-    text: '#A33124',
-    swatch: '#F68D80',
+  amber: {
+    id: 'amber',
+    label: 'Bursztynowy',
+    shortLabel: 'Bursztyn',
+    soft: '#FFF8E6',
+    softStrong: '#FDECC2',
+    border: '#EFC968',
+    accent: '#C98A18',
+    accentHover: '#AB7412',
+    text: '#805506',
+    swatch: '#E8A828',
   },
   sage: {
     id: 'sage',
     label: 'Szałwiowy',
     shortLabel: 'Szałwia',
-    soft: '#F2F7F1',
-    softStrong: '#DFEBDC',
-    border: '#B1CEA9',
-    accent: '#5A8C50',
-    accentHover: '#497440',
-    text: '#3A5E33',
-    swatch: '#8CB883',
+    soft: '#F1F6F0',
+    softStrong: '#DDE9DC',
+    border: '#A9C7A6',
+    accent: '#548451',
+    accentHover: '#446D41',
+    text: '#365A34',
+    swatch: '#7CA879',
+  },
+  apricot: {
+    id: 'apricot',
+    label: 'Morelowy',
+    shortLabel: 'Morela',
+    soft: '#FFF4EC',
+    softStrong: '#FCE2D0',
+    border: '#F2B892',
+    accent: '#D47135',
+    accentHover: '#B85F29',
+    text: '#8F461A',
+    swatch: '#EC955D',
+  },
+  lavender: {
+    id: 'lavender',
+    label: 'Lawendowy',
+    shortLabel: 'Lawenda',
+    soft: '#F3F1FC',
+    softStrong: '#E3DEF7',
+    border: '#BEB3EA',
+    accent: '#6F5AC0',
+    accentHover: '#5B48A6',
+    text: '#4B3A8F',
+    swatch: '#9684D9',
+  },
+  indigo: {
+    id: 'indigo',
+    label: 'Granatowy',
+    shortLabel: 'Granat',
+    soft: '#EFF2F9',
+    softStrong: '#DBE2F1',
+    border: '#9FB0D6',
+    accent: '#3F568F',
+    accentHover: '#334675',
+    text: '#2B3B66',
+    swatch: '#647CB5',
+  },
+  coral: {
+    id: 'coral',
+    label: 'Koralowy',
+    shortLabel: 'Koral',
+    soft: '#FCF1F2',
+    softStrong: '#F6DCE0',
+    border: '#E5A8B0',
+    accent: '#C45B68',
+    accentHover: '#A84854',
+    text: '#87333E',
+    swatch: '#DC808C',
   },
 };
 
 export const ACCENT_ORDER: AccentColorId[] = [
-  'rose',
-  'lavender',
-  'mint',
-  'peach',
+  'teal',
   'sky',
-  'lemon',
-  'coral',
+  'amber',
   'sage',
+  'apricot',
+  'lavender',
+  'indigo',
+  'coral',
 ];
 
 export interface CatStyleMeta {
@@ -156,27 +156,26 @@ export interface CatStyleMeta {
 
 export const CAT_STYLES: CatStyleMeta[] = [
   { id: 'gules', label: 'Gules' },
-  { id: 'bow', label: 'Kokardka' },
-  { id: 'sleepy', label: 'Śpioszek' },
-  { id: 'patch', label: 'Psotek' },
-  { id: 'crown', label: 'Księżniczka' },
-  { id: 'paczek', label: 'Pączek' },
-  { id: 'karmelka', label: 'Karmelka' },
-  { id: 'chmurka', label: 'Chmurka' },
+  { id: 'scarf', label: 'Szalik' },
+  { id: 'bandana', label: 'Bandama' },
+  { id: 'sleepy', label: 'Szary' },
+  { id: 'leaf', label: 'Listek' },
+  { id: 'bell', label: 'Łatek' },
+  { id: 'explorer', label: 'Odkrywca' },
+  { id: 'star', label: 'Gwiazdka' },
 ];
 
 export interface GameModeMeta {
   id: GameModeId;
   label: string;
   rounds: number;
-  note: string;
 }
 
 export const GAME_MODES: GameModeMeta[] = [
-  { id: 'express', label: 'Ekspres', rounds: 6, note: 'Idealna dla 5–8 graczy' },
-  { id: 'quick', label: 'Szybka', rounds: 12, note: 'Szybka rodzinna partia' },
-  { id: 'classic', label: 'Klasyczna', rounds: 24, note: 'Pełna zabawa dla wszystkich' },
-  { id: 'long', label: 'Długa', rounds: 36, note: 'Koci maraton!' },
+  { id: 'express', label: 'Ekspres', rounds: 6 },
+  { id: 'quick', label: 'Szybka', rounds: 12 },
+  { id: 'classic', label: 'Klasyczna', rounds: 24 },
+  { id: 'long', label: 'Długa', rounds: 36 },
 ];
 
 export const COMBO_META: Record<
@@ -227,7 +226,7 @@ export interface SavedSquad {
 export interface ChallengeCard {
   id: string;
   text: string;
-  icon: string; // lucide icon key
+  icon: string;
   isGolden: boolean;
 }
 
@@ -302,13 +301,13 @@ export function createEmptyStats(): PlayerStats {
 
 export const DEFAULT_NAMES = [
   'Mila',
-  'Zosia',
-  'Hania',
-  'Lila',
-  'Klara',
-  'Nela',
-  'Maja',
   'Olek',
+  'Zosia',
+  'Leon',
+  'Hania',
+  'Maks',
+  'Klara',
+  'Janek',
 ];
 
 export function createDefaultProfiles(count = 8): PlayerProfile[] {
@@ -348,8 +347,9 @@ export function formatRoundsPl(rounds: number): string {
 }
 
 export function formatPlayersPl(count: number): string {
-  if (count === 1) return '1 gracz';
-  return `${count} graczy`;
+  if (count === 1) return '1 osoba';
+  if (count >= 2 && count <= 4) return `${count} osoby`;
+  return `${count} osób`;
 }
 
 export function formatRollsPl(count: number): string {

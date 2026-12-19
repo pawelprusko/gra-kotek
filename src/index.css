@@ -19,8 +19,8 @@
     -webkit-user-select: none;
     user-select: none;
     font-family: var(--font-sans);
-    background-color: #FFF7F9;
-    color: #3A2E35;
+    background-color: #FAF7F0;
+    color: #263038;
   }
 
   input,
@@ -38,12 +38,9 @@
   font-family: var(--font-display);
 }
 
-.pastel-canvas {
-  background-color: #FFF7F9;
-  background-image:
-    radial-gradient(ellipse 80% 55% at 15% 0%, rgba(252, 231, 243, 0.78) 0%, transparent 65%),
-    radial-gradient(ellipse 70% 50% at 90% 10%, rgba(239, 234, 254, 0.65) 0%, transparent 60%),
-    radial-gradient(ellipse 65% 45% at 50% 100%, rgba(255, 240, 229, 0.62) 0%, transparent 65%);
+.calm-canvas {
+  background-color: #FAF7F0;
+  background-image: linear-gradient(165deg, #FAF7F0 0%, #F5F7F2 55%, #F1F6F5 100%);
 }
 
 /* Hide scrollbars cleanly for horizontal 5-8 player ranking strip */
@@ -59,7 +56,7 @@
 @keyframes pop-in {
   0% {
     opacity: 0;
-    transform: scale(0.92) translateY(8px);
+    transform: scale(0.94) translateY(6px);
   }
   100% {
     opacity: 1;
@@ -70,11 +67,11 @@
 @keyframes modal-spring {
   0% {
     opacity: 0;
-    transform: scale(0.84) translateY(14px);
+    transform: scale(0.88) translateY(12px);
   }
-  60% {
+  65% {
     opacity: 1;
-    transform: scale(1.03) translateY(-2px);
+    transform: scale(1.02) translateY(-2px);
   }
   100% {
     opacity: 1;
@@ -85,14 +82,11 @@
 @keyframes surprise-pop {
   0% {
     opacity: 0;
-    transform: scale(0.75) rotate(-4deg);
+    transform: scale(0.8) rotate(-3deg);
   }
-  45% {
+  50% {
     opacity: 1;
-    transform: scale(1.05) rotate(2deg);
-  }
-  70% {
-    transform: scale(0.98) rotate(-1deg);
+    transform: scale(1.04) rotate(1.5deg);
   }
   100% {
     opacity: 1;
@@ -103,11 +97,11 @@
 @keyframes card-flip-in {
   0% {
     opacity: 0;
-    transform: perspective(600px) rotateY(-22deg) scale(0.92);
+    transform: perspective(600px) rotateY(-18deg) scale(0.94);
   }
   65% {
     opacity: 1;
-    transform: perspective(600px) rotateY(4deg) scale(1.02);
+    transform: perspective(600px) rotateY(3deg) scale(1.01);
   }
   100% {
     opacity: 1;
@@ -117,7 +111,7 @@
 
 @keyframes score-bump {
   0% { transform: scale(1); }
-  35% { transform: scale(1.24); }
+  35% { transform: scale(1.2); }
   70% { transform: scale(0.96); }
   100% { transform: scale(1); }
 }
@@ -125,7 +119,7 @@
 @keyframes float-up {
   0% {
     opacity: 0;
-    transform: translateY(8px) scale(0.85);
+    transform: translateY(8px) scale(0.9);
   }
   20% {
     opacity: 1;
@@ -137,7 +131,7 @@
   }
   100% {
     opacity: 0;
-    transform: translateY(-28px) scale(0.9);
+    transform: translateY(-28px) scale(0.92);
   }
 }
 
@@ -148,31 +142,31 @@
 
 @keyframes cat-dance {
   0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
-  20% { transform: translateY(-10px) rotate(-8deg) scale(1.08); }
-  45% { transform: translateY(-2px) rotate(8deg) scale(1.04); }
-  70% { transform: translateY(-8px) rotate(-5deg) scale(1.08); }
+  22% { transform: translateY(-10px) rotate(-7deg) scale(1.08); }
+  50% { transform: translateY(-2px) rotate(7deg) scale(1.04); }
+  75% { transform: translateY(-8px) rotate(-4deg) scale(1.06); }
 }
 
 @keyframes cat-miss-wobble {
   0%, 100% { transform: rotate(0deg); }
-  25% { transform: rotate(-7deg); }
-  55% { transform: rotate(7deg); }
+  25% { transform: rotate(-6deg); }
+  55% { transform: rotate(6deg); }
   80% { transform: rotate(-3deg); }
 }
 
 @keyframes crown-hop {
-  0% { transform: translateY(-12px) scale(0.6) rotate(-18deg); opacity: 0.4; }
-  45% { transform: translateY(-4px) scale(1.3) rotate(8deg); opacity: 1; }
-  75% { transform: translateY(1px) scale(0.95) rotate(-4deg); }
+  0% { transform: translateY(-10px) scale(0.7) rotate(-14deg); opacity: 0.4; }
+  45% { transform: translateY(-4px) scale(1.25) rotate(6deg); opacity: 1; }
+  75% { transform: translateY(1px) scale(0.96) rotate(-3deg); }
   100% { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; }
 }
 
 @keyframes gold-pulse {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(245, 190, 65, 0.48), 0 8px 20px -6px rgba(217, 155, 38, 0.45);
+    box-shadow: 0 0 0 0 rgba(232, 168, 40, 0.42), 0 8px 18px -6px rgba(190, 130, 20, 0.42);
   }
   50% {
-    box-shadow: 0 0 0 9px rgba(245, 190, 65, 0), 0 10px 24px -6px rgba(217, 155, 38, 0.62);
+    box-shadow: 0 0 0 8px rgba(232, 168, 40, 0), 0 10px 22px -6px rgba(190, 130, 20, 0.55);
   }
 }
 
@@ -187,7 +181,7 @@
     opacity: 0.7;
   }
   100% {
-    transform: scale(1.65);
+    transform: scale(1.55);
     opacity: 0;
   }
 }
@@ -195,7 +189,7 @@
 @keyframes podium-rise {
   0% {
     opacity: 0;
-    transform: translateY(28px) scale(0.92);
+    transform: translateY(24px) scale(0.93);
   }
   100% {
     opacity: 1;
@@ -206,26 +200,11 @@
 @keyframes banner-slide {
   0% {
     opacity: 0;
-    transform: translateX(-14px);
+    transform: translateX(-10px);
   }
   100% {
     opacity: 1;
     transform: translateX(0);
-  }
-}
-
-@keyframes star-burst {
-  0% {
-    opacity: 0;
-    transform: translate(0, 0) scale(0.4);
-  }
-  25% {
-    opacity: 1;
-    transform: translate(var(--tx, 0px), var(--ty, -36px)) scale(1.1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(calc(var(--tx, 0px) * 1.4), calc(var(--ty, -36px) * 1.5)) scale(0.5);
   }
 }
 
@@ -236,7 +215,7 @@
   }
   100% {
     opacity: 0;
-    transform: scale(1.22);
+    transform: scale(1.2);
   }
 }
 
@@ -245,19 +224,19 @@
 }
 
 .animate-modal-spring {
-  animation: modal-spring 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: modal-spring 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-surprise-pop {
-  animation: surprise-pop 460ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: surprise-pop 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-card-flip-in {
-  animation: card-flip-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: card-flip-in 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-score-bump {
-  animation: score-bump 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: score-bump 400ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-float-up {
@@ -273,11 +252,11 @@
 }
 
 .animate-cat-miss-wobble {
-  animation: cat-miss-wobble 520ms ease-in-out both;
+  animation: cat-miss-wobble 500ms ease-in-out both;
 }
 
 .animate-crown-hop {
-  animation: crown-hop 540ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: crown-hop 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-gold-pulse {
@@ -289,23 +268,19 @@
 }
 
 .animate-mic-ring {
-  animation: mic-ring 1.25s ease-out infinite;
+  animation: mic-ring 1.2s ease-out infinite;
 }
 
 .animate-podium-rise {
-  animation: podium-rise 460ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: podium-rise 440ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-banner-slide {
-  animation: banner-slide 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.animate-star-burst {
-  animation: star-burst 750ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: banner-slide 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-sparkle-ring {
-  animation: sparkle-ring 480ms ease-out both;
+  animation: sparkle-ring 460ms ease-out both;
 }
 
 .safe-pb {
@@ -332,7 +307,6 @@
   .animate-mic-ring,
   .animate-podium-rise,
   .animate-banner-slide,
-  .animate-star-burst,
   .animate-sparkle-ring {
     animation: none !important;
   }

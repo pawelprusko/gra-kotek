@@ -103,7 +103,7 @@ export function WizardScreen({
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const speechSupported = Boolean(getSpeechRecognitionCtor());
 
-  // Save squad mini-panel
+  // Save group mini-panel
   const [showSaveSquad, setShowSaveSquad] = useState(false);
   const [squadNameDraft, setSquadNameDraft] = useState('');
 
@@ -145,7 +145,7 @@ export function WizardScreen({
   const handleVoiceInput = () => {
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) {
-      setMicStatus('Twoja przeglądarka nie obsługuje mikrofonu. Wpisz imię poniżej.');
+      setMicStatus('Wpisz imię ręcznie.');
       return;
     }
 
@@ -169,21 +169,21 @@ export function WizardScreen({
         const cleaned = sanitizeSpokenName(transcript);
         if (cleaned) {
           updateCurrentPlayer({ name: cleaned });
-          setMicStatus(`Zapisano: ${cleaned}`);
+          setMicStatus(`Jest: ${cleaned}`);
           setMicDucking(false);
           playMicDone();
         } else {
-          setMicStatus('Nie usłyszałem imienia. Spróbuj ponownie lub wpisz ręcznie.');
+          setMicStatus('Spróbuj jeszcze raz.');
         }
       };
 
       rec.onerror = (event) => {
         if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-          setMicStatus('Brak zgody na mikrofon. Wpisz imię ręcznie.');
+          setMicStatus('Włącz mikrofon lub wpisz imię.');
         } else if (event.error === 'no-speech') {
-          setMicStatus('Nie wykryto głosu. Spróbuj jeszcze raz.');
+          setMicStatus('Nie było głosu. Spróbuj znów.');
         } else {
-          setMicStatus('Problem z mikrofonem (np. Safari). Wpisz imię poniżej.');
+          setMicStatus('Wpisz imię ręcznie.');
         }
         setIsListening(false);
         setMicDucking(false);
@@ -200,7 +200,7 @@ export function WizardScreen({
     } catch {
       setIsListening(false);
       setMicDucking(false);
-      setMicStatus('Nie udało się uruchomić mikrofonu. Wpisz imię ręcznie.');
+      setMicStatus('Wpisz imię ręcznie.');
     }
   };
 
@@ -226,7 +226,7 @@ export function WizardScreen({
   };
 
   const handleSaveCurrentSquad = () => {
-    const clean = squadNameDraft.trim() || `Ekipa (${playerCount})`;
+    const clean = squadNameDraft.trim() || `Grupa (${playerCount})`;
     onSaveSquad(clean, profiles.slice(0, playerCount));
     setSquadNameDraft('');
     setShowSaveSquad(false);
@@ -274,21 +274,21 @@ export function WizardScreen({
   };
 
   return (
-    <div className="h-[100dvh] w-full overflow-hidden pastel-canvas flex flex-col">
-      <div className="flex-1 min-h-0 w-full max-w-xl lg:max-w-3xl mx-auto px-3.5 sm:px-5 safe-pt safe-pb flex flex-col gap-2.5 sm:gap-3 justify-between">
+    <div className="h-[100dvh] w-full overflow-hidden calm-canvas flex flex-col">
+      <div className="flex-1 min-h-0 w-full max-w-xl lg:max-w-3xl mx-auto px-2.5 sm:px-5 safe-pt safe-pb flex flex-col gap-2 sm:gap-2.5 justify-between">
         {/* Top bar */}
-        <header className="shrink-0 h-11 flex items-center justify-between gap-2">
+        <header className="shrink-0 h-11 sm:h-12 flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={handleStepBack}
             aria-label="Wróć"
-            className="h-10 px-3 rounded-xl bg-white/85 border border-[#EFE0E5] hover:bg-white text-[#5C4A53] text-xs sm:text-sm font-extrabold flex items-center gap-1 active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A97]"
+            className="h-10 sm:h-11 px-3 rounded-xl bg-white/90 border border-[#E3E0D6] hover:bg-white text-[#263038] text-sm font-extrabold flex items-center gap-1 active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2A8C82]"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Wróć</span>
           </button>
 
-          <span className="text-xs sm:text-sm font-extrabold text-[#7D6873] tabular-nums whitespace-nowrap">
+          <span className="text-sm font-extrabold text-[#5A6770] tabular-nums whitespace-nowrap">
             Krok {step} z 3
           </span>
 
@@ -308,99 +308,26 @@ export function WizardScreen({
             <div
               key={s}
               className={`h-1.5 rounded-full transition-colors ${
-                s <= step ? 'bg-[#E05A97]' : 'bg-[#EFE0E6]'
+                s <= step ? 'bg-[#2A8C82]' : 'bg-[#DFE4E2]'
               }`}
             />
           ))}
         </div>
 
-        {/* STEP 1: Game Length */}
+        {/* STEP 1: How many players? + Saved groups */}
         {step === 1 && (
-          <main className="flex-1 min-h-0 flex flex-col justify-between gap-3 animate-pop-in">
-            <div className="shrink-0 text-center pt-1">
-              <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#3A2E35] leading-tight">
-                Długość gry
-              </h1>
-              <p className="text-xs sm:text-sm font-semibold text-[#8A7480] mt-0.5 tabular-nums">
-                1 runda = kolejka wszystkich graczy · szacunek dla {formatPlayersPl(playerCount)}
-              </p>
-            </div>
-
-            <div className="flex-1 min-h-0 grid grid-cols-2 gap-2.5 sm:gap-3.5 content-center">
-              {GAME_MODES.map((m) => {
-                const isSelected = modeId === m.id;
-                const mins = estimateMinutes(m.rounds, playerCount);
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => {
-                      playClick();
-                      setModeId(m.id);
-                    }}
-                    className={`rounded-3xl border-2 p-3.5 sm:p-5 flex flex-col items-center justify-center gap-1.5 text-center transition-all active:scale-[0.97] cursor-pointer min-h-[118px] sm:min-h-[138px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A97] ${
-                      isSelected
-                        ? 'bg-[#FDF2F7] border-[#E05A97] shadow-[0_8px_20px_-10px_rgba(224,90,151,0.45)]'
-                        : 'bg-white border-[#F0DFE5] hover:bg-[#FFFAFC]'
-                    }`}
-                  >
-                    <p
-                      className={`font-display font-extrabold text-2xl sm:text-3xl leading-none ${
-                        isSelected ? 'text-[#A82E67]' : 'text-[#3A2E35]'
-                      }`}
-                    >
-                      {m.label}
-                    </p>
-                    <p className="text-sm sm:text-base font-extrabold text-[#5E4C55] tabular-nums leading-none">
-                      {formatRoundsPl(m.rounds)}
-                    </p>
-                    <p className="text-xs font-bold text-[#8E7A84] flex items-center gap-1 tabular-nums mt-0.5">
-                      <Clock className="w-3.5 h-3.5" />~{mins} min
-                    </p>
-                    <p className="text-[11px] font-semibold text-[#9A8690] leading-tight">
-                      {m.note}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                playClick();
-                setStep(2);
-              }}
-              className="shrink-0 w-full h-14 rounded-2xl bg-[#E05A97] hover:bg-[#C94682] active:scale-[0.98] text-white font-display font-extrabold text-xl flex items-center justify-center gap-2 shadow-[0_8px_20px_-8px_rgba(224,90,151,0.62)] transition-all cursor-pointer"
-            >
-              <span>Dalej: Gracze</span>
-              <ArrowRight className="w-5 h-5" />
-            </button>
-          </main>
-        )}
-
-        {/* STEP 2: Player Count & Saved Squads */}
-        {step === 2 && (
           <main className="flex-1 min-h-0 flex flex-col justify-between gap-2.5 animate-pop-in">
-            <div className="shrink-0 text-center">
-              <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#3A2E35] leading-tight">
-                Liczba graczy
+            <div className="shrink-0 text-center pt-0.5">
+              <h1 className="font-display font-extrabold text-[26px] sm:text-3xl text-[#263038] leading-tight">
+                Ile osób gra?
               </h1>
-              <p className="text-xs font-semibold text-[#8A7480] mt-0.5 tabular-nums">
-                Wybrany tryb: {GAME_MODES.find((m) => m.id === modeId)?.label} · ok.{' '}
-                {estimateMinutes(
-                  GAME_MODES.find((m) => m.id === modeId)?.rounds ?? 12,
-                  playerCount
-                )}{' '}
-                min
-              </p>
             </div>
 
-            {/* 1-4 optimal row + 5-8 expanded row */}
-            <section className="shrink-0 bg-white rounded-3xl border-2 border-[#F0DFE5] p-3 flex flex-col gap-2">
+            {/* 1-4 and 5-8 player counts */}
+            <section className="shrink-0 bg-white rounded-3xl border-2 border-[#E3E0D6] p-3 flex flex-col gap-2.5 shadow-[0_8px_22px_-14px_rgba(38,48,56,0.14)]">
               <div className="flex items-center justify-between px-0.5">
-                <span className="text-xs font-extrabold text-[#5C4A53]">Optymalne tempo (1–4)</span>
-                <span className="text-xs font-bold text-[#A82E67] tabular-nums">
+                <span className="text-base font-extrabold text-[#263038]">1–4 osoby</span>
+                <span className="text-base font-extrabold text-[#1B615A] tabular-nums">
                   {formatPlayersPl(playerCount)}
                 </span>
               </div>
@@ -416,10 +343,10 @@ export function WizardScreen({
                         setPlayerCount(num);
                         if (playerIndex >= num) setPlayerIndex(0);
                       }}
-                      className={`h-12 rounded-2xl font-display font-extrabold text-2xl tabular-nums transition-all active:scale-95 cursor-pointer border-2 ${
+                      className={`h-13 rounded-2xl font-display font-extrabold text-2xl tabular-nums transition-all active:scale-95 cursor-pointer border-2 ${
                         isActive
-                          ? 'bg-[#E05A97] border-[#E05A97] text-white shadow-sm'
-                          : 'bg-[#FDF6F9] border-[#F2DFE7] text-[#4E3C46] hover:bg-[#FCEBF3]'
+                          ? 'bg-[#2A8C82] border-[#2A8C82] text-white shadow-sm'
+                          : 'bg-[#F4F8F7] border-[#D5E5E2] text-[#263038] hover:bg-[#E7F2F0]'
                       }`}
                     >
                       {num}
@@ -428,8 +355,8 @@ export function WizardScreen({
                 })}
               </div>
 
-              <span className="text-[11px] font-bold text-[#8A7480] px-0.5 mt-0.5">
-                Duża ekipa (5–8)
+              <span className="text-sm font-bold text-[#5A6770] px-0.5 mt-0.5">
+                Więcej osób (5–8)
               </span>
               <div className="grid grid-cols-4 gap-2">
                 {[5, 6, 7, 8].map((num) => {
@@ -443,10 +370,10 @@ export function WizardScreen({
                         setPlayerCount(num);
                         if (playerIndex >= num) setPlayerIndex(0);
                       }}
-                      className={`h-11 rounded-2xl font-display font-extrabold text-xl tabular-nums transition-all active:scale-95 cursor-pointer border-2 ${
+                      className={`h-12 rounded-2xl font-display font-extrabold text-xl tabular-nums transition-all active:scale-95 cursor-pointer border-2 ${
                         isActive
-                          ? 'bg-[#8562E8] border-[#8562E8] text-white shadow-sm'
-                          : 'bg-[#F8F6FC] border-[#E6E0F5] text-[#58496E] hover:bg-[#EFEAFE]'
+                          ? 'bg-[#3F568F] border-[#3F568F] text-white shadow-sm'
+                          : 'bg-[#F3F5FA] border-[#D7DEEE] text-[#2B3B66] hover:bg-[#E8EDF7]'
                       }`}
                     >
                       {num}
@@ -456,43 +383,43 @@ export function WizardScreen({
               </div>
 
               {playerCount >= 5 && (
-                <p className="text-xs font-bold text-[#5837B8] bg-[#F5F2FF] border border-[#D4C7FA] rounded-xl px-3 py-2 leading-snug animate-pop-in">
-                  Duża ekipa! Dla szybkiej zabawy polecamy tryb <strong>Ekspres (6 rund)</strong> lub <strong>Szybka (12 rund)</strong>.
+                <p className="text-sm font-bold text-[#805506] bg-[#FFF8E6] border border-[#EFC968] rounded-xl px-3 py-2 leading-snug animate-pop-in">
+                  Dużo osób! Wybierz 6 lub 12 rund.
                 </p>
               )}
             </section>
 
-            {/* Saved family squads */}
+            {/* Saved groups */}
             <section className="flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden">
               <div className="flex items-center justify-between px-0.5 shrink-0">
-                <span className="text-xs font-extrabold text-[#6E5B64]">Zapisane składy</span>
+                <span className="text-base font-extrabold text-[#263038]">Zapisane grupy</span>
                 <button
                   type="button"
                   onClick={() => {
                     playClick();
                     setShowSaveSquad((v) => !v);
                   }}
-                  className="text-xs font-extrabold text-[#C94682] flex items-center gap-1 cursor-pointer hover:underline"
+                  className="text-sm font-extrabold text-[#1B615A] flex items-center gap-1 cursor-pointer hover:underline min-h-[36px] px-1"
                 >
-                  <Bookmark className="w-3.5 h-3.5" />
-                  <span>Zapisz obecny</span>
+                  <Bookmark className="w-4 h-4" />
+                  <span>Zapisz</span>
                 </button>
               </div>
 
               {showSaveSquad && (
-                <div className="shrink-0 flex items-center gap-2 bg-white p-2 rounded-2xl border border-[#F0DFE5] animate-pop-in">
+                <div className="shrink-0 flex items-center gap-2 bg-white p-2 rounded-2xl border border-[#E3E0D6] animate-pop-in">
                   <input
                     type="text"
                     maxLength={22}
                     value={squadNameDraft}
                     onChange={(e) => setSquadNameDraft(e.target.value)}
-                    placeholder="Np. Rodzina, Wakacje..."
-                    className="flex-1 min-w-0 h-9 px-3 rounded-xl bg-[#FDF7FA] border border-[#F0DFE5] text-sm font-bold text-[#3A2E35] focus:outline-none focus:ring-2 focus:ring-[#E05A97]"
+                    placeholder="Np. Rodzina"
+                    className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-[#FAF7F0] border border-[#E3E0D6] text-base font-bold text-[#263038] focus:outline-none focus:ring-2 focus:ring-[#2A8C82]"
                   />
                   <button
                     type="button"
                     onClick={handleSaveCurrentSquad}
-                    className="h-9 px-3 rounded-xl bg-[#E05A97] text-white text-xs font-extrabold whitespace-nowrap cursor-pointer"
+                    className="h-10 px-3.5 rounded-xl bg-[#2A8C82] text-white text-sm font-extrabold whitespace-nowrap cursor-pointer"
                   >
                     Zapisz
                   </button>
@@ -501,14 +428,14 @@ export function WizardScreen({
 
               <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar flex flex-col gap-1.5">
                 {savedSquads.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-[#E6D5DC] bg-white/55 p-3 text-center text-xs font-semibold text-[#96828C]">
-                    Po pierwszej grze Twoje składy zapiszą się tutaj do szybkiego wyboru.
+                  <div className="rounded-2xl border border-dashed border-[#D3CFC4] bg-white/65 p-3 text-center text-sm font-semibold text-[#5A6770]">
+                    Tu pojawią się zapisane grupy.
                   </div>
                 ) : (
                   savedSquads.map((squad) => (
                     <div
                       key={squad.id}
-                      className="rounded-2xl bg-white border border-[#F0DFE5] px-2.5 py-2 flex items-center justify-between gap-2"
+                      className="rounded-2xl bg-white border border-[#E3E0D6] px-2.5 py-2 flex items-center justify-between gap-2"
                     >
                       <button
                         type="button"
@@ -517,24 +444,29 @@ export function WizardScreen({
                       >
                         <div className="flex -space-x-2 shrink-0">
                           {squad.players.slice(0, 4).map((p) => (
-                            <CatAvatar key={p.id} style={p.cat} color={p.color} className="w-7 h-7 ring-1 ring-white rounded-full" />
+                            <CatAvatar
+                              key={p.id}
+                              style={p.cat}
+                              color={p.color}
+                              className="w-8 h-8 ring-1 ring-white rounded-full"
+                            />
                           ))}
                         </div>
                         <div className="min-w-0">
-                          <p className="text-xs sm:text-sm font-extrabold text-[#3A2E35] truncate leading-tight">
+                          <p className="text-base font-extrabold text-[#263038] truncate leading-tight">
                             {squad.name}
                           </p>
-                          <p className="text-[11px] font-semibold text-[#8A7680] tabular-nums leading-tight">
-                            {formatPlayersPl(squad.players.length)} · dotknij, aby zagrać
+                          <p className="text-sm font-semibold text-[#5A6770] tabular-nums leading-tight">
+                            {formatPlayersPl(squad.players.length)}
                           </p>
                         </div>
                       </button>
 
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div className="flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
                           onClick={() => handleLoadSquad(squad, true)}
-                          className="h-8 px-2.5 rounded-lg bg-[#FDF2F7] text-[#A82E67] text-xs font-bold cursor-pointer"
+                          className="h-9 px-2.5 rounded-xl bg-[#ECF6F4] text-[#1B615A] text-sm font-bold cursor-pointer"
                         >
                           Edytuj
                         </button>
@@ -544,10 +476,10 @@ export function WizardScreen({
                             playClick();
                             onDeleteSquad(squad.id);
                           }}
-                          aria-label={`Usuń skład ${squad.name}`}
-                          className="w-8 h-8 rounded-lg bg-[#FAF6F8] text-[#9A858F] hover:text-[#DF5A4B] flex items-center justify-center cursor-pointer"
+                          aria-label={`Usuń grupę ${squad.name}`}
+                          className="w-9 h-9 rounded-xl bg-[#F4F2EC] text-[#5A6770] hover:text-[#C45B68] flex items-center justify-center cursor-pointer"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
                     </div>
@@ -560,20 +492,80 @@ export function WizardScreen({
               type="button"
               onClick={() => {
                 playClick();
-                setPlayerIndex(0);
-                setStep(3);
+                setStep(2);
               }}
-              className="shrink-0 w-full h-14 rounded-2xl bg-[#E05A97] hover:bg-[#C94682] active:scale-[0.98] text-white font-display font-extrabold text-xl flex items-center justify-center gap-2 shadow-[0_8px_20px_-8px_rgba(224,90,151,0.62)] transition-all cursor-pointer"
+              className="shrink-0 w-full h-14 rounded-2xl bg-[#2A8C82] hover:bg-[#22736B] active:scale-[0.98] text-white font-display font-extrabold text-xl flex items-center justify-center gap-2 shadow-[0_8px_20px_-8px_rgba(42,140,130,0.55)] transition-all cursor-pointer"
             >
-              <span>Dalej: Kotki i imiona</span>
+              <span>Dalej: Ile rund?</span>
               <ArrowRight className="w-5 h-5" />
             </button>
           </main>
         )}
 
-        {/* STEP 3: Player X of N Configuration */}
+        {/* STEP 2: How many rounds? */}
+        {step === 2 && (
+          <main className="flex-1 min-h-0 flex flex-col justify-between gap-3 animate-pop-in">
+            <div className="shrink-0 text-center pt-1">
+              <h1 className="font-display font-extrabold text-[26px] sm:text-3xl text-[#263038] leading-tight">
+                Ile rund?
+              </h1>
+            </div>
+
+            <div className="flex-1 min-h-0 grid grid-cols-2 gap-3 sm:gap-4 content-center">
+              {GAME_MODES.map((m) => {
+                const isSelected = modeId === m.id;
+                const mins = estimateMinutes(m.rounds, playerCount);
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      setModeId(m.id);
+                    }}
+                    className={`rounded-3xl border-2 p-4 sm:p-5 flex flex-col items-center justify-center gap-2 text-center transition-all active:scale-[0.97] cursor-pointer min-h-[136px] sm:min-h-[156px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2A8C82] ${
+                      isSelected
+                        ? 'bg-[#ECF6F4] border-[#2A8C82] shadow-[0_8px_20px_-10px_rgba(42,140,130,0.45)]'
+                        : 'bg-white border-[#E3E0D6] hover:bg-[#FAFBF9]'
+                    }`}
+                  >
+                    <p
+                      className={`font-display font-extrabold text-2xl sm:text-3xl leading-none ${
+                        isSelected ? 'text-[#1B615A]' : 'text-[#263038]'
+                      }`}
+                    >
+                      {m.label}
+                    </p>
+                    <p className="text-base sm:text-lg font-extrabold text-[#3D4A54] tabular-nums leading-none">
+                      {formatRoundsPl(m.rounds)}
+                    </p>
+                    <p className="text-sm sm:text-base font-bold text-[#5A6770] flex items-center gap-1 tabular-nums leading-none">
+                      <Clock className="w-4 h-4" />
+                      ok. {mins} min
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                playClick();
+                setPlayerIndex(0);
+                setStep(3);
+              }}
+              className="shrink-0 w-full h-14 rounded-2xl bg-[#2A8C82] hover:bg-[#22736B] active:scale-[0.98] text-white font-display font-extrabold text-xl flex items-center justify-center gap-2 shadow-[0_8px_20px_-8px_rgba(42,140,130,0.55)] transition-all cursor-pointer"
+            >
+              <span>Dalej: Gracze</span>
+              <ArrowRight className="w-5 h-5" />
+            </button>
+          </main>
+        )}
+
+        {/* STEP 3: Player X of N */}
         {step === 3 && (
-          <main className="flex-1 min-h-0 flex flex-col justify-between gap-2 animate-pop-in">
+          <main className="flex-1 min-h-0 flex flex-col justify-between gap-1.5 sm:gap-2 animate-pop-in">
             {/* Compact player jump pills */}
             <div className="shrink-0 flex items-center justify-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
               {profiles.slice(0, playerCount).map((p, idx) => {
@@ -590,15 +582,15 @@ export function WizardScreen({
                       setPlayerIndex(idx);
                     }}
                     style={{
-                      backgroundColor: isCur ? pal.softStrong : 'rgba(255,255,255,0.8)',
-                      borderColor: isCur ? pal.accent : '#EDE0E6',
+                      backgroundColor: isCur ? pal.softStrong : 'rgba(255,255,255,0.9)',
+                      borderColor: isCur ? pal.accent : '#E3E0D6',
                     }}
-                    className={`shrink-0 h-9 px-2 rounded-xl border-2 flex items-center gap-1 transition-all cursor-pointer ${
-                      isCur ? 'scale-105 shadow-xs' : 'opacity-80'
+                    className={`shrink-0 h-10 px-2 rounded-xl border-2 flex items-center gap-1 transition-all cursor-pointer ${
+                      isCur ? 'scale-105 shadow-xs' : 'opacity-85'
                     }`}
                   >
                     <CatAvatar style={p.cat} color={p.color} className="w-6 h-6" />
-                    <span className="text-[11px] font-extrabold text-[#3A2E35] tabular-nums">
+                    <span className="text-sm font-extrabold text-[#263038] tabular-nums">
                       {idx + 1}
                     </span>
                   </button>
@@ -606,10 +598,10 @@ export function WizardScreen({
               })}
             </div>
 
-            {/* Active player editor card */}
+            {/* Active player card */}
             <section
               style={{ borderColor: activePalette.border }}
-              className="flex-1 min-h-0 bg-white rounded-3xl border-2 p-3 sm:p-4 flex flex-col justify-between gap-2 shadow-[0_10px_26px_-14px_rgba(140,86,112,0.18)]"
+              className="flex-1 min-h-0 bg-white rounded-3xl border-2 p-2.5 sm:p-4 flex flex-col justify-between gap-1.5 sm:gap-2 shadow-[0_10px_24px_-14px_rgba(38,48,56,0.16)]"
             >
               {/* Header: avatar + voice button + text input */}
               <div className="shrink-0 flex items-center gap-2.5">
@@ -621,25 +613,28 @@ export function WizardScreen({
                       catBounceKey > 0 ? 'animate-sparkle-ring' : 'opacity-0'
                     }`}
                   />
-                  <div key={`cat-pop-${catBounceKey}`} className={catBounceKey > 0 ? 'animate-score-bump' : ''}>
+                  <div
+                    key={`cat-pop-${catBounceKey}`}
+                    className={catBounceKey > 0 ? 'animate-score-bump' : ''}
+                  >
                     <CatAvatar
                       style={activePlayer.cat}
                       color={activePlayer.color}
-                      className="w-16 h-16 sm:w-20 sm:h-20"
+                      className="w-16 h-16 sm:w-[72px] sm:h-[72px]"
                     />
                   </div>
                 </div>
 
-                <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+                <div className="flex-1 min-w-0 flex flex-col gap-1">
                   <div className="flex items-center justify-between">
                     <span
                       style={{ color: activePalette.text }}
-                      className="text-xs font-extrabold tabular-nums"
+                      className="text-base font-extrabold tabular-nums leading-none"
                     >
                       Gracz {playerIndex + 1} z {playerCount}
                     </span>
                     {catBounceKey > 0 && (
-                      <Sparkles className="w-3.5 h-3.5 text-[#E0A92A]" aria-hidden="true" />
+                      <Sparkles className="w-4 h-4 text-[#E8A828]" aria-hidden="true" />
                     )}
                   </div>
 
@@ -655,7 +650,7 @@ export function WizardScreen({
                         backgroundColor: activePalette.soft,
                         borderColor: activePalette.border,
                       }}
-                      className="flex-1 min-w-0 h-11 px-3 rounded-xl border text-base font-extrabold text-[#3A2E35] placeholder:text-[#A8949E] focus:outline-none focus:ring-2 focus:ring-[#E05A97]"
+                      className="flex-1 min-w-0 h-11 px-2.5 rounded-xl border text-base font-extrabold text-[#263038] placeholder:text-[#7D8B94] focus:outline-none focus:ring-2 focus:ring-[#2A8C82]"
                     />
 
                     {/* Voice button */}
@@ -663,29 +658,33 @@ export function WizardScreen({
                       type="button"
                       onClick={handleVoiceInput}
                       aria-label={isListening ? 'Zatrzymaj nagrywanie' : 'Powiedz imię'}
-                      className={`relative shrink-0 h-11 px-2.5 sm:px-3 rounded-xl border-2 font-extrabold text-[11px] sm:text-xs flex items-center gap-1 transition-all active:scale-95 cursor-pointer ${
+                      className={`relative shrink-0 h-11 px-2.5 rounded-xl border-2 font-extrabold text-sm flex items-center gap-1 transition-all active:scale-95 cursor-pointer ${
                         isListening
-                          ? 'bg-[#E05A97] border-[#E05A97] text-white'
+                          ? 'bg-[#2A8C82] border-[#2A8C82] text-white'
                           : speechSupported
-                          ? 'bg-[#FDF2F7] border-[#F5B5D2] text-[#A82E67] hover:bg-[#FCE2EE]'
-                          : 'bg-[#F5F2F3] border-[#E5DADF] text-[#9B8992]'
+                          ? 'bg-[#ECF6F4] border-[#8FC7C0] text-[#1B615A] hover:bg-[#D5ECE8]'
+                          : 'bg-[#F4F2EC] border-[#E3E0D6] text-[#6E7B84]'
                       }`}
                     >
                       {isListening && (
                         <span
                           aria-hidden="true"
-                          className="absolute inset-0 rounded-xl border-2 border-[#E05A97] animate-mic-ring pointer-events-none"
+                          className="absolute inset-0 rounded-xl border-2 border-[#2A8C82] animate-mic-ring pointer-events-none"
                         />
                       )}
-                      {isListening ? <MicOff className="w-4 h-4 shrink-0" /> : <Mic className="w-4 h-4 shrink-0" />}
+                      {isListening ? (
+                        <MicOff className="w-4 h-4 shrink-0" />
+                      ) : (
+                        <Mic className="w-4 h-4 shrink-0" />
+                      )}
                       <span className="whitespace-nowrap">
-                        {isListening ? 'Słucham...' : 'Powiedz imię'}
+                        {isListening ? 'Słucham...' : 'Mów'}
                       </span>
                     </button>
                   </div>
 
                   {micStatus && (
-                    <p className="text-[11px] font-bold text-[#7A6470] leading-tight truncate">
+                    <p className="text-sm font-bold text-[#3D4A54] leading-tight truncate">
                       {micStatus}
                     </p>
                   )}
@@ -694,8 +693,8 @@ export function WizardScreen({
 
               {/* 8 Unique Cat Avatars (4x2 grid) */}
               <div className="shrink-0">
-                <p className="text-[11px] sm:text-xs font-extrabold text-[#6E5B64] mb-1">
-                  Wybierz kotka (8 wzorów)
+                <p className="text-sm sm:text-base font-extrabold text-[#263038] mb-1 leading-none">
+                  Wybierz kotka
                 </p>
                 <div className="grid grid-cols-4 gap-1.5">
                   {CAT_STYLES.map((cat) => {
@@ -706,10 +705,10 @@ export function WizardScreen({
                         type="button"
                         onClick={() => handleCatPick(cat.id)}
                         style={{
-                          backgroundColor: isPicked ? activePalette.softStrong : '#FAF7F8',
-                          borderColor: isPicked ? activePalette.accent : '#EDE2E6',
+                          backgroundColor: isPicked ? activePalette.softStrong : '#FAF8F4',
+                          borderColor: isPicked ? activePalette.accent : '#E3E0D6',
                         }}
-                        className="py-1.5 px-0.5 rounded-2xl border-2 flex flex-col items-center justify-center gap-0.5 min-h-[62px] sm:min-h-[72px] transition-all cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A97]"
+                        className="py-1 px-0.5 rounded-2xl border-2 flex flex-col items-center justify-center gap-0.5 min-h-[68px] sm:min-h-[78px] transition-all cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2A8C82]"
                       >
                         <CatAvatar
                           style={cat.id}
@@ -717,8 +716,8 @@ export function WizardScreen({
                           className="w-10 h-10 sm:w-12 sm:h-12"
                         />
                         <span
-                          style={{ color: isPicked ? activePalette.text : '#6E5B64' }}
-                          className="text-[10px] sm:text-[11px] font-extrabold leading-none truncate max-w-full px-0.5"
+                          style={{ color: isPicked ? activePalette.text : '#3D4A54' }}
+                          className="text-sm font-bold leading-none truncate max-w-full px-0.5"
                         >
                           {cat.label}
                         </span>
@@ -728,10 +727,10 @@ export function WizardScreen({
                 </div>
               </div>
 
-              {/* 8 Pastel Accent Colors (4x2 grid) */}
+              {/* 8 Balanced Colors (4x2 vertical tiles so 14px labels never clip) */}
               <div className="shrink-0">
-                <p className="text-[11px] sm:text-xs font-extrabold text-[#6E5B64] mb-1">
-                  Kolor akcentowy (8 kolorów)
+                <p className="text-sm sm:text-base font-extrabold text-[#263038] mb-1 leading-none">
+                  Kolor
                 </p>
                 <div className="grid grid-cols-4 gap-1.5">
                   {ACCENT_ORDER.map((colorId) => {
@@ -746,19 +745,19 @@ export function WizardScreen({
                         aria-pressed={isPicked}
                         style={{
                           backgroundColor: pal.soft,
-                          borderColor: isPicked ? pal.accent : '#EDE2E6',
+                          borderColor: isPicked ? pal.accent : '#E3E0D6',
                         }}
-                        className="min-h-[42px] sm:min-h-[46px] px-1 rounded-xl border-2 flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A97]"
+                        className="py-1.5 px-0.5 rounded-xl border-2 flex flex-col items-center justify-center gap-1 min-h-[54px] sm:min-h-[60px] transition-all cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2A8C82]"
                       >
                         <span
                           style={{ backgroundColor: pal.swatch }}
-                          className="w-5 h-5 rounded-full flex items-center justify-center shrink-0"
+                          className="w-6 h-6 rounded-full flex items-center justify-center shrink-0"
                         >
-                          {isPicked && <Check className="w-3.5 h-3.5 text-white stroke-[3]" />}
+                          {isPicked && <Check className="w-4 h-4 text-white stroke-[3]" />}
                         </span>
                         <span
-                          style={{ color: isPicked ? pal.text : '#6E5B64' }}
-                          className="text-[10px] sm:text-[11px] font-extrabold leading-none truncate"
+                          style={{ color: isPicked ? pal.text : '#3D4A54' }}
+                          className="text-sm font-bold leading-none truncate max-w-full px-0.5"
                         >
                           {pal.shortLabel}
                         </span>
@@ -772,7 +771,10 @@ export function WizardScreen({
             <button
               type="button"
               onClick={handleFinishPlayerStep}
-              style={{ backgroundColor: activePalette.accent }}
+              style={{
+                backgroundColor:
+                  playerIndex < playerCount - 1 ? activePalette.accent : '#2A8C82',
+              }}
               className="shrink-0 w-full h-14 rounded-2xl text-white font-display font-extrabold text-xl flex items-center justify-center gap-2 shadow-sm hover:brightness-95 active:scale-[0.98] transition-all cursor-pointer"
             >
               {playerIndex < playerCount - 1 ? (

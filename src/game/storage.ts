@@ -1,8 +1,12 @@
-import type {
-  ActiveMatchState,
-  GameModeId,
-  PlayerProfile,
-  SavedSquad,
+import {
+  ACCENT_ORDER,
+  CAT_STYLES,
+  type AccentColorId,
+  type ActiveMatchState,
+  type CatStyleId,
+  type GameModeId,
+  type PlayerProfile,
+  type SavedSquad,
 } from './types';
 
 const KEYS = {
@@ -11,6 +15,49 @@ const KEYS = {
   squads: 'kocie-oczka-squads-v1',
   prefs: 'kocie-oczka-prefs-v1',
 };
+
+const COLOR_MAP: Record<string, AccentColorId> = {
+  teal: 'teal',
+  sky: 'sky',
+  amber: 'amber',
+  sage: 'sage',
+  apricot: 'apricot',
+  lavender: 'lavender',
+  indigo: 'indigo',
+  coral: 'coral',
+  // Legacy migrations
+  rose: 'coral',
+  mint: 'teal',
+  peach: 'apricot',
+  lemon: 'amber',
+};
+
+const CAT_MAP: Record<string, CatStyleId> = {
+  gules: 'gules',
+  scarf: 'scarf',
+  bandana: 'bandana',
+  sleepy: 'sleepy',
+  leaf: 'leaf',
+  bell: 'bell',
+  explorer: 'explorer',
+  star: 'star',
+  // Legacy migrations
+  bow: 'scarf',
+  patch: 'bell',
+  crown: 'explorer',
+  paczek: 'leaf',
+  karmelka: 'bandana',
+  chmurka: 'star',
+};
+
+function normalizeProfile(p: PlayerProfile, idx: number): PlayerProfile {
+  return {
+    id: p.id || `p-${idx + 1}`,
+    name: p.name || `Gracz ${idx + 1}`,
+    color: COLOR_MAP[p.color] ?? ACCENT_ORDER[idx % ACCENT_ORDER.length],
+    cat: CAT_MAP[p.cat] ?? CAT_STYLES[idx % CAT_STYLES.length].id,
+  };
+}
 
 export interface AudioPrefs {
   musicEnabled: boolean;
@@ -58,7 +105,14 @@ export function loadActiveMatch(): ActiveMatchState | null {
       typeof parsed.totalRounds === 'number' &&
       typeof parsed.round === 'number'
     ) {
-      return parsed;
+      return {
+        ...parsed,
+        players: parsed.players.map((p, idx) => ({
+          ...p,
+          color: COLOR_MAP[p.color] ?? ACCENT_ORDER[idx % ACCENT_ORDER.length],
+          cat: CAT_MAP[p.cat] ?? CAT_STYLES[idx % CAT_STYLES.length].id,
+        })),
+      };
     }
   } catch {
     // Ignore corrupt data
@@ -88,7 +142,10 @@ export function loadLastSquad(): LastSquadData | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as LastSquadData;
     if (Array.isArray(parsed.players) && parsed.players.length >= 1 && parsed.players.length <= 8) {
-      return parsed;
+      return {
+        ...parsed,
+        players: parsed.players.map((p, idx) => normalizeProfile(p, idx)),
+      };
     }
   } catch {
     // Ignore
@@ -110,9 +167,12 @@ export function loadSavedSquads(): SavedSquad[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw) as SavedSquad[];
     if (Array.isArray(parsed)) {
-      return parsed.filter(
-        (s) => s && typeof s.id === 'string' && Array.isArray(s.players) && s.players.length >= 1
-      );
+      return parsed
+        .filter((s) => s && typeof s.id === 'string' && Array.isArray(s.players) && s.players.length >= 1)
+        .map((s) => ({
+          ...s,
+          players: s.players.map((p, idx) => normalizeProfile(p, idx)),
+        }));
     }
   } catch {
     // Ignore
