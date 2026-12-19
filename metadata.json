@@ -1,0 +1,6 @@
+{
+  "name": "Słodki Kotek",
+  "description": "Prosta, pastelowa gra z kostkami dla dzieci z liczeniem punktów na żywo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
