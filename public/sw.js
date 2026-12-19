@@ -1,13 +1,14 @@
-const CACHE_NAME = 'kocie-oczka-v2';
+const CACHE_NAME = 'kocie-oczka-v4';
 const CORE_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
-  '/icon.svg',
-  '/pwa-192x192.png',
-  '/pwa-512x512.png',
-  '/pwa-maskable-512x512.png',
+  '/favicon.svg',
   '/apple-touch-icon.png',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/icons/maskable-192.png',
+  '/icons/maskable-512.png',
 ];
 
 self.addEventListener('install', (event) => {

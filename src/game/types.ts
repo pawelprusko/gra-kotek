@@ -33,6 +33,7 @@ export interface AccentPalette {
   soft: string;
   softStrong: string;
   border: string;
+  edge: string;
   accent: string;
   accentHover: string;
   text: string;
@@ -46,10 +47,11 @@ export const ACCENT_PALETTES: Record<AccentColorId, AccentPalette> = {
     shortLabel: 'Turkus',
     soft: '#ECF6F4',
     softStrong: '#D5ECE8',
-    border: '#8FC7C0',
+    border: '#7EBDB5',
+    edge: '#569890',
     accent: '#2A8C82',
     accentHover: '#22736B',
-    text: '#1B615A',
+    text: '#144F49',
     swatch: '#3CA69B',
   },
   sky: {
@@ -58,34 +60,37 @@ export const ACCENT_PALETTES: Record<AccentColorId, AccentPalette> = {
     shortLabel: 'Błękit',
     soft: '#EEF6FC',
     softStrong: '#D7EBF9',
-    border: '#93C4EC',
+    border: '#84B9E6',
+    edge: '#5792C4',
     accent: '#2E7EC2',
     accentHover: '#2567A0',
-    text: '#1E588C',
+    text: '#184A78',
     swatch: '#5DA6E2',
   },
   amber: {
     id: 'amber',
     label: 'Bursztynowy',
     shortLabel: 'Bursztyn',
-    soft: '#FFF8E6',
-    softStrong: '#FDECC2',
-    border: '#EFC968',
-    accent: '#C98A18',
-    accentHover: '#AB7412',
-    text: '#805506',
+    soft: '#FFF9E8',
+    softStrong: '#FDEEC4',
+    border: '#E6BD5A',
+    edge: '#BF932A',
+    accent: '#BD7E10',
+    accentHover: '#9E680C',
+    text: '#6E4500',
     swatch: '#E8A828',
   },
   sage: {
     id: 'sage',
     label: 'Szałwiowy',
     shortLabel: 'Szałwia',
-    soft: '#F1F6F0',
-    softStrong: '#DDE9DC',
-    border: '#A9C7A6',
-    accent: '#548451',
-    accentHover: '#446D41',
-    text: '#365A34',
+    soft: '#F0F6EF',
+    softStrong: '#DCE9DA',
+    border: '#9ABF96',
+    edge: '#6F976B',
+    accent: '#4F7E4C',
+    accentHover: '#3F673D',
+    text: '#2B4A29',
     swatch: '#7CA879',
   },
   apricot: {
@@ -94,23 +99,25 @@ export const ACCENT_PALETTES: Record<AccentColorId, AccentPalette> = {
     shortLabel: 'Morela',
     soft: '#FFF4EC',
     softStrong: '#FCE2D0',
-    border: '#F2B892',
-    accent: '#D47135',
-    accentHover: '#B85F29',
-    text: '#8F461A',
+    border: '#E8AD84',
+    edge: '#C48154',
+    accent: '#C9662C',
+    accentHover: '#AA5422',
+    text: '#7A3710',
     swatch: '#EC955D',
   },
   lavender: {
     id: 'lavender',
     label: 'Lawendowy',
     shortLabel: 'Lawenda',
-    soft: '#F3F1FC',
-    softStrong: '#E3DEF7',
-    border: '#BEB3EA',
-    accent: '#6F5AC0',
-    accentHover: '#5B48A6',
-    text: '#4B3A8F',
-    swatch: '#9684D9',
+    soft: '#F3F0FA',
+    softStrong: '#E3DCF4',
+    border: '#B5A8DF',
+    edge: '#8C7BC0',
+    accent: '#6B5AA6',
+    accentHover: '#584890',
+    text: '#453870',
+    swatch: '#8B7AC2',
   },
   indigo: {
     id: 'indigo',
@@ -118,10 +125,11 @@ export const ACCENT_PALETTES: Record<AccentColorId, AccentPalette> = {
     shortLabel: 'Granat',
     soft: '#EFF2F9',
     softStrong: '#DBE2F1',
-    border: '#9FB0D6',
+    border: '#93A6D1',
+    edge: '#697EB0',
     accent: '#3F568F',
     accentHover: '#334675',
-    text: '#2B3B66',
+    text: '#223056',
     swatch: '#647CB5',
   },
   coral: {
@@ -130,21 +138,22 @@ export const ACCENT_PALETTES: Record<AccentColorId, AccentPalette> = {
     shortLabel: 'Koral',
     soft: '#FCF1F2',
     softStrong: '#F6DCE0',
-    border: '#E5A8B0',
-    accent: '#C45B68',
-    accentHover: '#A84854',
-    text: '#87333E',
+    border: '#DF9EA7',
+    edge: '#B9717B',
+    accent: '#BD5360',
+    accentHover: '#9E424E',
+    text: '#762832',
     swatch: '#DC808C',
   },
 };
 
 export const ACCENT_ORDER: AccentColorId[] = [
+  'lavender',
   'teal',
   'sky',
   'amber',
   'sage',
   'apricot',
-  'lavender',
   'indigo',
   'coral',
 ];
@@ -188,6 +197,7 @@ export const COMBO_META: Record<
 };
 
 export const JACKPOT_BONUS = 2;
+export const MAX_NAME_LENGTH = 10;
 
 export interface PlayerStats {
   pairs: number;
@@ -226,8 +236,6 @@ export interface SavedSquad {
 export interface ChallengeCard {
   id: string;
   text: string;
-  icon: string;
-  isGolden: boolean;
 }
 
 export type SurpriseTier = 'small' | 'medium' | 'large' | 'consolation';
@@ -313,7 +321,7 @@ export const DEFAULT_NAMES = [
 export function createDefaultProfiles(count = 8): PlayerProfile[] {
   return Array.from({ length: count }, (_, idx) => ({
     id: `p-${idx + 1}`,
-    name: DEFAULT_NAMES[idx] ?? `Gracz ${idx + 1}`,
+    name: (DEFAULT_NAMES[idx] ?? `Gracz ${idx + 1}`).slice(0, MAX_NAME_LENGTH),
     color: ACCENT_ORDER[idx % ACCENT_ORDER.length],
     cat: CAT_STYLES[idx % CAT_STYLES.length].id,
   }));
@@ -322,7 +330,7 @@ export function createDefaultProfiles(count = 8): PlayerProfile[] {
 export function profilesToPlayers(profiles: PlayerProfile[]): Player[] {
   return profiles.map((p, idx) => ({
     id: p.id || `p-${idx + 1}`,
-    name: p.name.trim() || `Gracz ${idx + 1}`,
+    name: (p.name.trim() || `Gracz ${idx + 1}`).slice(0, MAX_NAME_LENGTH),
     color: p.color,
     cat: p.cat,
     score: 0,
@@ -362,14 +370,18 @@ export function formatRollsPl(count: number): string {
   return `${count} rzutów`;
 }
 
-export function sanitizeSpokenName(raw: string): string {
+export function sanitizeSpokenName(raw: string): { name: string; truncated: boolean } {
   const cleaned = raw
     .trim()
     .replace(/[.,!?;:"'„”«»()[\]{}]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
-  if (!cleaned) return '';
+  if (!cleaned) return { name: '', truncated: false };
   const firstWord = cleaned.split(' ')[0] ?? cleaned;
-  const clipped = firstWord.slice(0, 14);
-  return clipped.charAt(0).toUpperCase() + clipped.slice(1).toLowerCase();
+  const truncated = firstWord.length > MAX_NAME_LENGTH;
+  const clipped = firstWord.slice(0, MAX_NAME_LENGTH);
+  return {
+    name: clipped.charAt(0).toUpperCase() + clipped.slice(1).toLowerCase(),
+    truncated,
+  };
 }

@@ -1,13 +1,24 @@
 import { useEffect } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import { DieFace, MiniDiceCluster } from './DieFace';
+import { AudioToggleRow } from './AudioToggleRow';
 import { ACCENT_PALETTES, COMBO_META, JACKPOT_BONUS } from '../game/types';
 
 interface RulesModalProps {
+  musicEnabled: boolean;
+  sfxEnabled: boolean;
+  onToggleMusic: () => void;
+  onToggleSfx: () => void;
   onClose: () => void;
 }
 
-export function RulesModal({ onClose }: RulesModalProps) {
+export function RulesModal({
+  musicEnabled,
+  sfxEnabled,
+  onToggleMusic,
+  onToggleSfx,
+  onClose,
+}: RulesModalProps) {
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -16,12 +27,11 @@ export function RulesModal({ onClose }: RulesModalProps) {
     return () => window.removeEventListener('keydown', handleKey);
   }, [onClose]);
 
-  const teal = ACCENT_PALETTES.teal;
-  const amber = ACCENT_PALETTES.amber;
+  const lav = ACCENT_PALETTES.lavender;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-[#263038]/35 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#263038]/40 backdrop-blur-[2px]"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -29,9 +39,9 @@ export function RulesModal({ onClose }: RulesModalProps) {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md bg-white rounded-3xl border-2 border-[#E3E0D6] p-4 sm:p-5 shadow-[0_18px_40px_-14px_rgba(38,48,56,0.26)] flex flex-col gap-3 animate-modal-spring"
+        className="w-full max-w-[396px] bg-white rounded-3xl border-2 border-[#D2C9E8] border-b-[5px] border-b-[#B5A8DF] p-4 shadow-[0_18px_40px_-14px_rgba(69,56,112,0.3)] flex flex-col gap-3 animate-modal-spring"
       >
-        <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#ECEAE2]">
+        <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#EAE5F2]">
           <h2 id="rules-title" className="font-display font-extrabold text-2xl text-[#263038] leading-none">
             Zasady gry
           </h2>
@@ -39,13 +49,13 @@ export function RulesModal({ onClose }: RulesModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Zamknij"
-            className="w-10 h-10 rounded-xl bg-[#F4F2EC] hover:bg-[#EAE6DC] text-[#3D4A54] flex items-center justify-center active:scale-95 transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2A8C82]"
+            className="w-10 h-10 rounded-xl token-btn token-secondary flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B5AA6]"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <p className="text-base font-bold text-[#263038] leading-[1.4]">
+        <p className="text-base font-bold text-[#263038] leading-[1.35]">
           Rzucacie 4 kostkami po kolei. Liczą się takie same oczka.
         </p>
 
@@ -57,12 +67,13 @@ export function RulesModal({ onClose }: RulesModalProps) {
               <div
                 key={key}
                 style={{
-                  backgroundColor: isQuad ? '#FFFDF8' : teal.soft,
-                  borderColor: isQuad ? '#E8A828' : teal.border,
+                  backgroundColor: lav.soft,
+                  borderColor: lav.border,
+                  borderBottomColor: lav.edge,
                 }}
-                className="rounded-2xl border-2 px-1 py-2.5 flex flex-col items-center justify-center gap-1 text-center"
+                className="rounded-2xl border-2 border-b-[4px] px-1 py-2 flex flex-col items-center justify-center gap-1 text-center"
               >
-                <div className="flex items-center justify-center min-h-[44px]">
+                <div className="flex items-center justify-center min-h-[42px]">
                   <MiniDiceCluster
                     count={meta.diceCount}
                     value={meta.sampleDie}
@@ -73,54 +84,58 @@ export function RulesModal({ onClose }: RulesModalProps) {
                 <p className="font-display font-extrabold text-base text-[#263038] leading-none">
                   {meta.label}
                 </p>
-                <p
-                  style={{ color: isQuad ? '#263038' : teal.text }}
-                  className="text-sm font-extrabold tabular-nums leading-none"
-                >
-                  +{meta.points} pkt
-                </p>
-                {isQuad && (
-                  <p className="text-sm font-extrabold text-[#805506] leading-none flex items-center gap-0.5">
-                    <Sparkles className="w-3.5 h-3.5" />+{JACKPOT_BONUS}
-                  </p>
-                )}
+                <div className="inline-flex items-center gap-1 leading-none whitespace-nowrap">
+                  <span style={{ color: lav.text }} className="text-sm font-extrabold tabular-nums">
+                    +{meta.points} pkt
+                  </span>
+                  {isQuad && (
+                    <span className="px-1.5 py-0.5 rounded-md bg-[#FFF3C9] text-[#6E4500] text-[12px] font-extrabold leading-none">
+                      +{JACKPOT_BONUS}
+                    </span>
+                  )}
+                </div>
               </div>
             );
           })}
         </div>
 
-        <div
-          style={{ backgroundColor: amber.soft, borderColor: amber.border }}
-          className="rounded-2xl border-2 p-3 flex flex-col gap-1.5"
-        >
+        <div className="rounded-2xl border-2 border-[#E6BD5A] border-b-[4px] border-b-[#C99B2E] bg-[#FFF8E6] p-3 flex flex-col gap-1.5">
           <div className="flex items-center justify-between gap-2">
-            <p className="font-display font-extrabold text-lg text-[#805506] leading-tight">
-              2 PARY
+            <p className="font-display font-extrabold text-lg text-[#6E4500] leading-tight inline-flex items-center gap-1">
+              <Sparkles className="w-4 h-4" />
+              <span>2 PARY</span>
             </p>
             <div className="flex items-center gap-0.5 shrink-0" aria-hidden="true">
               <DieFace value={3} className="w-6 h-6" />
               <DieFace value={3} className="w-6 h-6" />
-              <span className="text-sm font-extrabold text-[#805506] mx-0.5">+</span>
+              <span className="text-sm font-extrabold text-[#6E4500] mx-0.5">+</span>
               <DieFace value={5} className="w-6 h-6" />
               <DieFace value={5} className="w-6 h-6" />
             </div>
           </div>
-          <p className="text-base font-semibold text-[#3D4A54] leading-[1.4]">
+          <p className="text-sm font-semibold text-[#4A3810] leading-[1.35]">
             Masz 2 pary? Zostaw jedną parę. Drugą rzucaj 4 razy.
           </p>
         </div>
 
-        <p className="text-sm font-semibold text-[#5A6770] leading-[1.4]">
-          Czasem wpadnie zadanie albo niespodzianka za dodatkowe punkty.
+        <p className="text-sm font-semibold text-[#4B5560] leading-[1.35]">
+          Czasem pojawi się spokojne <strong className="text-[#8E4417]">Zadanie</strong> lub <strong className="text-[#1E5A40]">Koci bonus</strong> z dodatkowymi punktami.
         </p>
 
         <button
           type="button"
           onClick={onClose}
-          className="w-full h-12 rounded-2xl bg-[#2A8C82] hover:bg-[#22736B] active:scale-[0.98] text-white font-display font-extrabold text-lg transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#2A8C82]"
+          className="w-full h-12 rounded-2xl token-btn token-primary font-display font-extrabold text-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#6B5AA6]"
         >
           Rozumiem
         </button>
+
+        <AudioToggleRow
+          musicEnabled={musicEnabled}
+          sfxEnabled={sfxEnabled}
+          onToggleMusic={onToggleMusic}
+          onToggleSfx={onToggleSfx}
+        />
       </div>
     </div>
   );

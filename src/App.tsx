@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { SplashScreen } from './components/SplashScreen';
+import { SplashScreen, type SplashStage } from './components/SplashScreen';
 import { HomeScreen } from './components/HomeScreen';
 import { WizardScreen } from './components/WizardScreen';
 import { GameScreen } from './components/GameScreen';
@@ -40,13 +40,14 @@ import {
   type LastSquadData,
 } from './game/storage';
 import {
-  pauseMusicEngine,
+  playPawWhoosh,
   playVictoryFanfare,
   setAudioPreferences,
   setMusicMood,
-  startMusicEngine,
+  startMusicFromGesture,
   unlockAudio,
 } from './game/audioEngine';
+import { useWakeLock } from './hooks/useWakeLock';
 
 function computeLeaderIds(players: Player[]): string[] {
   const max = players.reduce((m, p) => Math.max(m, p.score), 0);
@@ -60,9 +61,13 @@ export default function App() {
   const [initialLast] = useState<LastSquadData | null>(() => loadLastSquad());
   const [initialSquads] = useState<SavedSquad[]>(() => loadSavedSquads());
 
-  const [showSplash, setShowSplash] = useState(true);
+  const [splashStage, setSplashStage] = useState<SplashStage>('visible');
+  const [hasEnteredApp, setHasEnteredApp] = useState(false);
   const [showRules, setShowRules] = useState(false);
   const [screen, setScreen] = useState<AppScreen>('HOME');
+
+  // Keep screen awake once user enters the app and throughout gameplay
+  const { requestWakeLock } = useWakeLock(hasEnteredApp || screen === 'PLAYING');
 
   const [musicEnabled, setMusicEnabled] = useState(initialPrefs.musicEnabled);
   const [sfxEnabled, setSfxEnabled] = useState(initialPrefs.sfxEnabled);
@@ -80,7 +85,7 @@ export default function App() {
 
   // Active turn transient overlays
   const [pendingChallenge, setPendingChallenge] = useState<ChallengeCard | null>(null);
-  const [hadGoldenThisTurn, setHadGoldenThisTurn] = useState(false);
+  const [hadChallengeThisTurn, setHadChallengeThisTurn] = useState(false);
   const [pendingSurprise, setPendingSurprise] = useState<SurpriseStory | null>(null);
   const [pendingSurpriseBasePoints, setPendingSurpriseBasePoints] = useState(0);
   const [pendingSnapshotRef, setPendingSnapshotRef] = useState<TurnSnapshot | null>(null);
@@ -104,30 +109,9 @@ export default function App() {
     }
   }, [screen]);
 
-  // Global first-gesture audio unlock + visibility pause/resume (continuous from splash!)
+  // Cleanup turn-advance timer on unmount
   useEffect(() => {
-    const handleUnlock = () => {
-      unlockAudio();
-    };
-    const handleVisibility = () => {
-      if (document.hidden) {
-        pauseMusicEngine();
-      } else {
-        startMusicEngine();
-      }
-    };
-
-    window.addEventListener('pointerdown', handleUnlock, { passive: true });
-    window.addEventListener('touchstart', handleUnlock, { passive: true });
-    document.addEventListener('visibilitychange', handleVisibility);
-
-    // Attempt immediate start (works where autoplay is allowed)
-    startMusicEngine();
-
     return () => {
-      window.removeEventListener('pointerdown', handleUnlock);
-      window.removeEventListener('touchstart', handleUnlock);
-      document.removeEventListener('visibilitychange', handleVisibility);
       if (turnAdvanceTimerRef.current !== null) {
         window.clearTimeout(turnAdvanceTimerRef.current);
       }
@@ -141,9 +125,17 @@ export default function App() {
     }
   }, [activeMatch, screen]);
 
+  // Triggered synchronously inside the "Zaczynamy!" click gesture
+  const handleSplashEnter = useCallback(() => {
+    setHasEnteredApp(true);
+    playPawWhoosh();
+    startMusicFromGesture();
+    void requestWakeLock();
+    setSplashStage('exiting');
+  }, [requestWakeLock]);
+
   const handleSplashDone = useCallback(() => {
-    unlockAudio();
-    setShowSplash(false);
+    setSplashStage('done');
   }, []);
 
   const handleToggleMusic = () => {
@@ -162,7 +154,7 @@ export default function App() {
       turnAdvanceTimerRef.current = null;
     }
     setPendingChallenge(null);
-    setHadGoldenThisTurn(false);
+    setHadChallengeThisTurn(false);
     setPendingSurprise(null);
     setPendingSurpriseBasePoints(0);
     setPendingSnapshotRef(null);
@@ -204,7 +196,7 @@ export default function App() {
     };
 
     setActiveMatch(updatedMatch);
-    setHadGoldenThisTurn(false);
+    setHadChallengeThisTurn(Boolean(challenge));
     setPendingChallenge(challenge);
   };
 
@@ -242,6 +234,7 @@ export default function App() {
 
     setActiveMatch(newMatch);
     saveActiveMatch(newMatch);
+    setHadChallengeThisTurn(Boolean(challenge));
     setPendingChallenge(challenge);
     setScreen('PLAYING');
   };
@@ -266,31 +259,8 @@ export default function App() {
 
   const handleResolveChallenge = (completed: boolean) => {
     if (!activeMatch || !pendingChallenge) return;
-    const isGolden = pendingChallenge.isGolden;
 
-    if (completed && isGolden) {
-      setHadGoldenThisTurn(true);
-      const curIdx = activeMatch.currentPlayerIndex;
-      const updatedPlayers = activeMatch.players.map((p, idx) =>
-        idx === curIdx
-          ? {
-              ...p,
-              score: p.score + 1,
-              stats: {
-                ...p.stats,
-                bonusPoints: p.stats.bonusPoints + 1,
-                challengesCompleted: p.stats.challengesCompleted + 1,
-              },
-            }
-          : p
-      );
-      setActiveMatch({
-        ...activeMatch,
-        players: updatedPlayers,
-        leaderIds: computeLeaderIds(updatedPlayers),
-        updatedAt: Date.now(),
-      });
-    } else if (completed) {
+    if (completed) {
       const curIdx = activeMatch.currentPlayerIndex;
       const updatedPlayers = activeMatch.players.map((p, idx) =>
         idx === curIdx
@@ -324,11 +294,12 @@ export default function App() {
     const jackpotPoints = combo === 'quad' ? JACKPOT_BONUS : 0;
     const totalEarned = basePoints + jackpotPoints;
 
-    // Check story surprise (skipped if golden challenge occurred this turn!)
+    // Max 1 special card per turn: skip Koci bonus if a calm task appeared before this roll
     const { story, nextState } = maybeDrawSurprise(
       activeMatch.eventState,
       combo === 'none',
-      hadGoldenThisTurn
+      hadChallengeThisTurn,
+      activeMatch.players.length
     );
 
     const updatedPlayers = activeMatch.players.map((p, idx) => {
@@ -360,7 +331,7 @@ export default function App() {
       fromTwoPairs,
       basePoints,
       jackpotPoints,
-      goldenChallengePoints: hadGoldenThisTurn ? 1 : 0,
+      goldenChallengePoints: 0,
       surprisePointsForPlayer: 0,
       surpriseAllPlayersPoints: 0,
       previousPlayers: activeMatch.players,
@@ -383,7 +354,8 @@ export default function App() {
 
     if (story) {
       setPendingSurprise(story);
-      setPendingSurpriseBasePoints(totalEarned);
+      // Story #34 doubles ONLY base points (not +2 Czwórka bonus): e.g. 4*2 + 2 = 10
+      setPendingSurpriseBasePoints(basePoints);
       setPendingSnapshotRef(snapshot);
       return {
         hasSurprise: true,
@@ -508,26 +480,17 @@ export default function App() {
     return defaults.map((d, idx) => (lastSquad.players[idx] ? { ...lastSquad.players[idx] } : d));
   })();
 
-  if (showSplash) {
-    return (
-      <SplashScreen
-        cat={lastSquad?.players[0]?.cat ?? 'gules'}
-        color={lastSquad?.players[0]?.color ?? 'teal'}
-        onDone={handleSplashDone}
-      />
-    );
-  }
-
   return (
     <>
-      {screen === 'HOME' && (
+      {/* Underlying full-viewport screen container (locked while splash covers viewport) */}
+      <div
+        className="relative w-full min-h-[100dvh] h-[100dvh] overflow-hidden"
+        aria-hidden={splashStage === 'visible'}
+      >
+        {screen === 'HOME' && (
         <HomeScreen
           activeMatch={activeMatch}
           lastSquad={lastSquad}
-          musicEnabled={musicEnabled}
-          sfxEnabled={sfxEnabled}
-          onToggleMusic={handleToggleMusic}
-          onToggleSfx={handleToggleSfx}
           onOpenRules={() => setShowRules(true)}
           onResumeMatch={() => {
             unlockAudio();
@@ -551,10 +514,6 @@ export default function App() {
           initialProfiles={wizardInitialProfiles}
           initialCount={lastSquad?.players.length ?? 2}
           savedSquads={savedSquads}
-          musicEnabled={musicEnabled}
-          sfxEnabled={sfxEnabled}
-          onToggleMusic={handleToggleMusic}
-          onToggleSfx={handleToggleSfx}
           onOpenRules={() => setShowRules(true)}
           onCancelToHome={() => setScreen('HOME')}
           onSaveSquad={handleSaveSquad}
@@ -583,6 +542,11 @@ export default function App() {
           onSubmitTurn={handleSubmitTurn}
           onAcceptSurprise={handleAcceptSurprise}
           onUndo={handleUndo}
+          onGoHome={() => {
+            saveActiveMatch(activeMatch);
+            clearPendingTurnOverlays();
+            setScreen('HOME');
+          }}
           onFinishGame={handleFinishEarly}
         />
       )}
@@ -596,7 +560,26 @@ export default function App() {
         />
       )}
 
-      {showRules && <RulesModal onClose={() => setShowRules(false)} />}
+        {showRules && (
+          <RulesModal
+            musicEnabled={musicEnabled}
+            sfxEnabled={sfxEnabled}
+            onToggleMusic={handleToggleMusic}
+            onToggleSfx={handleToggleSfx}
+            onClose={() => setShowRules(false)}
+          />
+        )}
+      </div>
+
+      {splashStage !== 'done' && (
+        <SplashScreen
+          stage={splashStage}
+          cat={lastSquad?.players[0]?.cat ?? 'gules'}
+          color={lastSquad?.players[0]?.color ?? 'lavender'}
+          onEnter={handleSplashEnter}
+          onDone={handleSplashDone}
+        />
+      )}
     </>
   );
 }

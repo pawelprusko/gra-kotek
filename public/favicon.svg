@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="80" height="80">
+  <rect width="80" height="80" rx="18" fill="#EAE3F5" />
+  <!-- Simplified crisp Gules cat icon for browser tabs -->
+  <path d="M19 37 L15.5 14 C15.2 12.2 17 11.2 18.6 12.2 L32.8 22.8" fill="#F6B97A" stroke="#2B333C" stroke-width="3" stroke-linejoin="round" />
+  <path d="M61 37 L64.5 14 C64.8 12.2 63 11.2 61.4 12.2 L47.2 22.8" fill="#F6B97A" stroke="#2B333C" stroke-width="3" stroke-linejoin="round" />
+  <ellipse cx="40" cy="43.5" rx="25" ry="21" fill="#F6B97A" stroke="#2B333C" stroke-width="3" />
+  <ellipse cx="40" cy="50.5" rx="12" ry="9" fill="#FFF7EC" />
+  <circle cx="29.5" cy="41" r="8.8" fill="#FFFFFF" fill-opacity="0.55" stroke="#2B333C" stroke-width="3" />
+  <circle cx="50.5" cy="41" r="8.8" fill="#FFFFFF" fill-opacity="0.55" stroke="#2B333C" stroke-width="3" />
+  <path d="M38.3 41 C39.3 39.2 40.7 39.2 41.7 41" stroke="#2B333C" stroke-width="3" stroke-linecap="round" />
+  <circle cx="29.5" cy="41" r="3.6" fill="#2B333C" />
+  <circle cx="50.5" cy="41" r="3.6" fill="#2B333C" />
+  <path d="M38.2 47.4 C38.2 46.2 41.8 46.2 41.8 47.4 C41.8 48.6 40 49.5 40 49.5 C40 49.5 38.2 48.6 38.2 47.4 Z" fill="#C96442" />
+  <path d="M35.5 51.5 C37 53.8 39.2 53.4 40 51.2 C40.8 53.4 43 53.8 44.5 51.5" stroke="#2B333C" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M25 62 C32 66.5 48 66.5 55 62" stroke="#6B5AA6" stroke-width="4.5" stroke-linecap="round" />
+</svg>

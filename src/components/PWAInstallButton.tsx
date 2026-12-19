@@ -56,9 +56,9 @@ export function PWAInstallButton() {
       <button
         type="button"
         onClick={handleInstall}
-        className="min-h-[42px] px-3 rounded-xl bg-white/90 border border-[#E3E0D6] hover:bg-white text-[#263038] text-sm font-extrabold flex items-center gap-1.5 whitespace-nowrap active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2A8C82]"
+        className="h-11 px-3 rounded-2xl token-btn token-secondary text-sm font-extrabold flex items-center gap-1.5 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B5AA6]"
       >
-        <Download className="w-4 h-4 text-[#2A8C82]" />
+        <Download className="w-4 h-4 shrink-0" />
         <span>Zainstaluj</span>
       </button>
     );
@@ -70,9 +70,9 @@ export function PWAInstallButton() {
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className="min-h-[42px] px-3 rounded-xl bg-white/90 border border-[#E3E0D6] hover:bg-white text-[#263038] text-sm font-extrabold flex items-center gap-1.5 whitespace-nowrap active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2A8C82]"
+          className="h-11 px-3 rounded-2xl token-btn token-secondary text-sm font-extrabold flex items-center gap-1.5 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B5AA6]"
         >
-          <Download className="w-4 h-4 text-[#2A8C82]" />
+          <Download className="w-4 h-4 shrink-0" />
           <span>Na ekran</span>
         </button>
 
@@ -83,7 +83,7 @@ export function PWAInstallButton() {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-xs bg-white rounded-3xl border-2 border-[#E3E0D6] p-5 shadow-xl animate-modal-spring"
+              className="w-full max-w-[340px] bg-white rounded-3xl border-2 border-[#D2C9E8] p-5 shadow-xl animate-modal-spring"
             >
               <div className="flex items-center justify-between mb-2">
                 <h3 className="font-display font-extrabold text-xl text-[#263038]">
@@ -93,20 +93,20 @@ export function PWAInstallButton() {
                   type="button"
                   onClick={() => setShowIOSGuide(false)}
                   aria-label="Zamknij"
-                  className="w-10 h-10 rounded-xl bg-[#F4F2EC] flex items-center justify-center text-[#3D4A54] cursor-pointer"
+                  className="w-10 h-10 rounded-xl bg-[#F2EEF9] flex items-center justify-center text-[#453870] cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
               <p className="text-base font-semibold text-[#3D4A54] leading-[1.4]">
-                1. Dotknij <Share className="inline w-4 h-4 text-[#2A8C82] mx-0.5" /> <strong>Udostępnij</strong> w Safari.
+                1. Dotknij <Share className="inline w-4 h-4 text-[#6B5AA6] mx-0.5" /> <strong>Udostępnij</strong> w Safari.
                 <br />
                 2. Wybierz <strong>Dodaj do ekranu</strong>.
               </p>
               <button
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
-                className="mt-4 w-full h-12 rounded-2xl bg-[#2A8C82] hover:bg-[#22736B] text-white font-display font-extrabold text-lg cursor-pointer"
+                className="mt-4 w-full h-12 rounded-2xl token-btn token-primary font-display font-extrabold text-lg cursor-pointer"
               >
                 Rozumiem
               </button>
