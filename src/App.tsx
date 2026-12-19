@@ -1,317 +1,518 @@
-import { useCallback, useEffect, useState } from 'react';
-import { SetupScreen } from './components/SetupScreen';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { SplashScreen } from './components/SplashScreen';
+import { HomeScreen } from './components/HomeScreen';
+import { WizardScreen } from './components/WizardScreen';
 import { GameScreen } from './components/GameScreen';
 import { SummaryScreen } from './components/SummaryScreen';
-import { SplashScreen } from './components/SplashScreen';
 import { RulesModal } from './components/RulesModal';
 import {
   COMBO_META,
-  createDefaultPlayers,
-  resetPlayerScores,
+  createDefaultProfiles,
+  GAME_MODES,
+  JACKPOT_BONUS,
+  profilesToPlayers,
+  type ActiveMatchState,
+  type AppScreen,
+  type ChallengeCard,
   type ComboType,
-  type GameScreen as GameScreenType,
-  type PersistedState,
+  type GameModeId,
   type Player,
-  type TurnRecord,
+  type PlayerProfile,
+  type SavedSquad,
+  type SurpriseStory,
+  type TurnSnapshot,
 } from './game/types';
 import {
-  playVictorySound,
-  startBackgroundMusic,
-  stopBackgroundMusic,
+  createInitialEventState,
+  maybeDrawChallenge,
+  maybeDrawSurprise,
+} from './game/events';
+import {
+  clearActiveMatch,
+  loadActiveMatch,
+  loadAudioPrefs,
+  loadLastSquad,
+  loadSavedSquads,
+  saveActiveMatch,
+  saveAudioPrefs,
+  saveLastSquad,
+  saveSavedSquads,
+  type LastSquadData,
+} from './game/storage';
+import {
+  pauseMusicEngine,
+  playVictoryFanfare,
+  setAudioPreferences,
+  setMusicMood,
+  startMusicEngine,
   unlockAudio,
-} from './game/sound';
+} from './game/audioEngine';
 
-const STORAGE_KEY = 'slodki-kotek-state-v2';
-const LEGACY_STORAGE_KEY = 'slodki-kotek-state-v1';
-
-function getInitialState(): PersistedState {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<PersistedState>;
-      if (
-        Array.isArray(parsed.players) &&
-        parsed.players.length === 4 &&
-        typeof parsed.playerCount === 'number' &&
-        parsed.playerCount >= 1 &&
-        parsed.playerCount <= 4
-      ) {
-        return {
-          screen: parsed.screen ?? 'SETUP',
-          playerCount: parsed.playerCount,
-          players: parsed.players,
-          currentPlayerIndex:
-            typeof parsed.currentPlayerIndex === 'number'
-              ? Math.min(Math.max(0, parsed.currentPlayerIndex), parsed.playerCount - 1)
-              : 0,
-          round: typeof parsed.round === 'number' && parsed.round >= 1 ? parsed.round : 1,
-          history: Array.isArray(parsed.history) ? parsed.history : [],
-          soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
-          musicEnabled: typeof parsed.musicEnabled === 'boolean' ? parsed.musicEnabled : true,
-        };
-      }
-    }
-
-    // Carry over customized players from previous scoring version with fresh scores
-    const legacyRaw = window.localStorage.getItem(LEGACY_STORAGE_KEY);
-    if (legacyRaw) {
-      const legacy = JSON.parse(legacyRaw) as Partial<PersistedState>;
-      if (
-        Array.isArray(legacy.players) &&
-        legacy.players.length === 4 &&
-        typeof legacy.playerCount === 'number' &&
-        legacy.playerCount >= 1 &&
-        legacy.playerCount <= 4
-      ) {
-        return {
-          screen: 'SETUP',
-          playerCount: legacy.playerCount,
-          players: resetPlayerScores(legacy.players),
-          currentPlayerIndex: 0,
-          round: 1,
-          history: [],
-          soundEnabled: typeof legacy.soundEnabled === 'boolean' ? legacy.soundEnabled : true,
-          musicEnabled: true,
-        };
-      }
-    }
-  } catch {
-    // Ignore storage read issues
-  }
-
-  return {
-    screen: 'SETUP',
-    playerCount: 2,
-    players: createDefaultPlayers(4),
-    currentPlayerIndex: 0,
-    round: 1,
-    history: [],
-    soundEnabled: true,
-    musicEnabled: true,
-  };
-}
-
-function computeBestTurn(playerId: string, history: TurnRecord[]): Player['bestTurn'] {
-  let best: Player['bestTurn'] = null;
-  for (const rec of history) {
-    if (rec.playerId !== playerId || rec.combo === 'none') continue;
-    if (!best || rec.points > best.points) {
-      best = {
-        combo: rec.combo,
-        points: rec.points,
-      };
-    }
-  }
-  return best;
+function computeLeaderIds(players: Player[]): string[] {
+  const max = players.reduce((m, p) => Math.max(m, p.score), 0);
+  if (max <= 0) return [];
+  return players.filter((p) => p.score === max).map((p) => p.id);
 }
 
 export default function App() {
-  const [initial] = useState<PersistedState>(() => getInitialState());
+  const [initialPrefs] = useState(() => loadAudioPrefs());
+  const [initialMatch] = useState<ActiveMatchState | null>(() => loadActiveMatch());
+  const [initialLast] = useState<LastSquadData | null>(() => loadLastSquad());
+  const [initialSquads] = useState<SavedSquad[]>(() => loadSavedSquads());
 
-  const [screen, setScreen] = useState<GameScreenType>(initial.screen);
-  const [playerCount, setPlayerCount] = useState<number>(initial.playerCount);
-  const [players, setPlayers] = useState<Player[]>(initial.players);
-  const [currentPlayerIndex, setCurrentPlayerIndex] = useState<number>(initial.currentPlayerIndex);
-  const [round, setRound] = useState<number>(initial.round);
-  const [history, setHistory] = useState<TurnRecord[]>(initial.history);
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(initial.soundEnabled);
-  const [musicEnabled, setMusicEnabled] = useState<boolean>(initial.musicEnabled);
-  const [showSplash, setShowSplash] = useState<boolean>(true);
-  const [showRules, setShowRules] = useState<boolean>(false);
+  const [showSplash, setShowSplash] = useState(true);
+  const [showRules, setShowRules] = useState(false);
+  const [screen, setScreen] = useState<AppScreen>('HOME');
+
+  const [musicEnabled, setMusicEnabled] = useState(initialPrefs.musicEnabled);
+  const [sfxEnabled, setSfxEnabled] = useState(initialPrefs.sfxEnabled);
+
+  const [activeMatch, setActiveMatch] = useState<ActiveMatchState | null>(initialMatch);
+  const [lastSquad, setLastSquad] = useState<LastSquadData | null>(initialLast);
+  const [savedSquads, setSavedSquads] = useState<SavedSquad[]>(initialSquads);
+
+  // Summary snapshot after clearing activeMatch
+  const [summaryData, setSummaryData] = useState<{
+    players: Player[];
+    roundsPlayed: number;
+    modeId: GameModeId;
+  } | null>(null);
+
+  // Active turn transient overlays
+  const [pendingChallenge, setPendingChallenge] = useState<ChallengeCard | null>(null);
+  const [hadGoldenThisTurn, setHadGoldenThisTurn] = useState(false);
+  const [pendingSurprise, setPendingSurprise] = useState<SurpriseStory | null>(null);
+  const [pendingSurpriseBasePoints, setPendingSurpriseBasePoints] = useState(0);
+  const [pendingSnapshotRef, setPendingSnapshotRef] = useState<TurnSnapshot | null>(null);
+
+  const turnAdvanceTimerRef = useRef<number | null>(null);
+
+  // Sync audio prefs & persist
+  useEffect(() => {
+    setAudioPreferences(musicEnabled, sfxEnabled);
+    saveAudioPrefs({ musicEnabled, sfxEnabled });
+  }, [musicEnabled, sfxEnabled]);
+
+  // Update music mood smoothly without interrupting melody
+  useEffect(() => {
+    if (screen === 'PLAYING') {
+      setMusicMood('game');
+    } else if (screen === 'SUMMARY') {
+      setMusicMood('summary');
+    } else {
+      setMusicMood('menu');
+    }
+  }, [screen]);
+
+  // Global first-gesture audio unlock + visibility pause/resume (continuous from splash!)
+  useEffect(() => {
+    const handleUnlock = () => {
+      unlockAudio();
+    };
+    const handleVisibility = () => {
+      if (document.hidden) {
+        pauseMusicEngine();
+      } else {
+        startMusicEngine();
+      }
+    };
+
+    window.addEventListener('pointerdown', handleUnlock, { passive: true });
+    window.addEventListener('touchstart', handleUnlock, { passive: true });
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    // Attempt immediate start (works where autoplay is allowed)
+    startMusicEngine();
+
+    return () => {
+      window.removeEventListener('pointerdown', handleUnlock);
+      window.removeEventListener('touchstart', handleUnlock);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if (turnAdvanceTimerRef.current !== null) {
+        window.clearTimeout(turnAdvanceTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Persist active match on every change
+  useEffect(() => {
+    if (activeMatch && screen === 'PLAYING') {
+      saveActiveMatch(activeMatch);
+    }
+  }, [activeMatch, screen]);
 
   const handleSplashDone = useCallback(() => {
+    unlockAudio();
     setShowSplash(false);
   }, []);
 
-  useEffect(() => {
-    const stateToSave: PersistedState = {
-      screen,
-      playerCount,
-      players,
-      currentPlayerIndex,
-      round,
-      history,
-      soundEnabled,
-      musicEnabled,
-    };
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(stateToSave));
-    } catch {
-      // Ignore storage quota issues
-    }
-  }, [screen, playerCount, players, currentPlayerIndex, round, history, soundEnabled, musicEnabled]);
-
-  // Run cheerful background music only during active play after splash finishes
-  useEffect(() => {
-    const shouldPlay = !showSplash && screen === 'PLAYING' && soundEnabled && musicEnabled;
-
-    const syncVisibility = () => {
-      if (document.hidden) {
-        stopBackgroundMusic();
-      } else if (shouldPlay) {
-        startBackgroundMusic();
-      }
-    };
-
-    if (shouldPlay && !document.hidden) {
-      startBackgroundMusic();
-    } else {
-      stopBackgroundMusic();
-    }
-
-    const handleFirstGesture = () => {
-      if (shouldPlay && !document.hidden) {
-        unlockAudio();
-        startBackgroundMusic();
-      }
-    };
-
-    document.addEventListener('visibilitychange', syncVisibility);
-    window.addEventListener('pointerdown', handleFirstGesture, { passive: true });
-
-    return () => {
-      document.removeEventListener('visibilitychange', syncVisibility);
-      window.removeEventListener('pointerdown', handleFirstGesture);
-    };
-  }, [showSplash, screen, soundEnabled, musicEnabled]);
-
-  useEffect(() => {
-    return () => {
-      stopBackgroundMusic();
-    };
-  }, []);
-
-  const activePlayers = players.slice(0, playerCount);
-
-  const handleToggleSound = () => {
-    setSoundEnabled((prev) => !prev);
-  };
-
   const handleToggleMusic = () => {
     unlockAudio();
-    if (!soundEnabled) {
-      setSoundEnabled(true);
-      setMusicEnabled(true);
-      return;
-    }
     setMusicEnabled((prev) => !prev);
   };
 
-  const handleChangeCount = (count: number) => {
-    setPlayerCount(count);
-    if (currentPlayerIndex >= count) {
-      setCurrentPlayerIndex(0);
-    }
-  };
-
-  const handleUpdatePlayer = (
-    index: number,
-    patch: Partial<Pick<Player, 'name' | 'color' | 'cat'>>
-  ) => {
-    setPlayers((prev) =>
-      prev.map((p, idx) => (idx === index ? { ...p, ...patch } : p))
-    );
-  };
-
-  const handleStartGame = () => {
+  const handleToggleSfx = () => {
     unlockAudio();
-    setPlayers((prev) => resetPlayerScores(prev));
-    setCurrentPlayerIndex(0);
-    setRound(1);
-    setHistory([]);
-    setScreen('PLAYING');
+    setSfxEnabled((prev) => !prev);
   };
 
-  const handleRecordTurn = (combo: ComboType) => {
-    const points = combo === 'none' ? 0 : COMBO_META[combo].points;
-    const player = players[currentPlayerIndex];
-
-    const record: TurnRecord = {
-      playerIndex: currentPlayerIndex,
-      playerId: player.id,
-      round,
-      combo,
-      points,
-      prevRound: round,
-      prevPlayerIndex: currentPlayerIndex,
-    };
-
-    setHistory((prev) => [...prev, record]);
-    setPlayers((prev) =>
-      prev.map((p, idx) => {
-        if (idx !== currentPlayerIndex) return p;
-        const nextBest =
-          combo !== 'none' && (!p.bestTurn || points > p.bestTurn.points)
-            ? { combo, points }
-            : p.bestTurn;
-        return {
-          ...p,
-          score: p.score + points,
-          turnsPlayed: p.turnsPlayed + 1,
-          bestTurn: nextBest,
-        };
-      })
-    );
-  };
-
-  const handleAdvanceTurn = () => {
-    const nextIdx = (currentPlayerIndex + 1) % playerCount;
-    setCurrentPlayerIndex(nextIdx);
-    if (nextIdx === 0) {
-      setRound((prev) => prev + 1);
+  const clearPendingTurnOverlays = () => {
+    if (turnAdvanceTimerRef.current !== null) {
+      window.clearTimeout(turnAdvanceTimerRef.current);
+      turnAdvanceTimerRef.current = null;
     }
+    setPendingChallenge(null);
+    setHadGoldenThisTurn(false);
+    setPendingSurprise(null);
+    setPendingSurpriseBasePoints(0);
+    setPendingSnapshotRef(null);
   };
 
-  const handleUndo = () => {
-    if (history.length === 0) return;
-    const last = history[history.length - 1];
-    const remainingHistory = history.slice(0, -1);
-
-    setHistory(remainingHistory);
-    setPlayers((prev) =>
-      prev.map((p, idx) => {
-        if (idx !== last.playerIndex) return p;
-        return {
-          ...p,
-          score: Math.max(0, p.score - last.points),
-          turnsPlayed: Math.max(0, p.turnsPlayed - 1),
-          bestTurn: computeBestTurn(p.id, remainingHistory),
-        };
-      })
-    );
-    setCurrentPlayerIndex(last.prevPlayerIndex);
-    setRound(last.prevRound);
-  };
-
-  const handleFinishGame = () => {
-    playVictorySound(soundEnabled);
+  const finishToSummary = (players: Player[], roundReached: number, modeId: GameModeId) => {
+    clearPendingTurnOverlays();
+    clearActiveMatch();
+    setActiveMatch(null);
+    setSummaryData({ players, roundsPlayed: roundReached, modeId });
+    playVictoryFanfare();
     setScreen('SUMMARY');
   };
 
-  const handlePlayAgain = () => {
+  const advanceTurnWithChallengeCheck = (match: ActiveMatchState) => {
+    const nextIdx = (match.currentPlayerIndex + 1) % match.players.length;
+    const isWrapping = nextIdx === 0;
+    const nextRound = isWrapping ? match.round + 1 : match.round;
+
+    // Auto-finish when planned rounds are completed
+    if (isWrapping && match.round >= match.totalRounds) {
+      finishToSummary(match.players, match.totalRounds, match.modeId);
+      return;
+    }
+
+    const nextPlayer = match.players[nextIdx];
+    const { challenge, nextState } = maybeDrawChallenge(
+      match.eventState,
+      nextPlayer.id,
+      match.players.length
+    );
+
+    const updatedMatch: ActiveMatchState = {
+      ...match,
+      currentPlayerIndex: nextIdx,
+      round: nextRound,
+      eventState: nextState,
+      updatedAt: Date.now(),
+    };
+
+    setActiveMatch(updatedMatch);
+    setHadGoldenThisTurn(false);
+    setPendingChallenge(challenge);
+  };
+
+  const startNewMatch = (modeId: GameModeId, profiles: PlayerProfile[]) => {
     unlockAudio();
-    setPlayers((prev) => resetPlayerScores(prev));
-    setCurrentPlayerIndex(0);
-    setRound(1);
-    setHistory([]);
+    clearPendingTurnOverlays();
+
+    const modeMeta = GAME_MODES.find((m) => m.id === modeId) ?? GAME_MODES[1];
+    const players = profilesToPlayers(profiles);
+    const eventState = createInitialEventState();
+
+    // Optional challenge on very first turn (28% chance)
+    const { challenge, nextState } = maybeDrawChallenge(
+      eventState,
+      players[0].id,
+      players.length
+    );
+
+    const newMatch: ActiveMatchState = {
+      modeId: modeMeta.id,
+      totalRounds: modeMeta.rounds,
+      players,
+      currentPlayerIndex: 0,
+      round: 1,
+      history: [],
+      eventState: nextState,
+      leaderIds: [],
+      updatedAt: Date.now(),
+    };
+
+    // Save last squad automatically
+    const savedLast: LastSquadData = { players: profiles, modeId: modeMeta.id };
+    setLastSquad(savedLast);
+    saveLastSquad(savedLast);
+
+    setActiveMatch(newMatch);
+    saveActiveMatch(newMatch);
+    setPendingChallenge(challenge);
     setScreen('PLAYING');
   };
 
-  const handleResumeGame = () => {
-    unlockAudio();
-    setScreen('PLAYING');
+  const handleSaveSquad = (name: string, profiles: PlayerProfile[]) => {
+    const newSquad: SavedSquad = {
+      id: `sq-${Date.now()}`,
+      name,
+      players: profiles,
+      updatedAt: Date.now(),
+    };
+    const next = [newSquad, ...savedSquads].slice(0, 12);
+    setSavedSquads(next);
+    saveSavedSquads(next);
   };
 
-  const handleEditPlayers = () => {
-    setScreen('SETUP');
+  const handleDeleteSquad = (id: string) => {
+    const next = savedSquads.filter((s) => s.id !== id);
+    setSavedSquads(next);
+    saveSavedSquads(next);
   };
+
+  const handleResolveChallenge = (completed: boolean) => {
+    if (!activeMatch || !pendingChallenge) return;
+    const isGolden = pendingChallenge.isGolden;
+
+    if (completed && isGolden) {
+      setHadGoldenThisTurn(true);
+      const curIdx = activeMatch.currentPlayerIndex;
+      const updatedPlayers = activeMatch.players.map((p, idx) =>
+        idx === curIdx
+          ? {
+              ...p,
+              score: p.score + 1,
+              stats: {
+                ...p.stats,
+                bonusPoints: p.stats.bonusPoints + 1,
+                challengesCompleted: p.stats.challengesCompleted + 1,
+              },
+            }
+          : p
+      );
+      setActiveMatch({
+        ...activeMatch,
+        players: updatedPlayers,
+        leaderIds: computeLeaderIds(updatedPlayers),
+        updatedAt: Date.now(),
+      });
+    } else if (completed) {
+      const curIdx = activeMatch.currentPlayerIndex;
+      const updatedPlayers = activeMatch.players.map((p, idx) =>
+        idx === curIdx
+          ? {
+              ...p,
+              stats: {
+                ...p.stats,
+                challengesCompleted: p.stats.challengesCompleted + 1,
+              },
+            }
+          : p
+      );
+      setActiveMatch({
+        ...activeMatch,
+        players: updatedPlayers,
+        updatedAt: Date.now(),
+      });
+    }
+
+    setPendingChallenge(null);
+  };
+
+  const handleSubmitTurn = (combo: ComboType, fromTwoPairs: boolean) => {
+    if (!activeMatch) {
+      return { hasSurprise: false, totalEarned: 0, isJackpot: false, leaderChanged: false };
+    }
+
+    const curIdx = activeMatch.currentPlayerIndex;
+    const curPlayer = activeMatch.players[curIdx];
+    const basePoints = combo === 'none' ? 0 : COMBO_META[combo].points;
+    const jackpotPoints = combo === 'quad' ? JACKPOT_BONUS : 0;
+    const totalEarned = basePoints + jackpotPoints;
+
+    // Check story surprise (skipped if golden challenge occurred this turn!)
+    const { story, nextState } = maybeDrawSurprise(
+      activeMatch.eventState,
+      combo === 'none',
+      hadGoldenThisTurn
+    );
+
+    const updatedPlayers = activeMatch.players.map((p, idx) => {
+      if (idx !== curIdx) return p;
+      return {
+        ...p,
+        score: p.score + totalEarned,
+        turnsPlayed: p.turnsPlayed + 1,
+        stats: {
+          ...p.stats,
+          pairs: p.stats.pairs + (combo === 'pair' ? 1 : 0),
+          triples: p.stats.triples + (combo === 'triple' ? 1 : 0),
+          quads: p.stats.quads + (combo === 'quad' ? 1 : 0),
+          twoPairs: p.stats.twoPairs + (fromTwoPairs ? 1 : 0),
+          misses: p.stats.misses + (combo === 'none' ? 1 : 0),
+          bonusPoints: p.stats.bonusPoints + jackpotPoints,
+        },
+      };
+    });
+
+    const newLeaders = computeLeaderIds(updatedPlayers);
+    const leaderChanged = newLeaders.join(',') !== activeMatch.leaderIds.join(',');
+
+    const snapshot: TurnSnapshot = {
+      playerId: curPlayer.id,
+      playerIndex: curIdx,
+      round: activeMatch.round,
+      combo,
+      fromTwoPairs,
+      basePoints,
+      jackpotPoints,
+      goldenChallengePoints: hadGoldenThisTurn ? 1 : 0,
+      surprisePointsForPlayer: 0,
+      surpriseAllPlayersPoints: 0,
+      previousPlayers: activeMatch.players,
+      previousRound: activeMatch.round,
+      previousPlayerIndex: activeMatch.currentPlayerIndex,
+      previousEventState: activeMatch.eventState,
+      previousLeaderIds: activeMatch.leaderIds,
+    };
+
+    const nextMatch: ActiveMatchState = {
+      ...activeMatch,
+      players: updatedPlayers,
+      history: [...activeMatch.history, snapshot],
+      eventState: nextState,
+      leaderIds: newLeaders,
+      updatedAt: Date.now(),
+    };
+
+    setActiveMatch(nextMatch);
+
+    if (story) {
+      setPendingSurprise(story);
+      setPendingSurpriseBasePoints(totalEarned);
+      setPendingSnapshotRef(snapshot);
+      return {
+        hasSurprise: true,
+        totalEarned,
+        isJackpot: combo === 'quad',
+        leaderChanged,
+      };
+    }
+
+    const delay = combo === 'quad' ? 1450 : 720;
+    if (turnAdvanceTimerRef.current !== null) {
+      window.clearTimeout(turnAdvanceTimerRef.current);
+    }
+    turnAdvanceTimerRef.current = window.setTimeout(() => {
+      turnAdvanceTimerRef.current = null;
+      advanceTurnWithChallengeCheck(nextMatch);
+    }, delay);
+
+    return {
+      hasSurprise: false,
+      totalEarned,
+      isJackpot: combo === 'quad',
+      leaderChanged,
+    };
+  };
+
+  const handleAcceptSurprise = () => {
+    if (!activeMatch || !pendingSurprise) return;
+    const curIdx = activeMatch.currentPlayerIndex;
+    const effect = pendingSurprise.effect;
+
+    let updatedPlayers = activeMatch.players;
+    if (effect.kind === 'flat') {
+      updatedPlayers = activeMatch.players.map((p, idx) =>
+        idx === curIdx
+          ? {
+              ...p,
+              score: p.score + effect.points,
+              stats: { ...p.stats, bonusPoints: p.stats.bonusPoints + effect.points },
+            }
+          : p
+      );
+    } else if (effect.kind === 'all') {
+      updatedPlayers = activeMatch.players.map((p) => ({
+        ...p,
+        score: p.score + effect.pointsEach,
+        stats: { ...p.stats, bonusPoints: p.stats.bonusPoints + effect.pointsEach },
+      }));
+    } else if (effect.kind === 'double') {
+      const extra = pendingSurpriseBasePoints > 0 ? pendingSurpriseBasePoints : 2;
+      updatedPlayers = activeMatch.players.map((p, idx) =>
+        idx === curIdx
+          ? {
+              ...p,
+              score: p.score + extra,
+              stats: { ...p.stats, bonusPoints: p.stats.bonusPoints + extra },
+            }
+          : p
+      );
+    }
+
+    const nextMatch: ActiveMatchState = {
+      ...activeMatch,
+      players: updatedPlayers,
+      leaderIds: computeLeaderIds(updatedPlayers),
+      updatedAt: Date.now(),
+    };
+
+    // Note: keep previousPlayers in history untouched so Undo reverts the whole turn cleanly
+    if (pendingSnapshotRef) {
+      void pendingSnapshotRef;
+    }
+
+    setPendingSurprise(null);
+    setPendingSurpriseBasePoints(0);
+    setPendingSnapshotRef(null);
+    advanceTurnWithChallengeCheck(nextMatch);
+  };
+
+  const handleUndo = () => {
+    if (!activeMatch || activeMatch.history.length === 0) return;
+    clearPendingTurnOverlays();
+
+    const last = activeMatch.history[activeMatch.history.length - 1];
+    setActiveMatch({
+      ...activeMatch,
+      players: last.previousPlayers,
+      currentPlayerIndex: last.previousPlayerIndex,
+      round: last.previousRound,
+      eventState: last.previousEventState,
+      leaderIds: last.previousLeaderIds,
+      history: activeMatch.history.slice(0, -1),
+      updatedAt: Date.now(),
+    });
+  };
+
+  const handleFinishEarly = () => {
+    if (!activeMatch) return;
+    finishToSummary(activeMatch.players, activeMatch.round, activeMatch.modeId);
+  };
+
+  const handlePlayAgainSameSquad = () => {
+    if (lastSquad) {
+      startNewMatch(lastSquad.modeId, lastSquad.players);
+    } else if (summaryData) {
+      const profiles: PlayerProfile[] = summaryData.players.map((p) => ({
+        id: p.id,
+        name: p.name,
+        color: p.color,
+        cat: p.cat,
+      }));
+      startNewMatch(summaryData.modeId, profiles);
+    } else {
+      setScreen('WIZARD');
+    }
+  };
+
+  // Wizard defaults from last squad or fresh 8 defaults
+  const wizardInitialProfiles = (() => {
+    const defaults = createDefaultProfiles(8);
+    if (!lastSquad) return defaults;
+    return defaults.map((d, idx) => (lastSquad.players[idx] ? { ...lastSquad.players[idx] } : d));
+  })();
 
   if (showSplash) {
-    const splashPlayer = players[0];
     return (
       <SplashScreen
-        cat={splashPlayer?.cat ?? 'bow'}
-        color={splashPlayer?.color ?? 'rose'}
+        cat={lastSquad?.players[0]?.cat ?? 'gules'}
+        color={lastSquad?.players[0]?.color ?? 'rose'}
         onDone={handleSplashDone}
       />
     );
@@ -319,41 +520,79 @@ export default function App() {
 
   return (
     <>
-      {screen === 'SETUP' ? (
-        <SetupScreen
-          playerCount={playerCount}
-          players={players}
-          soundEnabled={soundEnabled}
-          onToggleSound={handleToggleSound}
-          onOpenRules={() => setShowRules(true)}
-          onChangeCount={handleChangeCount}
-          onUpdatePlayer={handleUpdatePlayer}
-          onStartGame={handleStartGame}
-        />
-      ) : screen === 'SUMMARY' ? (
-        <SummaryScreen
-          players={activePlayers}
-          round={round}
-          soundEnabled={soundEnabled}
-          onPlayAgain={handlePlayAgain}
-          onResumeGame={handleResumeGame}
-          onEditPlayers={handleEditPlayers}
-        />
-      ) : (
-        <GameScreen
-          players={activePlayers}
-          currentPlayerIndex={currentPlayerIndex}
-          round={round}
-          canUndo={history.length > 0}
-          soundEnabled={soundEnabled}
+      {screen === 'HOME' && (
+        <HomeScreen
+          activeMatch={activeMatch}
+          lastSquad={lastSquad}
           musicEnabled={musicEnabled}
-          onToggleSound={handleToggleSound}
+          sfxEnabled={sfxEnabled}
           onToggleMusic={handleToggleMusic}
+          onToggleSfx={handleToggleSfx}
           onOpenRules={() => setShowRules(true)}
-          onRecordTurn={handleRecordTurn}
-          onAdvanceTurn={handleAdvanceTurn}
+          onResumeMatch={() => {
+            unlockAudio();
+            clearPendingTurnOverlays();
+            setScreen('PLAYING');
+          }}
+          onQuickStartLastSquad={() => {
+            if (lastSquad) {
+              startNewMatch(lastSquad.modeId, lastSquad.players);
+            } else {
+              setScreen('WIZARD');
+            }
+          }}
+          onStartNewWizard={() => setScreen('WIZARD')}
+        />
+      )}
+
+      {screen === 'WIZARD' && (
+        <WizardScreen
+          initialModeId={lastSquad?.modeId ?? 'quick'}
+          initialProfiles={wizardInitialProfiles}
+          initialCount={lastSquad?.players.length ?? 2}
+          savedSquads={savedSquads}
+          musicEnabled={musicEnabled}
+          sfxEnabled={sfxEnabled}
+          onToggleMusic={handleToggleMusic}
+          onToggleSfx={handleToggleSfx}
+          onOpenRules={() => setShowRules(true)}
+          onCancelToHome={() => setScreen('HOME')}
+          onSaveSquad={handleSaveSquad}
+          onDeleteSquad={handleDeleteSquad}
+          onCompleteWizard={(modeId, chosenProfiles) => startNewMatch(modeId, chosenProfiles)}
+        />
+      )}
+
+      {screen === 'PLAYING' && activeMatch && (
+        <GameScreen
+          players={activeMatch.players}
+          currentPlayerIndex={activeMatch.currentPlayerIndex}
+          round={activeMatch.round}
+          totalRounds={activeMatch.totalRounds}
+          leaderIds={activeMatch.leaderIds}
+          canUndo={activeMatch.history.length > 0}
+          musicEnabled={musicEnabled}
+          sfxEnabled={sfxEnabled}
+          pendingChallenge={pendingChallenge}
+          pendingSurprise={pendingSurprise}
+          pendingSurpriseBasePoints={pendingSurpriseBasePoints}
+          onToggleMusic={handleToggleMusic}
+          onToggleSfx={handleToggleSfx}
+          onOpenRules={() => setShowRules(true)}
+          onResolveChallenge={handleResolveChallenge}
+          onSubmitTurn={handleSubmitTurn}
+          onAcceptSurprise={handleAcceptSurprise}
           onUndo={handleUndo}
-          onFinishGame={handleFinishGame}
+          onFinishGame={handleFinishEarly}
+        />
+      )}
+
+      {screen === 'SUMMARY' && summaryData && (
+        <SummaryScreen
+          players={summaryData.players}
+          roundsPlayed={summaryData.roundsPlayed}
+          onPlayAgain={handlePlayAgainSameSquad}
+          onNewGame={() => setScreen('WIZARD')}
         />
       )}
 

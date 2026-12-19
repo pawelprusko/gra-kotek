@@ -75,33 +75,29 @@ export function DieFace({
 
 interface MiniDiceClusterProps {
   count: number;
+  value?: number;
   accent: string;
   border: string;
+  sizeClass?: string;
 }
 
-export function MiniDiceCluster({ count, accent, border }: MiniDiceClusterProps) {
+export function MiniDiceCluster({
+  count,
+  value = 3,
+  accent,
+  border,
+  sizeClass = 'w-7 h-7 sm:w-8 sm:h-8',
+}: MiniDiceClusterProps) {
   return (
     <div className="flex items-center justify-center gap-1" aria-hidden="true">
       {Array.from({ length: count }).map((_, i) => (
-        <svg
+        <DieFace
           key={i}
-          viewBox="0 0 28 28"
-          className="w-6 h-6"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <rect
-            x="2"
-            y="2"
-            width="24"
-            height="24"
-            rx="6"
-            fill="#FFFFFF"
-            stroke={border}
-            strokeWidth="2.2"
-          />
-          <circle cx="14" cy="14" r="3" fill={accent} />
-        </svg>
+          value={value}
+          className={sizeClass}
+          pipColor={accent}
+          borderColor={border}
+        />
       ))}
     </div>
   );
