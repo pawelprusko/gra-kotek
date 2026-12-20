@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -6,11 +6,10 @@ import {
   Check,
   Clock,
   HelpCircle,
-  Mic,
-  MicOff,
   Play,
   Sparkles,
   Trash2,
+  X,
 } from 'lucide-react';
 import { CatAvatar } from './CatAvatar';
 import {
@@ -22,40 +21,107 @@ import {
   formatRoundsPl,
   GAME_MODES,
   MAX_NAME_LENGTH,
-  sanitizeSpokenName,
   type AccentColorId,
   type CatStyleId,
   type GameModeId,
   type PlayerProfile,
   type SavedSquad,
 } from '../game/types';
-import {
-  playCatSelect,
-  playClick,
-  playMicDone,
-  setMicDucking,
-} from '../game/audioEngine';
+import { playCatSelect, playClick } from '../game/audioEngine';
 
-interface SpeechRecognitionInstance {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-  onerror: ((event: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
+const NAME_POOL: readonly string[] = [
+  'Gules',
+  'Mruczek',
+  'Karmel',
+  'Łapka',
+  'Kropka',
+  'Psotek',
+  'Figa',
+  'Bazyl',
+  'Tofik',
+  'Iskra',
+  'Pixel',
+  'Kiwi',
+  'Koko',
+  'Rudi',
+  'Leo',
+  'Luna',
+];
+
+function normalizeName(name: string): string {
+  return name.trim().toLowerCase();
 }
 
-type SpeechRecognitionCtor = new () => SpeechRecognitionInstance;
+function shuffleNames(pool: readonly string[]): string[] {
+  const copy = [...pool];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
 
-function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
-  if (typeof window === 'undefined') return null;
-  const win = window as unknown as {
-    SpeechRecognition?: SpeechRecognitionCtor;
-    webkitSpeechRecognition?: SpeechRecognitionCtor;
-  };
-  return win.SpeechRecognition || win.webkitSpeechRecognition || null;
+/**
+ * Picks exactly 2 unique suggestion chips for `targetIndex`, excluding:
+ * 1) names currently used by any other active player (normalized),
+ * 2) chips already shown to earlier players in this same wizard session.
+ * Falls back to names unused by others if fewer than 2 remain.
+ */
+function computeSlotChips(
+  shuffledPool: string[],
+  activeProfiles: PlayerProfile[],
+  targetIndex: number
+): string[] {
+  const shownEarlier = new Set<string>();
+
+  for (let slot = 0; slot <= targetIndex; slot += 1) {
+    const usedByOthers = new Set<string>();
+    activeProfiles.forEach((p, idx) => {
+      if (idx !== slot) {
+        const norm = normalizeName(p.name);
+        if (norm) usedByOthers.add(norm);
+      }
+    });
+
+    const picked: string[] = [];
+    for (const candidate of shuffledPool) {
+      const norm = normalizeName(candidate);
+      if (!usedByOthers.has(norm) && !shownEarlier.has(norm)) {
+        picked.push(candidate);
+        if (picked.length === 2) break;
+      }
+    }
+
+    if (picked.length < 2) {
+      for (const candidate of shuffledPool) {
+        const norm = normalizeName(candidate);
+        if (
+          !usedByOthers.has(norm) &&
+          !picked.some((existing) => normalizeName(existing) === norm)
+        ) {
+          picked.push(candidate);
+          if (picked.length === 2) break;
+        }
+      }
+    }
+
+    if (slot === targetIndex) return picked;
+    picked.forEach((p) => shownEarlier.add(normalizeName(p)));
+  }
+
+  return shuffledPool.slice(0, 2);
+}
+
+function getPlayerNameError(
+  activeProfiles: PlayerProfile[],
+  slotIndex: number
+): 'empty' | 'duplicate' | null {
+  const norm = normalizeName(activeProfiles[slotIndex]?.name ?? '');
+  if (!norm) return 'empty';
+  const isDup = activeProfiles.some(
+    (p, idx) => idx !== slotIndex && normalizeName(p.name) === norm
+  );
+  return isDup ? 'duplicate' : null;
 }
 
 interface WizardScreenProps {
@@ -82,6 +148,7 @@ export function WizardScreen({
   onCompleteWizard,
 }: WizardScreenProps) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [navDir, setNavDir] = useState<'fwd' | 'back'>('fwd');
   const [modeId, setModeId] = useState<GameModeId>(initialModeId);
   const [playerCount, setPlayerCount] = useState<number>(initialCount);
   const [profiles, setProfiles] = useState<PlayerProfile[]>(initialProfiles);
@@ -90,52 +157,28 @@ export function WizardScreen({
   // Cat bounce animation trigger
   const [catBounceKey, setCatBounceKey] = useState<number>(0);
 
-  // Voice input state
-  const [isListening, setIsListening] = useState(false);
-  const [micStatus, setMicStatus] = useState<string | null>(null);
-  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
-  const speechSupported = Boolean(getSpeechRecognitionCtor());
-
   // Save group mini-panel
   const [showSaveSquad, setShowSaveSquad] = useState(false);
   const [squadNameDraft, setSquadNameDraft] = useState('');
 
-  useEffect(() => {
-    return () => {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.stop();
-        } catch {
-          // Ignore
-        }
-      }
-      setMicDucking(false);
-    };
-  }, []);
+  // Shuffled copy of the 16-name pool (created once per wizard session, never mutates constant)
+  const [shuffledPool] = useState<string[]>(() => shuffleNames(NAME_POOL));
 
-  const stopListeningCleanly = () => {
-    setIsListening(false);
-    setMicDucking(false);
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch {
-        // Ignore
-      }
-      recognitionRef.current = null;
-    }
-  };
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
 
+  const activeProfiles = profiles.slice(0, playerCount);
   const activePlayer = profiles[playerIndex];
   const activePalette = ACCENT_PALETTES[activePlayer.color];
 
-  // Check duplicate name among current playerCount slots
-  const normalizedCurrentName = activePlayer.name.trim().toLowerCase();
-  const hasDuplicateName =
-    normalizedCurrentName.length > 0 &&
-    profiles
-      .slice(0, playerCount)
-      .some((p, idx) => idx !== playerIndex && p.name.trim().toLowerCase() === normalizedCurrentName);
+  // Strict uniqueness & non-empty validation across the active group
+  const currentNameError = getPlayerNameError(activeProfiles, playerIndex);
+  const hasAnyGroupConflict = activeProfiles.some(
+    (_, idx) => getPlayerNameError(activeProfiles, idx) !== null
+  );
+  const canProceedCurrentStep =
+    playerIndex < playerCount - 1
+      ? currentNameError === null
+      : currentNameError === null && !hasAnyGroupConflict;
 
   const updateCurrentPlayer = (patch: Partial<PlayerProfile>) => {
     setProfiles((prev) =>
@@ -143,67 +186,7 @@ export function WizardScreen({
     );
   };
 
-  const handleVoiceInput = () => {
-    const Ctor = getSpeechRecognitionCtor();
-    if (!Ctor) {
-      setMicStatus('Wpisz imię ręcznie.');
-      return;
-    }
-
-    if (isListening) {
-      stopListeningCleanly();
-      return;
-    }
-
-    setMicStatus(null);
-    setMicDucking(true);
-
-    try {
-      const rec = new Ctor();
-      rec.lang = 'pl-PL';
-      rec.continuous = false;
-      rec.interimResults = false;
-      recognitionRef.current = rec;
-
-      rec.onresult = (event) => {
-        const transcript = event.results?.[0]?.[0]?.transcript ?? '';
-        const { name, truncated } = sanitizeSpokenName(transcript);
-        if (name) {
-          updateCurrentPlayer({ name });
-          setMicStatus(truncated ? 'Maks. 10 liter' : `Jest: ${name}`);
-          setMicDucking(false);
-          playMicDone();
-        } else {
-          setMicStatus('Spróbuj jeszcze raz.');
-        }
-      };
-
-      rec.onerror = (event) => {
-        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-          setMicStatus('Włącz mikrofon lub wpisz imię.');
-        } else if (event.error === 'no-speech') {
-          setMicStatus('Nie było głosu. Spróbuj znów.');
-        } else {
-          setMicStatus('Wpisz imię ręcznie.');
-        }
-        setIsListening(false);
-        setMicDucking(false);
-      };
-
-      rec.onend = () => {
-        setIsListening(false);
-        setMicDucking(false);
-        recognitionRef.current = null;
-      };
-
-      setIsListening(true);
-      rec.start();
-    } catch {
-      setIsListening(false);
-      setMicDucking(false);
-      setMicStatus('Wpisz imię ręcznie.');
-    }
-  };
+  const nameSuggestions = computeSlotChips(shuffledPool, activeProfiles, playerIndex);
 
   const handleLoadSquad = (squad: SavedSquad, editImmediately: boolean) => {
     playClick();
@@ -222,6 +205,7 @@ export function WizardScreen({
       return next;
     });
     if (editImmediately) {
+      setNavDir('fwd');
       setPlayerIndex(0);
       setStep(3);
     } else {
@@ -230,17 +214,17 @@ export function WizardScreen({
   };
 
   const handleSaveCurrentSquad = () => {
+    if (hasAnyGroupConflict) return;
     const clean = squadNameDraft.trim() || `Grupa (${playerCount})`;
     onSaveSquad(clean, profiles.slice(0, playerCount));
     setSquadNameDraft('');
     setShowSaveSquad(false);
-    playMicDone();
+    playCatSelect();
   };
 
   const handleStepBack = () => {
-    stopListeningCleanly();
     playClick();
-    setMicStatus(null);
+    setNavDir('back');
     if (step === 1) {
       onCancelToHome();
     } else if (step === 2) {
@@ -265,13 +249,34 @@ export function WizardScreen({
     updateCurrentPlayer({ color });
   };
 
+  const handleClearName = () => {
+    playClick();
+    updateCurrentPlayer({ name: '' });
+    nameInputRef.current?.focus();
+  };
+
+  const handlePickSuggestion = (suggestion: string) => {
+    playClick();
+    updateCurrentPlayer({ name: suggestion.slice(0, MAX_NAME_LENGTH) });
+  };
+
   const handleFinishPlayerStep = () => {
-    stopListeningCleanly();
-    setMicStatus(null);
+    if (currentNameError !== null) return;
     if (playerIndex < playerCount - 1) {
       playClick();
+      setNavDir('fwd');
       setPlayerIndex(playerIndex + 1);
     } else {
+      if (hasAnyGroupConflict) {
+        const firstBadIdx = activeProfiles.findIndex(
+          (_, idx) => getPlayerNameError(activeProfiles, idx) !== null
+        );
+        if (firstBadIdx >= 0) {
+          setNavDir(firstBadIdx > playerIndex ? 'fwd' : 'back');
+          setPlayerIndex(firstBadIdx);
+        }
+        return;
+      }
       playCatSelect();
       onCompleteWizard(modeId, profiles.slice(0, playerCount));
     }
@@ -323,7 +328,11 @@ export function WizardScreen({
 
         {/* STEP 1: Ile osób gra? */}
         {step === 1 && (
-          <main className="flex-1 min-h-0 flex flex-col justify-between gap-3 animate-pop-in w-full">
+          <main
+            className={`flex-1 min-h-0 flex flex-col justify-between gap-3 w-full ${
+              navDir === 'fwd' ? 'animate-slide-fade-fwd' : 'animate-slide-fade-back'
+            }`}
+          >
             <div className="shrink-0 text-center pt-1">
               <h1 className="font-display font-extrabold text-[28px] text-[#263038] leading-tight">
                 Ile osób gra?
@@ -433,22 +442,30 @@ export function WizardScreen({
               )}
 
               {showSaveSquad && (
-                <div className="shrink-0 flex items-center gap-2 bg-white p-2 rounded-2xl border-2 border-[#D2C9E8] animate-pop-in">
-                  <input
-                    type="text"
-                    maxLength={22}
-                    value={squadNameDraft}
-                    onChange={(e) => setSquadNameDraft(e.target.value)}
-                    placeholder="Np. Rodzina"
-                    className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-[#F8F6FC] border border-[#D2C9E8] text-base font-bold text-[#263038] focus:outline-none focus:ring-2 focus:ring-[#6B5AA6]"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleSaveCurrentSquad}
-                    className="h-10 px-3.5 rounded-xl token-btn token-primary text-sm font-extrabold whitespace-nowrap cursor-pointer"
-                  >
-                    Zapisz
-                  </button>
+                <div className="shrink-0 flex flex-col gap-1 bg-white p-2 rounded-2xl border-2 border-[#D2C9E8] animate-pop-in">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      maxLength={22}
+                      value={squadNameDraft}
+                      onChange={(e) => setSquadNameDraft(e.target.value)}
+                      placeholder="Np. Rodzina"
+                      className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-[#F8F6FC] border border-[#D2C9E8] text-base font-bold text-[#263038] focus:outline-none focus:ring-2 focus:ring-[#6B5AA6]"
+                    />
+                    <button
+                      type="button"
+                      disabled={hasAnyGroupConflict}
+                      onClick={handleSaveCurrentSquad}
+                      className="h-10 px-3.5 rounded-xl token-btn token-primary text-sm font-extrabold whitespace-nowrap cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                    >
+                      Zapisz
+                    </button>
+                  </div>
+                  {hasAnyGroupConflict && (
+                    <p className="text-[12px] font-bold text-[#B33F2F] px-1 leading-tight">
+                      Popraw puste lub powtórzone imiona graczy przed zapisem.
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -514,6 +531,7 @@ export function WizardScreen({
               type="button"
               onClick={() => {
                 playClick();
+                setNavDir('fwd');
                 setStep(2);
               }}
               className="shrink-0 w-full h-14 rounded-2xl token-btn token-primary font-display font-extrabold text-xl flex items-center justify-center gap-2 cursor-pointer"
@@ -526,7 +544,11 @@ export function WizardScreen({
 
         {/* STEP 2: Ile rund? */}
         {step === 2 && (
-          <main className="flex-1 min-h-0 flex flex-col justify-between gap-3 animate-pop-in w-full">
+          <main
+            className={`flex-1 min-h-0 flex flex-col justify-between gap-3 w-full ${
+              navDir === 'fwd' ? 'animate-slide-fade-fwd' : 'animate-slide-fade-back'
+            }`}
+          >
             <div className="shrink-0 text-center pt-1">
               <h1 className="font-display font-extrabold text-[28px] text-[#263038] leading-tight">
                 Ile rund?
@@ -574,6 +596,7 @@ export function WizardScreen({
               type="button"
               onClick={() => {
                 playClick();
+                setNavDir('fwd');
                 setPlayerIndex(0);
                 setStep(3);
               }}
@@ -587,31 +610,43 @@ export function WizardScreen({
 
         {/* STEP 3: Player X of N */}
         {step === 3 && (
-          <main className="flex-1 min-h-0 flex flex-col justify-between gap-2 animate-pop-in w-full">
+          <main
+            className={`flex-1 min-h-0 flex flex-col justify-between gap-2 w-full ${
+              navDir === 'fwd' ? 'animate-slide-fade-fwd' : 'animate-slide-fade-back'
+            }`}
+          >
             {/* Compact player jump pills */}
             <div className="shrink-0 flex items-center justify-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 w-full">
               {profiles.slice(0, playerCount).map((p, idx) => {
                 const pal = ACCENT_PALETTES[p.color];
                 const isCur = idx === playerIndex;
+                const hasSlotError = getPlayerNameError(activeProfiles, idx) !== null;
                 return (
                   <button
                     key={p.id}
                     type="button"
                     onClick={() => {
-                      stopListeningCleanly();
                       playClick();
-                      setMicStatus(null);
-                      setPlayerIndex(idx);
+                      if (idx !== playerIndex) {
+                        setNavDir(idx > playerIndex ? 'fwd' : 'back');
+                        setPlayerIndex(idx);
+                      }
                     }}
                     style={{
                       backgroundColor: isCur ? pal.softStrong : 'rgba(255,255,255,0.9)',
-                      borderColor: isCur ? pal.accent : '#D6CEE8',
-                      borderBottomColor: isCur ? pal.edge : '#C1B7D8',
+                      borderColor: hasSlotError ? '#C94A38' : isCur ? pal.accent : '#D6CEE8',
+                      borderBottomColor: hasSlotError ? '#A53828' : isCur ? pal.edge : '#C1B7D8',
                     }}
-                    className={`shrink-0 h-10 px-2 rounded-xl border-2 border-b-[3px] flex items-center gap-1 transition-all cursor-pointer ${
+                    className={`relative shrink-0 h-10 px-2 rounded-xl border-2 border-b-[3px] flex items-center gap-1 transition-all cursor-pointer ${
                       isCur ? 'scale-105' : 'opacity-85'
                     }`}
                   >
+                    {hasSlotError && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#C94A38] ring-2 ring-white"
+                      />
+                    )}
                     <CatAvatar style={p.cat} color={p.color} className="w-6 h-6" />
                     <span className="text-sm font-extrabold text-[#263038] tabular-nums">
                       {idx + 1}
@@ -621,107 +656,137 @@ export function WizardScreen({
               })}
             </div>
 
-            {/* Active player editor card */}
+            {/* Active player editor card (scrolls safely when mobile keyboard opens) */}
             <section
+              key={`player-editor-${playerIndex}`}
               style={{ borderColor: activePalette.border, borderBottomColor: activePalette.edge }}
-              className="flex-1 min-h-0 bg-white rounded-3xl border-2 border-b-[5px] p-2.5 flex flex-col justify-between gap-1.5 shadow-[0_10px_24px_-14px_rgba(38,48,56,0.16)] w-full box-border"
+              className={`flex-1 min-h-0 overflow-y-auto no-scrollbar bg-white rounded-3xl border-2 border-b-[5px] p-2.5 flex flex-col justify-between gap-2 shadow-[0_10px_24px_-14px_rgba(38,48,56,0.16)] w-full box-border ${
+                navDir === 'fwd' ? 'animate-slide-fade-fwd' : 'animate-slide-fade-back'
+              }`}
             >
-              {/* Header: avatar + voice button + text input (max 10 chars) */}
-              <div className="shrink-0 flex items-center gap-2.5">
-                <div className="relative shrink-0">
-                  <div
-                    key={`cat-ring-${catBounceKey}`}
-                    style={{ borderColor: activePalette.accent }}
-                    className={`absolute -inset-1 rounded-full border-2 pointer-events-none ${
-                      catBounceKey > 0 ? 'animate-sparkle-ring' : 'opacity-0'
-                    }`}
-                  />
-                  <div
-                    key={`cat-pop-${catBounceKey}`}
-                    className={catBounceKey > 0 ? 'animate-score-bump' : ''}
-                  >
-                    <CatAvatar
-                      style={activePlayer.cat}
-                      color={activePlayer.color}
-                      className="w-16 h-16"
+              {/* Header: avatar + comfortable text input with clear "×" button */}
+              <div className="shrink-0 flex flex-col gap-1.5">
+                <div className="flex items-center gap-2.5">
+                  <div className="relative shrink-0">
+                    <div
+                      key={`cat-ring-${catBounceKey}`}
+                      style={{ borderColor: activePalette.accent }}
+                      className={`absolute -inset-1 rounded-full border-2 pointer-events-none ${
+                        catBounceKey > 0 ? 'animate-sparkle-ring' : 'opacity-0'
+                      }`}
                     />
+                    <div
+                      key={`cat-pop-${catBounceKey}`}
+                      className={catBounceKey > 0 ? 'animate-score-bump' : ''}
+                    >
+                      <CatAvatar
+                        style={activePlayer.cat}
+                        color={activePlayer.color}
+                        className="w-16 h-16"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex-1 min-w-0 flex flex-col gap-1">
+                    <div className="flex items-center justify-between">
+                      <span
+                        style={{ color: activePalette.text }}
+                        className="text-base font-extrabold tabular-nums leading-none"
+                      >
+                        Gracz {playerIndex + 1} z {playerCount}
+                      </span>
+                      {catBounceKey > 0 && (
+                        <Sparkles className="w-4 h-4 text-[#E8A828]" aria-hidden="true" />
+                      )}
+                    </div>
+
+                    <div className="relative flex items-center">
+                      <input
+                        ref={nameInputRef}
+                        type="text"
+                        maxLength={MAX_NAME_LENGTH}
+                        autoComplete="off"
+                        autoCorrect="off"
+                        autoCapitalize="words"
+                        spellCheck={false}
+                        enterKeyHint="done"
+                        value={activePlayer.name}
+                        onChange={(e) =>
+                          updateCurrentPlayer({ name: e.target.value.slice(0, MAX_NAME_LENGTH) })
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.currentTarget.blur();
+                          }
+                        }}
+                        placeholder={`Gracz ${playerIndex + 1}`}
+                        aria-label={`Imię gracza ${playerIndex + 1}`}
+                        aria-invalid={currentNameError !== null}
+                        style={{
+                          backgroundColor: currentNameError ? '#FFF3F1' : activePalette.soft,
+                          borderColor: currentNameError ? '#C94A38' : activePalette.border,
+                        }}
+                        className="w-full h-[54px] pl-3.5 pr-11 rounded-2xl border-2 text-[19px] font-extrabold text-[#263038] placeholder:text-[#7D8B94] focus:outline-none focus:ring-2 focus:ring-[#6B5AA6] transition-colors"
+                      />
+
+                      {activePlayer.name.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleClearName}
+                          aria-label="Wyczyść imię"
+                          className="absolute right-1.5 w-9 h-9 rounded-xl bg-white/80 hover:bg-white text-[#52606A] hover:text-[#263038] flex items-center justify-center cursor-pointer transition-colors"
+                        >
+                          <X className="w-5 h-5" />
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Hard validation error or short helper */}
+                    {currentNameError === 'empty' ? (
+                      <p role="alert" className="text-[13px] font-bold text-[#B33F2F] leading-tight">
+                        Wpisz imię.
+                      </p>
+                    ) : currentNameError === 'duplicate' ? (
+                      <p role="alert" className="text-[13px] font-bold text-[#B33F2F] leading-tight">
+                        To imię już jest. Wybierz inne.
+                      </p>
+                    ) : (
+                      <p className="text-[13px] font-semibold text-[#5E6B75] leading-tight">
+                        Maks. {MAX_NAME_LENGTH} liter
+                      </p>
+                    )}
                   </div>
                 </div>
 
-                <div className="flex-1 min-w-0 flex flex-col gap-1">
-                  <div className="flex items-center justify-between">
-                    <span
-                      style={{ color: activePalette.text }}
-                      className="text-base font-extrabold tabular-nums leading-none"
-                    >
-                      Gracz {playerIndex + 1} z {playerCount}
-                    </span>
-                    {catBounceKey > 0 && (
-                      <Sparkles className="w-4 h-4 text-[#E8A828]" aria-hidden="true" />
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      type="text"
-                      maxLength={MAX_NAME_LENGTH}
-                      value={activePlayer.name}
-                      onChange={(e) =>
-                        updateCurrentPlayer({ name: e.target.value.slice(0, MAX_NAME_LENGTH) })
-                      }
-                      placeholder={`Gracz ${playerIndex + 1}`}
-                      aria-label={`Imię gracza ${playerIndex + 1}`}
-                      style={{
-                        backgroundColor: activePalette.soft,
-                        borderColor: hasDuplicateName ? '#D47032' : activePalette.border,
-                      }}
-                      className="flex-1 min-w-0 h-11 px-2.5 rounded-xl border-2 text-base font-extrabold text-[#263038] placeholder:text-[#7D8B94] focus:outline-none focus:ring-2 focus:ring-[#6B5AA6]"
-                    />
-
-                    {/* Voice button */}
-                    <button
-                      type="button"
-                      onClick={handleVoiceInput}
-                      aria-label={isListening ? 'Zatrzymaj nagrywanie' : 'Powiedz imię'}
-                      className={`relative shrink-0 h-11 px-2.5 rounded-xl token-btn font-extrabold text-sm flex items-center gap-1 cursor-pointer ${
-                        isListening
-                          ? 'token-primary'
-                          : speechSupported
-                          ? 'token-secondary'
-                          : 'bg-[#F4F2F6] border-[#DDD8E6] border-b-[#C9C2D6] text-[#6E7780]'
-                      }`}
-                    >
-                      {isListening && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute inset-0 rounded-xl border-2 border-[#6B5AA6] animate-mic-ring pointer-events-none"
-                        />
-                      )}
-                      {isListening ? (
-                        <MicOff className="w-4 h-4 shrink-0" />
-                      ) : (
-                        <Mic className="w-4 h-4 shrink-0" />
-                      )}
-                      <span className="whitespace-nowrap">
-                        {isListening ? 'Słucham...' : 'Mów'}
-                      </span>
-                    </button>
-                  </div>
-
-                  {/* Helper / duplicate warning / mic status */}
-                  {hasDuplicateName ? (
-                    <p className="text-[13px] font-bold text-[#8E4417] leading-tight">
-                      To imię już jest. Możesz dodać cyfrę.
-                    </p>
-                  ) : micStatus ? (
-                    <p className="text-[13px] font-bold text-[#453870] leading-tight truncate">
-                      {micStatus}
-                    </p>
-                  ) : (
-                    <p className="text-[13px] font-semibold text-[#5E6B75] leading-tight">
-                      Maks. {MAX_NAME_LENGTH} liter
-                    </p>
-                  )}
+                {/* Exactly 2 unique quick-pick suggestion chips */}
+                <div className="flex items-center gap-2 pt-0.5" aria-label="Podpowiedzi imion">
+                  {nameSuggestions.map((suggestion) => {
+                    const isPicked =
+                      normalizeName(activePlayer.name) === normalizeName(suggestion);
+                    return (
+                      <button
+                        key={suggestion}
+                        type="button"
+                        onClick={() => handlePickSuggestion(suggestion)}
+                        style={
+                          isPicked
+                            ? {
+                                backgroundColor: activePalette.softStrong,
+                                borderColor: activePalette.accent,
+                                color: activePalette.text,
+                              }
+                            : undefined
+                        }
+                        className={`min-h-[34px] px-3.5 py-1 rounded-full border-2 text-[14px] font-extrabold leading-none whitespace-nowrap cursor-pointer transition-colors ${
+                          isPicked
+                            ? ''
+                            : 'bg-[#F8F6FC] border-[#DCD6EA] text-[#453870] hover:bg-[#EFEAF8]'
+                        }`}
+                      >
+                        {suggestion}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -743,16 +808,16 @@ export function WizardScreen({
                           borderColor: isPicked ? activePalette.accent : '#DCD6EA',
                           borderBottomColor: isPicked ? activePalette.edge : '#C6BEDB',
                         }}
-                        className="py-1 px-0.5 rounded-2xl border-2 border-b-[3px] flex flex-col items-center justify-center gap-0.5 min-h-[68px] transition-all cursor-pointer active:translate-y-[1px] active:border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B5AA6]"
+                        className="py-1 px-0.5 rounded-2xl border-2 border-b-[3px] flex flex-col items-center justify-center gap-0.5 min-h-[60px] transition-all cursor-pointer active:translate-y-[1px] active:border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B5AA6]"
                       >
                         <CatAvatar
                           style={cat.id}
                           color={activePlayer.color}
-                          className="w-10 h-10"
+                          className="w-9 h-9"
                         />
                         <span
                           style={{ color: isPicked ? activePalette.text : '#263038' }}
-                          className="text-[13px] font-bold leading-none truncate max-w-full px-0.5"
+                          className="text-[12px] font-bold leading-none truncate max-w-full px-0.5"
                         >
                           {cat.label}
                         </span>
@@ -783,17 +848,17 @@ export function WizardScreen({
                           borderColor: isPicked ? pal.accent : '#DCD6EA',
                           borderBottomColor: isPicked ? pal.edge : '#C6BEDB',
                         }}
-                        className="py-1.5 px-0.5 rounded-xl border-2 border-b-[3px] flex flex-col items-center justify-center gap-1 min-h-[54px] transition-all cursor-pointer active:translate-y-[1px] active:border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B5AA6]"
+                        className="py-1 px-0.5 rounded-xl border-2 border-b-[3px] flex flex-col items-center justify-center gap-1 min-h-[48px] transition-all cursor-pointer active:translate-y-[1px] active:border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B5AA6]"
                       >
                         <span
                           style={{ backgroundColor: pal.swatch }}
-                          className="w-6 h-6 rounded-full flex items-center justify-center shrink-0"
+                          className="w-5 h-5 rounded-full flex items-center justify-center shrink-0"
                         >
-                          {isPicked && <Check className="w-4 h-4 text-white stroke-[3]" />}
+                          {isPicked && <Check className="w-3.5 h-3.5 text-white stroke-[3]" />}
                         </span>
                         <span
                           style={{ color: isPicked ? pal.text : '#263038' }}
-                          className="text-[13px] font-bold leading-none truncate max-w-full px-0.5"
+                          className="text-[12px] font-bold leading-none truncate max-w-full px-0.5"
                         >
                           {pal.shortLabel}
                         </span>
@@ -806,9 +871,10 @@ export function WizardScreen({
 
             <button
               type="button"
+              disabled={!canProceedCurrentStep}
               onClick={handleFinishPlayerStep}
               style={
-                playerIndex < playerCount - 1
+                canProceedCurrentStep && playerIndex < playerCount - 1
                   ? {
                       backgroundColor: activePalette.accent,
                       borderColor: activePalette.edge,
@@ -816,7 +882,7 @@ export function WizardScreen({
                     }
                   : undefined
               }
-              className={`shrink-0 w-full h-14 rounded-2xl token-btn font-display font-extrabold text-xl flex items-center justify-center gap-2 cursor-pointer ${
+              className={`shrink-0 w-full h-14 rounded-2xl token-btn font-display font-extrabold text-xl flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed disabled:bg-[#DDD8E6] disabled:border-[#C6C0D2] disabled:border-b-[#B5AEBF] disabled:text-[#666173] ${
                 playerIndex < playerCount - 1 ? 'text-white' : 'token-primary'
               }`}
             >

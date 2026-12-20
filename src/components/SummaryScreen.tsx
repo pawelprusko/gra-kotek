@@ -15,6 +15,7 @@ interface SummaryScreenProps {
   roundsPlayed: number;
   onPlayAgain: () => void;
   onNewGame: () => void;
+  isRevealed?: boolean;
 }
 
 export function SummaryScreen({
@@ -22,13 +23,15 @@ export function SummaryScreen({
   roundsPlayed,
   onPlayAgain,
   onNewGame,
+  isRevealed = true,
 }: SummaryScreenProps) {
   const [confettiKey, setConfettiKey] = useState(0);
 
   useEffect(() => {
+    if (!isRevealed) return;
     const t = window.setTimeout(() => setConfettiKey(1), 220);
     return () => window.clearTimeout(t);
-  }, []);
+  }, [isRevealed]);
 
   const ranked = [...players].sort((a, b) => b.score - a.score);
   const topScore = ranked[0]?.score ?? 0;
@@ -71,7 +74,9 @@ export function SummaryScreen({
               {second && (
                 <div
                   style={{ animationDelay: '260ms' }}
-                  className="flex flex-col items-center text-center animate-podium-rise"
+                  className={`flex flex-col items-center text-center ${
+                    isRevealed ? 'animate-podium-rise' : 'opacity-0'
+                  }`}
                 >
                   <CatAvatar style={second.cat} color={second.color} className="w-12 h-12" />
                   <p className="text-sm font-extrabold text-[#263038] max-w-full mt-0.5 leading-tight">
@@ -92,9 +97,11 @@ export function SummaryScreen({
               {first && (
                 <div
                   style={{ animationDelay: '520ms' }}
-                  className="flex flex-col items-center text-center animate-podium-rise"
+                  className={`flex flex-col items-center text-center ${
+                    isRevealed ? 'animate-podium-rise' : 'opacity-0'
+                  }`}
                 >
-                  <div className="relative animate-gentle-bob">
+                  <div className={`relative ${isRevealed ? 'animate-gentle-bob' : ''}`}>
                     {hasAnyPoints && (
                       <Crown className="w-6 h-6 fill-[#F5C74F] stroke-[#9E6E08] mx-auto -mb-1" />
                     )}
@@ -120,7 +127,9 @@ export function SummaryScreen({
               {third && (
                 <div
                   style={{ animationDelay: '60ms' }}
-                  className="flex flex-col items-center text-center animate-podium-rise"
+                  className={`flex flex-col items-center text-center ${
+                    isRevealed ? 'animate-podium-rise' : 'opacity-0'
+                  }`}
                 >
                   <CatAvatar style={third.cat} color={third.color} className="w-11 h-11" />
                   <p className="text-sm font-extrabold text-[#263038] max-w-full mt-0.5 leading-tight">
@@ -139,14 +148,18 @@ export function SummaryScreen({
             </div>
           ) : (
             /* 1-2 players spotlight */
-            <div className="flex flex-col items-center text-center gap-1 py-1 animate-podium-rise">
+            <div
+              className={`flex flex-col items-center text-center gap-1 py-1 ${
+                isRevealed ? 'animate-podium-rise' : 'opacity-0'
+              }`}
+            >
               {hasAnyPoints && (
                 <div className="flex items-center gap-1 text-[#6E4500] text-base font-extrabold">
                   <Crown className="w-5 h-5 fill-[#F5C74F] stroke-[#9E6E08]" />
                   <span>{players.length === 1 ? 'Twój wynik' : winners.length > 1 ? 'Remis!' : '1. miejsce'}</span>
                 </div>
               )}
-              <div className="flex items-center justify-center -space-x-2 animate-gentle-bob">
+              <div className={`flex items-center justify-center -space-x-2 ${isRevealed ? 'animate-gentle-bob' : ''}`}>
                 {winners.map((w) => (
                   <CatAvatar key={w.id} style={w.cat} color={w.color} className="w-16 h-16" />
                 ))}

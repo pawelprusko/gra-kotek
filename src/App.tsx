@@ -5,6 +5,7 @@ import { WizardScreen } from './components/WizardScreen';
 import { GameScreen } from './components/GameScreen';
 import { SummaryScreen } from './components/SummaryScreen';
 import { RulesModal } from './components/RulesModal';
+import { PawTransitionOverlay, usePawTransition } from './components/PawTransition';
 import {
   COMBO_META,
   createDefaultProfiles,
@@ -65,6 +66,14 @@ export default function App() {
   const [hasEnteredApp, setHasEnteredApp] = useState(false);
   const [showRules, setShowRules] = useState(false);
   const [screen, setScreen] = useState<AppScreen>('HOME');
+  const [homeSlideBack, setHomeSlideBack] = useState(false);
+
+  const {
+    isTransitioning,
+    transitionKey,
+    transitionReducedMotion,
+    runPawTransition,
+  } = usePawTransition();
 
   // Keep screen awake once user enters the app and throughout gameplay
   const { requestWakeLock } = useWakeLock(hasEnteredApp || screen === 'PLAYING');
@@ -161,12 +170,20 @@ export default function App() {
   };
 
   const finishToSummary = (players: Player[], roundReached: number, modeId: GameModeId) => {
-    clearPendingTurnOverlays();
-    clearActiveMatch();
-    setActiveMatch(null);
-    setSummaryData({ players, roundsPlayed: roundReached, modeId });
-    playVictoryFanfare();
-    setScreen('SUMMARY');
+    runPawTransition(
+      () => {
+        clearPendingTurnOverlays();
+        clearActiveMatch();
+        setActiveMatch(null);
+        setSummaryData({ players, roundsPlayed: roundReached, modeId });
+        setScreen('SUMMARY');
+      },
+      {
+        onRevealed: () => {
+          playVictoryFanfare();
+        },
+      }
+    );
   };
 
   const advanceTurnWithChallengeCheck = (match: ActiveMatchState) => {
@@ -202,7 +219,6 @@ export default function App() {
 
   const startNewMatch = (modeId: GameModeId, profiles: PlayerProfile[]) => {
     unlockAudio();
-    clearPendingTurnOverlays();
 
     const modeMeta = GAME_MODES.find((m) => m.id === modeId) ?? GAME_MODES[1];
     const players = profilesToPlayers(profiles);
@@ -227,16 +243,19 @@ export default function App() {
       updatedAt: Date.now(),
     };
 
-    // Save last squad automatically
     const savedLast: LastSquadData = { players: profiles, modeId: modeMeta.id };
-    setLastSquad(savedLast);
-    saveLastSquad(savedLast);
 
-    setActiveMatch(newMatch);
-    saveActiveMatch(newMatch);
-    setHadChallengeThisTurn(Boolean(challenge));
-    setPendingChallenge(challenge);
-    setScreen('PLAYING');
+    runPawTransition(() => {
+      clearPendingTurnOverlays();
+      setHomeSlideBack(false);
+      setLastSquad(savedLast);
+      saveLastSquad(savedLast);
+      setActiveMatch(newMatch);
+      saveActiveMatch(newMatch);
+      setHadChallengeThisTurn(Boolean(challenge));
+      setPendingChallenge(challenge);
+      setScreen('PLAYING');
+    });
   };
 
   const handleSaveSquad = (name: string, profiles: PlayerProfile[]) => {
@@ -469,7 +488,10 @@ export default function App() {
       }));
       startNewMatch(summaryData.modeId, profiles);
     } else {
-      setScreen('WIZARD');
+      runPawTransition(() => {
+        setHomeSlideBack(false);
+        setScreen('WIZARD');
+      });
     }
   };
 
@@ -488,77 +510,102 @@ export default function App() {
         aria-hidden={splashStage === 'visible'}
       >
         {screen === 'HOME' && (
-        <HomeScreen
-          activeMatch={activeMatch}
-          lastSquad={lastSquad}
-          onOpenRules={() => setShowRules(true)}
-          onResumeMatch={() => {
-            unlockAudio();
-            clearPendingTurnOverlays();
-            setScreen('PLAYING');
-          }}
-          onQuickStartLastSquad={() => {
-            if (lastSquad) {
-              startNewMatch(lastSquad.modeId, lastSquad.players);
-            } else {
-              setScreen('WIZARD');
-            }
-          }}
-          onStartNewWizard={() => setScreen('WIZARD')}
-        />
-      )}
+          <HomeScreen
+            activeMatch={activeMatch}
+            lastSquad={lastSquad}
+            enterSlideBack={homeSlideBack}
+            onOpenRules={() => setShowRules(true)}
+            onResumeMatch={() => {
+              unlockAudio();
+              runPawTransition(() => {
+                clearPendingTurnOverlays();
+                setHomeSlideBack(false);
+                setScreen('PLAYING');
+              });
+            }}
+            onQuickStartLastSquad={() => {
+              if (lastSquad) {
+                startNewMatch(lastSquad.modeId, lastSquad.players);
+              } else {
+                runPawTransition(() => {
+                  setHomeSlideBack(false);
+                  setScreen('WIZARD');
+                });
+              }
+            }}
+            onStartNewWizard={() => {
+              runPawTransition(() => {
+                setHomeSlideBack(false);
+                setScreen('WIZARD');
+              });
+            }}
+          />
+        )}
 
-      {screen === 'WIZARD' && (
-        <WizardScreen
-          initialModeId={lastSquad?.modeId ?? 'quick'}
-          initialProfiles={wizardInitialProfiles}
-          initialCount={lastSquad?.players.length ?? 2}
-          savedSquads={savedSquads}
-          onOpenRules={() => setShowRules(true)}
-          onCancelToHome={() => setScreen('HOME')}
-          onSaveSquad={handleSaveSquad}
-          onDeleteSquad={handleDeleteSquad}
-          onCompleteWizard={(modeId, chosenProfiles) => startNewMatch(modeId, chosenProfiles)}
-        />
-      )}
+        {screen === 'WIZARD' && (
+          <WizardScreen
+            initialModeId={lastSquad?.modeId ?? 'quick'}
+            initialProfiles={wizardInitialProfiles}
+            initialCount={lastSquad?.players.length ?? 2}
+            savedSquads={savedSquads}
+            onOpenRules={() => setShowRules(true)}
+            onCancelToHome={() => {
+              setHomeSlideBack(true);
+              setScreen('HOME');
+            }}
+            onSaveSquad={handleSaveSquad}
+            onDeleteSquad={handleDeleteSquad}
+            onCompleteWizard={(modeId, chosenProfiles) => startNewMatch(modeId, chosenProfiles)}
+          />
+        )}
 
-      {screen === 'PLAYING' && activeMatch && (
-        <GameScreen
-          players={activeMatch.players}
-          currentPlayerIndex={activeMatch.currentPlayerIndex}
-          round={activeMatch.round}
-          totalRounds={activeMatch.totalRounds}
-          leaderIds={activeMatch.leaderIds}
-          canUndo={activeMatch.history.length > 0}
-          musicEnabled={musicEnabled}
-          sfxEnabled={sfxEnabled}
-          pendingChallenge={pendingChallenge}
-          pendingSurprise={pendingSurprise}
-          pendingSurpriseBasePoints={pendingSurpriseBasePoints}
-          onToggleMusic={handleToggleMusic}
-          onToggleSfx={handleToggleSfx}
-          onOpenRules={() => setShowRules(true)}
-          onResolveChallenge={handleResolveChallenge}
-          onSubmitTurn={handleSubmitTurn}
-          onAcceptSurprise={handleAcceptSurprise}
-          onUndo={handleUndo}
-          onGoHome={() => {
-            saveActiveMatch(activeMatch);
-            clearPendingTurnOverlays();
-            setScreen('HOME');
-          }}
-          onFinishGame={handleFinishEarly}
-        />
-      )}
+        {screen === 'PLAYING' && activeMatch && (
+          <GameScreen
+            players={activeMatch.players}
+            currentPlayerIndex={activeMatch.currentPlayerIndex}
+            round={activeMatch.round}
+            totalRounds={activeMatch.totalRounds}
+            leaderIds={activeMatch.leaderIds}
+            canUndo={activeMatch.history.length > 0}
+            musicEnabled={musicEnabled}
+            sfxEnabled={sfxEnabled}
+            pendingChallenge={pendingChallenge}
+            pendingSurprise={pendingSurprise}
+            pendingSurpriseBasePoints={pendingSurpriseBasePoints}
+            isRevealed={!isTransitioning}
+            onToggleMusic={handleToggleMusic}
+            onToggleSfx={handleToggleSfx}
+            onOpenRules={() => setShowRules(true)}
+            onResolveChallenge={handleResolveChallenge}
+            onSubmitTurn={handleSubmitTurn}
+            onAcceptSurprise={handleAcceptSurprise}
+            onUndo={handleUndo}
+            onGoHome={() => {
+              saveActiveMatch(activeMatch);
+              runPawTransition(() => {
+                clearPendingTurnOverlays();
+                setHomeSlideBack(false);
+                setScreen('HOME');
+              });
+            }}
+            onFinishGame={handleFinishEarly}
+          />
+        )}
 
-      {screen === 'SUMMARY' && summaryData && (
-        <SummaryScreen
-          players={summaryData.players}
-          roundsPlayed={summaryData.roundsPlayed}
-          onPlayAgain={handlePlayAgainSameSquad}
-          onNewGame={() => setScreen('WIZARD')}
-        />
-      )}
+        {screen === 'SUMMARY' && summaryData && (
+          <SummaryScreen
+            players={summaryData.players}
+            roundsPlayed={summaryData.roundsPlayed}
+            isRevealed={!isTransitioning}
+            onPlayAgain={handlePlayAgainSameSquad}
+            onNewGame={() => {
+              runPawTransition(() => {
+                setHomeSlideBack(false);
+                setScreen('WIZARD');
+              });
+            }}
+          />
+        )}
 
         {showRules && (
           <RulesModal
@@ -580,6 +627,12 @@ export default function App() {
           onDone={handleSplashDone}
         />
       )}
+
+      <PawTransitionOverlay
+        activeKey={transitionKey}
+        isTransitioning={isTransitioning}
+        reducedMotion={transitionReducedMotion}
+      />
     </>
   );
 }

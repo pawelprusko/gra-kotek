@@ -8,7 +8,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { CatAvatar } from './CatAvatar';
-import { MiniDiceCluster } from './DieFace';
+import { DieFace, MiniDiceCluster } from './DieFace';
 import { ConfettiCanvas } from './ConfettiCanvas';
 import {
   ChallengeOverlay,
@@ -66,6 +66,7 @@ interface GameScreenProps {
   onUndo: () => void;
   onGoHome: () => void;
   onFinishGame: () => void;
+  isRevealed?: boolean;
 }
 
 interface ScoreFlash {
@@ -259,12 +260,14 @@ export function GameScreen({
   onUndo,
   onGoHome,
   onFinishGame,
+  isRevealed = true,
 }: GameScreenProps) {
   const [showTwoPairs, setShowTwoPairs] = useState(false);
   const [showPauseModal, setShowPauseModal] = useState(false);
   const [feedback, setFeedback] = useState<QuickFeedback | null>(null);
   const [scoreFlash, setScoreFlash] = useState<ScoreFlash | null>(null);
   const [confettiKey, setConfettiKey] = useState(0);
+  const [undoSlideKey, setUndoSlideKey] = useState(0);
 
   // Crown animation states (cards never reorder!)
   const [crownFlight, setCrownFlight] = useState<CrownFlight | null>(null);
@@ -297,9 +300,25 @@ export function GameScreen({
     roundNum: number;
     exiting: boolean;
   } | null>(null);
+  const [turnDieValue, setTurnDieValue] = useState<number>(5);
   const lastAnnouncedRoundRef = useRef<number | null>(null);
+  const prevTurnKeyRef = useRef<string>(`${players[currentPlayerIndex]?.id ?? ''}-${round}`);
   const bannerHoldTimerRef = useRef<number | null>(null);
   const bannerExitTimerRef = useRef<number | null>(null);
+
+  // Rotate the little banner die face smoothly when the turn changes
+  const activeTurnKey = `${players[currentPlayerIndex]?.id ?? ''}-${round}`;
+  useEffect(() => {
+    if (prevTurnKeyRef.current === activeTurnKey) return;
+    prevTurnKeyRef.current = activeTurnKey;
+    const flickTimer = window.setTimeout(() => {
+      setTurnDieValue((prev) => {
+        const next = ((prev + 1 + Math.floor(Math.random() * 4)) % 6) + 1;
+        return next === prev ? (prev % 6) + 1 : next;
+      });
+    }, 90);
+    return () => window.clearTimeout(flickTimer);
+  }, [activeTurnKey]);
 
   const playerCardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const prevLeadersListRef = useRef<string[]>(leaderIds);
@@ -340,7 +359,9 @@ export function GameScreen({
   }, [finalStage, showPauseModal]);
 
   // Trigger non-blocking banner + gentle chime ONCE at the start of each final round
+  // (deferred until after the paw transition reveals the game screen)
   useEffect(() => {
+    if (!isRevealed) return;
     if (finalStage === 0) return;
     if (currentPlayerIndex !== 0) return;
     if (lastAnnouncedRoundRef.current === round) return;
@@ -358,7 +379,7 @@ export function GameScreen({
         setFinalBanner(null);
       }, 280);
     }, 1900);
-  }, [finalStage, round, currentPlayerIndex]);
+  }, [isRevealed, finalStage, round, currentPlayerIndex]);
 
   // Measure crown anchor coords after layout so we always have accurate launch/landing coordinates
   useLayoutEffect(() => {
@@ -488,12 +509,12 @@ export function GameScreen({
     }
   }, [leaderKey, leaderIds]);
 
-  // Play gentle sound when task appears
+  // Play gentle sound when task appears (after paw reveal finishes)
   useEffect(() => {
-    if (pendingChallenge) {
+    if (pendingChallenge && isRevealed) {
       playChallengeAppear();
     }
-  }, [pendingChallenge]);
+  }, [pendingChallenge, isRevealed]);
 
   // Play gentle glissando when Koci bonus opens
   useEffect(() => {
@@ -543,12 +564,16 @@ export function GameScreen({
       isJackpot: result.isJackpot,
     });
 
+    const isLastRollOfGame =
+      currentPlayerIndex === players.length - 1 && round >= totalRounds;
     const delay = result.isJackpot ? 1450 : 720;
     if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null;
-      setFeedback(null);
-      playTurnNext();
+      if (!isLastRollOfGame) {
+        setFeedback(null);
+        playTurnNext();
+      }
     }, delay);
   };
 
@@ -591,6 +616,7 @@ export function GameScreen({
     setShowTwoPairs(false);
     setCrownFlight(null);
     setExitingIds([]);
+    setUndoSlideKey((k) => k + 1);
     playClick();
     onUndo();
   };
@@ -1008,32 +1034,54 @@ export function GameScreen({
 
         {/* Active Turn Board */}
         <main
+          key={undoSlideKey > 0 ? `board-undo-${undoSlideKey}` : 'board-main'}
           style={{ borderColor: palette.border, borderBottomColor: palette.edge }}
-          className="flex-1 min-h-0 bg-white rounded-3xl border-2 border-b-[5px] p-2.5 flex flex-col gap-2 shadow-[0_12px_26px_-14px_rgba(38,48,56,0.16)]"
+          className={`flex-1 min-h-0 bg-white rounded-3xl border-2 border-b-[5px] p-2.5 flex flex-col gap-2 shadow-[0_12px_26px_-14px_rgba(38,48,56,0.16)] ${
+            undoSlideKey > 0 ? 'animate-slide-fade-back' : ''
+          }`}
         >
           {/* Active Turn Banner */}
           <div
             key={`turn-${currentPlayer.id}-${round}`}
             style={{ backgroundColor: palette.soft, borderColor: palette.border }}
-            className="shrink-0 rounded-2xl border-2 px-3 py-1.5 flex items-center gap-2.5 animate-banner-slide"
+            className="shrink-0 rounded-2xl border-2 px-3 py-1.5 flex items-center gap-2.5 overflow-visible animate-banner-slide"
           >
             <CatAvatar
               style={currentPlayer.cat}
               color={currentPlayer.color}
               className="w-11 h-11 shrink-0"
             />
-            <div className="min-w-0">
-              <p className="font-display font-extrabold text-xl text-[#263038] leading-tight">
+            <div className="min-w-0 flex-1">
+              <p className="font-display font-extrabold text-xl text-[#263038] leading-tight truncate">
                 Kolej: {currentPlayer.name}
               </p>
               {players.length > 1 && (
                 <p
                   style={{ color: palette.text }}
-                  className="text-sm font-extrabold leading-tight"
+                  className="text-sm font-extrabold leading-tight truncate"
                 >
                   Potem: {nextPlayer.name}
                 </p>
               )}
+            </div>
+
+            {/* Small animated ivory die signaling "it's this player's turn to roll!" */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none shrink-0 pr-0.5 flex items-center justify-center overflow-visible"
+            >
+              <div className="animate-turn-die-idle overflow-visible">
+                <div className="animate-turn-die-enter overflow-visible">
+                  <DieFace
+                    value={turnDieValue}
+                    className="w-9 h-9 drop-shadow-[0_3px_5px_rgba(43,51,60,0.14)]"
+                    bgColor="#FFFDF7"
+                    borderColor="#2B333C"
+                    pipColor="#2B333C"
+                    edgeColor="#ADA28E"
+                  />
+                </div>
+              </div>
             </div>
           </div>
 
@@ -1243,7 +1291,7 @@ export function GameScreen({
         />
       )}
 
-      {pendingChallenge && !feedback && (
+      {pendingChallenge && isRevealed && !feedback && (
         <ChallengeOverlay
           player={currentPlayer}
           challenge={pendingChallenge}
@@ -1268,14 +1316,8 @@ export function GameScreen({
           onToggleMusic={onToggleMusic}
           onToggleSfx={onToggleSfx}
           onResume={() => setShowPauseModal(false)}
-          onGoHome={() => {
-            setShowPauseModal(false);
-            onGoHome();
-          }}
-          onConfirmFinish={() => {
-            setShowPauseModal(false);
-            onFinishGame();
-          }}
+          onGoHome={onGoHome}
+          onConfirmFinish={onFinishGame}
         />
       )}
     </div>

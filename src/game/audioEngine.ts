@@ -144,7 +144,6 @@ let noiseBuffer: AudioBuffer | null = null;
 let sfxEnabled = true;
 let musicEnabled = true;
 let currentMood: AudioMood = 'menu';
-let isMicDucking = false;
 let duckTimeoutId: number | null = null;
 
 let schedulerId: number | null = null;
@@ -299,24 +298,15 @@ export function setFinalRoundIntensity(stage: 0 | 1 | 2 | 3) {
   applyMusicFilter(1.2);
 }
 
-export function setMicDucking(active: boolean) {
-  isMicDucking = active;
-  if (!ctx || !musicDuckGain) return;
-  const now = ctx.currentTime;
-  musicDuckGain.gain.cancelScheduledValues(now);
-  musicDuckGain.gain.setValueAtTime(Math.max(0.0001, musicDuckGain.gain.value), now);
-  musicDuckGain.gain.exponentialRampToValueAtTime(active ? 0.0001 : 1.0, now + 0.16);
-}
-
 function duckTemporarily(durationMs: number, targetLevel = 0.25) {
-  if (isMicDucking || !ctx || !musicDuckGain) return;
+  if (!ctx || !musicDuckGain) return;
   const now = ctx.currentTime;
   musicDuckGain.gain.cancelScheduledValues(now);
   musicDuckGain.gain.setValueAtTime(Math.max(0.0001, musicDuckGain.gain.value), now);
   musicDuckGain.gain.exponentialRampToValueAtTime(targetLevel, now + 0.09);
   if (duckTimeoutId !== null) window.clearTimeout(duckTimeoutId);
   duckTimeoutId = window.setTimeout(() => {
-    if (isMicDucking || !ctx || !musicDuckGain) return;
+    if (!ctx || !musicDuckGain) return;
     const t = ctx.currentTime;
     musicDuckGain.gain.cancelScheduledValues(t);
     musicDuckGain.gain.setValueAtTime(Math.max(0.0001, musicDuckGain.gain.value), t);
@@ -549,7 +539,7 @@ function resumeAudioForForeground() {
     nextNoteTime = now + 0.1;
 
     duck.gain.cancelScheduledValues(now);
-    duck.gain.setValueAtTime(isMicDucking ? 0.0001 : 1.0, now);
+    duck.gain.setValueAtTime(1.0, now);
 
     master.gain.cancelScheduledValues(now);
     master.gain.setValueAtTime(0.0001, now);
@@ -637,7 +627,7 @@ export function startMusicFromGesture() {
   nextNoteTime = now + 0.08;
 
   duck.gain.cancelScheduledValues(now);
-  duck.gain.setValueAtTime(isMicDucking ? 0.0001 : 1.0, now);
+  duck.gain.setValueAtTime(1.0, now);
 
   master.gain.cancelScheduledValues(now);
   master.gain.setValueAtTime(0.0001, now);
@@ -684,7 +674,7 @@ function warmTone(
   endFreq?: number,
   attack = 0.016
 ) {
-  if (!sfxEnabled || isMicDucking) return;
+  if (!sfxEnabled) return;
   const ac = getCtx();
   if (!ac) return;
   const dest = ensureSfxBus(ac);
@@ -723,11 +713,6 @@ export function playCatSelect() {
   // Warm marimba double-pluck
   woodNote(392.0, 0, 0.14, 0.065);
   woodNote(493.88, 0.065, 0.2, 0.07);
-}
-
-export function playMicDone() {
-  woodNote(349.23, 0, 0.15, 0.065);
-  woodNote(523.25, 0.085, 0.26, 0.072);
 }
 
 export function playTurnNext() {
@@ -811,7 +796,7 @@ export function playVictoryFanfare() {
 
 /** Soft warm "szuu / whoosh" synced with the cat paw splash transition */
 export function playPawWhoosh() {
-  if (!sfxEnabled || isMicDucking) return;
+  if (!sfxEnabled) return;
   const ac = getCtx();
   if (!ac) return;
   const dest = ensureSfxBus(ac);
@@ -847,7 +832,7 @@ export function playPawWhoosh() {
 
 /** Warm ascending wooden bell chime when entering each of the 3 final rounds */
 export function playFinalRoundChime(stage: 1 | 2 | 3) {
-  if (!sfxEnabled || isMicDucking) return;
+  if (!sfxEnabled) return;
   if (stage === 1) {
     // 3 rounds left: gentle warm triad
     woodNote(329.63, 0, 0.24, 0.056);

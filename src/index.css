@@ -324,17 +324,6 @@
   }
 }
 
-@keyframes mic-ring {
-  0% {
-    transform: scale(0.95);
-    opacity: 0.7;
-  }
-  100% {
-    transform: scale(1.45);
-    opacity: 0;
-  }
-}
-
 @keyframes podium-rise {
   0% {
     opacity: 0;
@@ -428,10 +417,6 @@
   animation: gold-pulse 2.4s ease-in-out infinite;
 }
 
-.animate-mic-ring {
-  animation: mic-ring 1.2s ease-out infinite;
-}
-
 .animate-podium-rise {
   animation: podium-rise 440ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -491,6 +476,61 @@
   }
   100% {
     opacity: 0;
+  }
+}
+
+@keyframes paw-curtain-pass {
+  0% {
+    clip-path: polygon(132% 0%, 272% 0%, 254% 100%, 114% 100%);
+    animation-timing-function: cubic-bezier(0.32, 0.04, 0.24, 1);
+  }
+  43% {
+    clip-path: polygon(-12% 0%, 132% 0%, 114% 100%, -30% 100%);
+    animation-timing-function: linear;
+  }
+  57% {
+    clip-path: polygon(-12% 0%, 132% 0%, 114% 100%, -30% 100%);
+    animation-timing-function: cubic-bezier(0.32, 0.04, 0.24, 1);
+  }
+  100% {
+    clip-path: polygon(-156% 0%, -12% 0%, -30% 100%, -174% 100%);
+  }
+}
+
+@keyframes paw-fade-pass {
+  0% {
+    opacity: 0;
+  }
+  42% {
+    opacity: 1;
+  }
+  58% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes slide-fade-in-fwd {
+  0% {
+    opacity: 0;
+    transform: translate3d(18px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes slide-fade-in-back {
+  0% {
+    opacity: 0;
+    transform: translate3d(-18px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -559,6 +599,26 @@
   animation: splash-paw-reveal 700ms cubic-bezier(0.32, 0.04, 0.24, 1) forwards;
 }
 
+.animate-paw-curtain-pass {
+  will-change: clip-path;
+  animation: paw-curtain-pass 700ms linear forwards;
+}
+
+.animate-paw-fade-pass {
+  will-change: opacity;
+  animation: paw-fade-pass 300ms ease-out forwards;
+}
+
+.animate-slide-fade-fwd {
+  will-change: transform, opacity;
+  animation: slide-fade-in-fwd 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-slide-fade-back {
+  will-change: transform, opacity;
+  animation: slide-fade-in-back 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 .animate-paw-swipe-across {
   will-change: transform, opacity;
   animation: paw-swipe-across 700ms cubic-bezier(0.32, 0.04, 0.24, 1) forwards;
@@ -598,6 +658,51 @@
   animation: final-banner-exit 280ms ease-in forwards;
 }
 
+/* Friendly animated die inside the "Kolej:" turn banner */
+@keyframes turn-die-idle {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  12% {
+    transform: translateY(-6px) rotate(-10deg);
+  }
+  24% {
+    transform: translateY(0) rotate(8deg);
+  }
+  34% {
+    transform: translateY(-2.5px) rotate(-3deg);
+  }
+  44% {
+    transform: translateY(0) rotate(0deg);
+  }
+}
+
+@keyframes turn-die-enter {
+  0% {
+    transform: translateY(4px) scale(0.76) rotate(-18deg);
+  }
+  48% {
+    transform: translateY(-8px) scale(1.08) rotate(12deg);
+  }
+  76% {
+    transform: translateY(0) scale(0.96) rotate(-4deg);
+  }
+  100% {
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+.animate-turn-die-idle {
+  will-change: transform;
+  animation: turn-die-idle 2.2s ease-in-out infinite;
+  animation-delay: 0.45s;
+}
+
+.animate-turn-die-enter {
+  will-change: transform;
+  animation: turn-die-enter 440ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
 .safe-pb {
   padding-bottom: max(12px, env(safe-area-inset-bottom));
 }
@@ -622,7 +727,6 @@
   .animate-cat-miss-wobble,
   .animate-crown-hop,
   .animate-gold-pulse,
-  .animate-mic-ring,
   .animate-podium-rise,
   .animate-banner-slide,
   .animate-sparkle-ring,
@@ -630,7 +734,11 @@
   .animate-paw-trail-fade,
   .animate-final-pill-breathe,
   .animate-final-pill-glow,
-  .animate-final-sparkle-drift {
+  .animate-final-sparkle-drift,
+  .animate-turn-die-idle,
+  .animate-turn-die-enter,
+  .animate-slide-fade-fwd,
+  .animate-slide-fade-back {
     animation: none !important;
   }
 
@@ -647,5 +755,10 @@
   .animate-splash-paw-reveal {
     clip-path: none !important;
     animation: splash-fade-out 300ms ease-out forwards !important;
+  }
+
+  .animate-paw-curtain-pass {
+    clip-path: none !important;
+    animation: paw-fade-pass 300ms ease-out forwards !important;
   }
 }

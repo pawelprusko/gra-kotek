@@ -17,6 +17,7 @@ interface HomeScreenProps {
   onResumeMatch: () => void;
   onQuickStartLastSquad: () => void;
   onStartNewWizard: () => void;
+  enterSlideBack?: boolean;
 }
 
 export function HomeScreen({
@@ -26,6 +27,7 @@ export function HomeScreen({
   onResumeMatch,
   onQuickStartLastSquad,
   onStartNewWizard,
+  enterSlideBack = false,
 }: HomeScreenProps) {
   const mascotCat = lastSquad?.players[0]?.cat ?? 'gules';
   const mascotColor = lastSquad?.players[0]?.color ?? 'lavender';
@@ -41,7 +43,11 @@ export function HomeScreen({
 
   return (
     <div className="h-[100dvh] w-full overflow-hidden board-canvas paper-grain flex flex-col">
-      <div className="app-shell flex-1 min-h-0 safe-pt safe-pb flex flex-col justify-between gap-3">
+      <div
+        className={`app-shell flex-1 min-h-0 safe-pt safe-pb flex flex-col justify-between gap-3 ${
+          enterSlideBack ? 'animate-slide-fade-back' : ''
+        }`}
+      >
         {/* Clean top bar: install (when available) + rules "?" only (no audio icons) */}
         <header className="shrink-0 h-12 flex items-center justify-between gap-2">
           <div className="flex items-center min-w-0">

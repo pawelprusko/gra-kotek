@@ -369,19 +369,3 @@ export function formatRollsPl(count: number): string {
   }
   return `${count} rzutów`;
 }
-
-export function sanitizeSpokenName(raw: string): { name: string; truncated: boolean } {
-  const cleaned = raw
-    .trim()
-    .replace(/[.,!?;:"'„”«»()[\]{}]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (!cleaned) return { name: '', truncated: false };
-  const firstWord = cleaned.split(' ')[0] ?? cleaned;
-  const truncated = firstWord.length > MAX_NAME_LENGTH;
-  const clipped = firstWord.slice(0, MAX_NAME_LENGTH);
-  return {
-    name: clipped.charAt(0).toUpperCase() + clipped.slice(1).toLowerCase(),
-    truncated,
-  };
-}
