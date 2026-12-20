@@ -16,7 +16,7 @@ import {
   SurpriseModal,
   TwoPairsModal,
 } from './GameModals';
-import { SpecialRoundIcon, SpecialRoundOverlay } from './SpecialRoundOverlay';
+import { SpecialRoundOverlay } from './SpecialRoundOverlay';
 import {
   ACCENT_PALETTES,
   COMBO_META,
@@ -75,6 +75,8 @@ interface GameScreenProps {
   specialRoundPending?: { event: ActiveRoundEvent; stage: 'intro' | 'modal' } | null;
   specialRoundScoreFlashKey?: number;
   onCloseSpecialRound?: () => void;
+  showRound1Ribbon?: boolean;
+  onRound1RibbonConsumed?: () => void;
   /** Signals App that a queued turn-change overlay may run now that the final-round toast or normal ribbon finished */
   onFinalBannerStateChange?: (active: boolean) => void;
   onNormalRibbonStateChange?: (active: boolean) => void;
@@ -397,6 +399,8 @@ export function GameScreen({
   specialRoundPending = null,
   specialRoundScoreFlashKey = 0,
   onCloseSpecialRound,
+  showRound1Ribbon = false,
+  onRound1RibbonConsumed,
   onFinalBannerStateChange,
   onNormalRibbonStateChange,
 }: GameScreenProps) {
@@ -455,10 +459,12 @@ export function GameScreen({
   const bannerExitTimerRef = useRef<number | null>(null);
   const ribbonTimerRef = useRef<number | null>(null);
   const multiFlashTimerRef = useRef<number | null>(null);
+  const submitLockRef = useRef(false);
 
   // Rotate the little banner die face smoothly when the turn changes
   const activeTurnKey = `${players[currentPlayerIndex]?.id ?? ''}-${round}`;
   useEffect(() => {
+    submitLockRef.current = false;
     if (prevTurnKeyRef.current === activeTurnKey) return;
     prevTurnKeyRef.current = activeTurnKey;
     const flickTimer = window.setTimeout(() => {
@@ -493,6 +499,8 @@ export function GameScreen({
   onFinalBannerStateChangeRef.current = onFinalBannerStateChange;
   const onNormalRibbonStateChangeRef = useRef(onNormalRibbonStateChange);
   onNormalRibbonStateChangeRef.current = onNormalRibbonStateChange;
+  const onRound1RibbonConsumedRef = useRef(onRound1RibbonConsumed);
+  onRound1RibbonConsumedRef.current = onRound1RibbonConsumed;
 
   const dismissFinalBanner = () => {
     clearBannerTimers();
@@ -568,6 +576,35 @@ export function GameScreen({
     }, 1050);
   }, [specialRoundScoreFlashKey, activeRoundEvent, players]);
 
+  const triggerRoundRibbon = (roundNum: number) => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const durationMs = prefersReduced ? 580 : 920;
+
+    setHeaderHopKey((k) => k + 1);
+    playNormalRoundTick();
+    onNormalRibbonStateChangeRef.current?.(true);
+    setNormalRibbon({ roundNum, key: Date.now() });
+    if (ribbonTimerRef.current !== null) window.clearTimeout(ribbonTimerRef.current);
+    ribbonTimerRef.current = window.setTimeout(() => {
+      ribbonTimerRef.current = null;
+      setNormalRibbon(null);
+      onNormalRibbonStateChangeRef.current?.(false);
+    }, durationMs);
+  };
+
+  // Trigger light "Runda 1 / Y" ribbon AFTER the paw curtain finishes revealing a brand-new game (NOT on Resume!)
+  useEffect(() => {
+    if (!isRevealed) return;
+    if (!showRound1Ribbon) return;
+    if (round !== 1 || currentPlayerIndex !== 0) return;
+
+    onRound1RibbonConsumedRef.current?.();
+    lastNormalRoundRef.current = 1;
+    triggerRoundRibbon(1);
+  }, [isRevealed, showRound1Ribbon, round, currentPlayerIndex]);
+
   // Trigger light horizontal ribbon + subtle chime at start of normal rounds (non-special, non-final, round >= 2)
   useEffect(() => {
     if (!isRevealed) return;
@@ -579,16 +616,7 @@ export function GameScreen({
     if (finalStage > 0) return;
     if (specialRoundPending || (activeRoundEvent && activeRoundEvent.round === round)) return;
 
-    setHeaderHopKey((k) => k + 1);
-    playNormalRoundTick();
-    onNormalRibbonStateChangeRef.current?.(true);
-    setNormalRibbon({ roundNum: round, key: Date.now() });
-    if (ribbonTimerRef.current !== null) window.clearTimeout(ribbonTimerRef.current);
-    ribbonTimerRef.current = window.setTimeout(() => {
-      ribbonTimerRef.current = null;
-      setNormalRibbon(null);
-      onNormalRibbonStateChangeRef.current?.(false);
-    }, 920);
+    triggerRoundRibbon(round);
   }, [isRevealed, round, currentPlayerIndex, finalStage, specialRoundPending, activeRoundEvent]);
 
   // Trigger large animated toast + alert fanfare ONCE at the start of each final round
@@ -747,6 +775,7 @@ export function GameScreen({
   const isChallengeVisible = Boolean(
     pendingChallenge &&
       isRevealed &&
+      !showRound1Ribbon &&
       !isTurnTransitioning &&
       !finalBanner &&
       !normalRibbon &&
@@ -757,21 +786,31 @@ export function GameScreen({
   );
 
   // Sync dedicated looping popup soundtracks with open modals
-  // (keep 'hold' during turn transition so normal music never blips between Bonus -> Zadanie)
+  // (keep 'hold' during intro, score-pop handoff, and turn transition so normal music never blips!)
   useEffect(() => {
+    const awaitingSpecialFlash =
+      specialRoundScoreFlashKey > 0 &&
+      lastSpecialFlashKeyRef.current !== specialRoundScoreFlashKey;
+
     if (specialRoundPending) {
       if (specialRoundPending.stage === 'intro') {
         setModalMusicMode('hold');
       } else {
         setModalMusicMode(
-          specialRoundPending.event.card.tone === 'positive' ? 'specialPos' : 'specialNeg'
+          specialRoundPending.event.card.tone === 'positive'
+            ? 'special_positive'
+            : 'special_negative',
+          { skipStingLead: true }
         );
       }
       return;
     }
     if (previewingRoundEvent && activeRoundEvent) {
       setModalMusicMode(
-        activeRoundEvent.card.tone === 'positive' ? 'specialPos' : 'specialNeg'
+        activeRoundEvent.card.tone === 'positive'
+          ? 'special_positive'
+          : 'special_negative',
+        { skipStingLead: true }
       );
       return;
     }
@@ -783,8 +822,9 @@ export function GameScreen({
       setModalMusicMode('challenge');
       return;
     }
-    if (isTurnTransitioning || multiScoreFlashes.length > 0) {
-      // Wait for turn transition or score pop before restoring main music (or entering challenge)
+    if (awaitingSpecialFlash || isTurnTransitioning || multiScoreFlashes.length > 0) {
+      // Hold silence between modal close -> score pops -> turn transition -> Zadanie (or normal return)
+      setModalMusicMode('hold');
       return;
     }
     setModalMusicMode('none');
@@ -795,6 +835,7 @@ export function GameScreen({
     pendingSurprise,
     isChallengeVisible,
     isTurnTransitioning,
+    specialRoundScoreFlashKey,
     multiScoreFlashes.length,
   ]);
 
@@ -818,6 +859,7 @@ export function GameScreen({
 
   const handleComboChoice = (combo: ComboType, fromTwoPairs = false) => {
     if (
+      submitLockRef.current ||
       feedback ||
       pendingChallenge ||
       pendingSurprise ||
@@ -829,6 +871,7 @@ export function GameScreen({
       return;
     }
 
+    submitLockRef.current = true;
     const result = onSubmitTurn(combo, fromTwoPairs);
 
     if (combo === 'none') {
@@ -871,6 +914,7 @@ export function GameScreen({
       timerRef.current = null;
       if (!isLastRollOfGame) {
         setFeedback(null);
+        submitLockRef.current = false;
       }
     }, delay);
   };
@@ -917,6 +961,7 @@ export function GameScreen({
     setPreviewingRoundEvent(false);
     setMultiScoreFlashes([]);
     lastAnnouncedRoundRef.current = null;
+    submitLockRef.current = false;
     setFeedback(null);
     setShowTwoPairs(false);
     setCrownFlight(null);
@@ -1041,7 +1086,7 @@ export function GameScreen({
           type="button"
           onClick={dismissNormalRibbon}
           aria-live="polite"
-          className="fixed top-[calc(max(12px,env(safe-area-inset-top))+58px)] left-1/2 z-[55] px-5 py-2.5 rounded-2xl bg-[#FCF9FF]/95 border-2 border-[#D2C9E8] border-b-[4px] border-b-[#B5A8DF] shadow-[0_14px_28px_-10px_rgba(69,56,112,0.3)] flex items-center gap-2.5 cursor-pointer animate-round-ribbon"
+          className="fixed top-[calc(max(12px,env(safe-area-inset-top))+58px)] left-1/2 z-[55] max-w-[calc(100vw-24px)] px-5 py-2.5 rounded-2xl bg-[#FCF9FF]/95 border-2 border-[#D2C9E8] border-b-[4px] border-b-[#B5A8DF] shadow-[0_14px_28px_-10px_rgba(69,56,112,0.3)] flex items-center gap-2.5 cursor-pointer animate-round-ribbon"
         >
           <DieFace
             value={Math.max(1, Math.min(6, normalRibbon.roundNum))}
@@ -1100,13 +1145,13 @@ export function GameScreen({
       <div className="app-shell flex-1 min-h-0 safe-pt safe-pb flex flex-col gap-1.5">
         {/* Clean Top HUD Bar: Runda X/Y (+ final pill OR pinned special round badge) | Cofnij (opt) | ? | Pauza pill */}
         <header
-          className={`shrink-0 flex items-center justify-between gap-1.5 ${
+          className={`shrink-0 flex justify-between gap-2 ${
             finalStage > 0 || (activeRoundEvent && activeRoundEvent.round === round)
-              ? 'min-h-[52px]'
-              : 'h-11'
+              ? 'items-start min-h-[54px]'
+              : 'items-center h-11'
           }`}
         >
-          <div className="flex flex-col items-start justify-center min-w-0">
+          <div className="flex flex-col items-start justify-center gap-1 min-w-0">
             <span
               key={`rc-${headerHopKey}-${specialHeaderPulseKey}`}
               className={`inline-block rounded-lg px-1 -ml-1 font-display font-extrabold text-[22px] text-[#263038] tabular-nums leading-none whitespace-nowrap origin-left ${
@@ -1121,23 +1166,23 @@ export function GameScreen({
             </span>
 
             {finalStage === 1 && (
-              <span className="mt-1 px-2 py-0.5 rounded-full bg-[#FFF6DC] border border-[#EED07A] text-[14px] font-extrabold text-[#734D00] leading-none whitespace-nowrap">
+              <span className="px-2 py-0.5 rounded-full bg-[#FFF6DC] border border-[#EED07A] text-[14px] font-extrabold text-[#734D00] leading-none whitespace-nowrap">
                 3 do końca
               </span>
             )}
             {finalStage === 2 && (
-              <span className="mt-1 px-2 py-0.5 rounded-full bg-[#FFEFBE] border-[1.5px] border-[#E2B547] text-[14px] font-extrabold text-[#664100] leading-none whitespace-nowrap animate-final-pill-breathe">
+              <span className="px-2 py-0.5 rounded-full bg-[#FFEFBE] border-[1.5px] border-[#E2B547] text-[14px] font-extrabold text-[#664100] leading-none whitespace-nowrap animate-final-pill-breathe">
                 2 do końca
               </span>
             )}
             {finalStage === 3 && (
-              <span className="mt-1 px-2 py-0.5 rounded-full bg-[#FFE8A3] border-[1.5px] border-[#D99B26] text-[14px] font-extrabold text-[#5C3900] leading-none whitespace-nowrap inline-flex items-center gap-1 animate-final-pill-glow">
+              <span className="px-2 py-0.5 rounded-full bg-[#FFE8A3] border-[1.5px] border-[#D99B26] text-[14px] font-extrabold text-[#5C3900] leading-none whitespace-nowrap inline-flex items-center gap-1 animate-final-pill-glow">
                 <Sparkles className="w-3.5 h-3.5 text-[#A86F08] shrink-0" aria-hidden="true" />
                 <span>Ostatnia runda!</span>
               </span>
             )}
 
-            {/* Pinned clickable Special Round badge (stays visible for the entire special round!) */}
+            {/* Compact animated clickable "Specjalna" badge stacked cleanly under Runda X/Y */}
             {finalStage === 0 &&
               activeRoundEvent &&
               activeRoundEvent.round === round &&
@@ -1149,19 +1194,28 @@ export function GameScreen({
                     playClick();
                     setPreviewingRoundEvent(true);
                   }}
-                  aria-label={`Wydarzenie rundy: ${activeRoundEvent.card.title}, ${activeRoundEvent.resolvedLabel}. Kliknij, aby zobaczyć opis.`}
-                  className={`mt-1 px-2 py-0.5 rounded-full border text-[12px] font-extrabold leading-none whitespace-nowrap inline-flex items-center gap-1 max-w-[186px] cursor-pointer active:scale-95 transition-transform animate-sr-pin-hop ${
+                  aria-label="Runda specjalna — kliknij, aby zobaczyć opis wydarzenia"
+                  className={`w-fit px-2.5 py-[3px] rounded-full border border-b-[2.5px] text-[12px] sm:text-[13px] font-extrabold leading-none whitespace-nowrap inline-flex items-center gap-1 cursor-pointer active:scale-95 transition-transform animate-sr-pin-hop ${
                     activeRoundEvent.card.tone === 'negative'
-                      ? 'bg-[#3A2F58] border-[#7D6AB3] text-[#FAF7FF]'
-                      : 'bg-[#EFE8FA] border-[#6B5AA6]/60 text-[#4B3C82]'
+                      ? 'bg-[#3A2F58] border-[#9B89CE] border-b-[#6E5BA8] text-[#FAF7FF]'
+                      : 'bg-[#EFE8FA] border-[#6B5AA6] border-b-[#4F4085] text-[#4B3C82]'
                   }`}
                 >
-                  <SpecialRoundIcon
-                    icon={activeRoundEvent.card.icon}
-                    className="w-3 h-3 shrink-0"
-                  />
-                  <span className="truncate">{activeRoundEvent.card.title}</span>
-                  <span className="shrink-0 opacity-85">· {activeRoundEvent.resolvedLabel}</span>
+                  {activeRoundEvent.card.tone === 'negative' ? (
+                    <svg
+                      viewBox="0 0 24 12"
+                      className="w-4 h-2.5 shrink-0"
+                      aria-hidden="true"
+                    >
+                      <ellipse cx="7" cy="6" rx="4.6" ry="4" fill="#FFE79E" stroke="#1E1733" strokeWidth="1" />
+                      <ellipse cx="7.3" cy="6" rx="1.6" ry="3" fill="#1E1733" />
+                      <ellipse cx="17" cy="6" rx="4.6" ry="4" fill="#FFE79E" stroke="#1E1733" strokeWidth="1" />
+                      <ellipse cx="16.7" cy="6" rx="1.6" ry="3" fill="#1E1733" />
+                    </svg>
+                  ) : (
+                    <Sparkles className="w-3.5 h-3.5 text-[#6B5AA6] shrink-0" aria-hidden="true" />
+                  )}
+                  <span>Specjalna</span>
                 </button>
               )}
           </div>

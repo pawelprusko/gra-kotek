@@ -4,8 +4,8 @@ export type ModalMusicMode =
   | 'none'
   | 'challenge'
   | 'bonus'
-  | 'specialPos'
-  | 'specialNeg'
+  | 'special_positive'
+  | 'special_negative'
   | 'hold';
 
 // Warm mid-to-low register notes (C2 - G5; no piercing high music-box octave)
@@ -209,32 +209,49 @@ const BONUS_BELL_ACCENTS_32: Array<string | null> = [
   'B5', null, null, null, 'E6', null, null, null,
 ];
 
-// "Runda Specjalna (pozytywna)" — warm ceremonial festive marimba/bell loop (~96 BPM, 4 bars × 8 = 32)
-const SPECIAL_POS_CHORDS_4: string[][] = [
-  ['C3', 'G3', 'B3', 'E4'], // Cmaj7
-  ['F3', 'A3', 'C4', 'E4'], // Fmaj7
-  ['G3', 'B3', 'D4', 'F#4'], // Gmaj7
-  ['C3', 'G3', 'D4', 'E4'], // Cadd9
+// "Runda Specjalna (special_positive)" — ceremonial magical storybook waltz in 3/4 meter (100 BPM)
+// 8 bars × 6 eighth-notes = 48 steps ("RAZ-i-dwa-i-trzy-i"), F major / warm fairy-tale register (no shaker, no piercing high bells!)
+const SPECIAL_POS_WALTZ_CHORDS: Array<{ bass: string; pad: string[]; waltzPulse: string[] }> = [
+  { bass: 'F2', pad: ['F3', 'A3', 'C4', 'E4'], waltzPulse: ['A3', 'C4'] },   // Fmaj7
+  { bass: 'D2', pad: ['F3', 'A3', 'C4', 'E4'], waltzPulse: ['A3', 'D4'] },   // Dm9
+  { bass: 'A#2', pad: ['F3', 'A3', 'D4'], waltzPulse: ['A3', 'D4'] },        // Bbmaj7
+  { bass: 'C3', pad: ['E3', 'G3', 'A3', 'D4'], waltzPulse: ['G3', 'C4'] },   // C6add9
+  { bass: 'F2', pad: ['F3', 'A3', 'C4', 'E4'], waltzPulse: ['A3', 'C4'] },   // Fmaj7
+  { bass: 'A2', pad: ['E3', 'G3', 'C4', 'E4'], waltzPulse: ['G3', 'C4'] },   // Am7
+  { bass: 'G2', pad: ['F3', 'A3', 'D4'], waltzPulse: ['A#3', 'D4'] },        // Gm9
+  { bass: 'C3', pad: ['E3', 'G3', 'B3', 'C4'], waltzPulse: ['G3', 'A#3'] },  // C9 gentle turn-back
 ];
-const SPECIAL_POS_MEL_32: Array<string | null> = [
-  'G4', null, 'C5', null, 'E5', null, 'D5', null,
-  'C5', null, 'A4', null, 'C5', null, null, null,
-  'B4', null, 'D5', null, 'F#5', null, 'D5', null,
-  'E5', null, 'C5', null, 'G4', null, null, null,
+const SPECIAL_POS_WALTZ_MEL_48: Array<string | null> = [
+  // 1: Fmaj7  (1  .  2  .  3  .)
+  'C4', null, 'F4', null, 'A4', null,
+  // 2: Dm9
+  'G4', null, 'F4', 'E4', 'F4', null,
+  // 3: Bbmaj7
+  'D4', null, 'F4', null, 'A4', null,
+  // 4: C6add9
+  'G4', null, null, null, 'E4', null,
+  // 5: Fmaj7
+  'A4', null, 'C5', null, 'A4', null,
+  // 6: Am7
+  'G4', null, 'E4', null, 'C4', 'D4',
+  // 7: Gm9
+  'F4', null, 'A4', null, 'G4', null,
+  // 8: C9 turn-back
+  'E4', null, 'G4', null, 'C4', null,
 ];
 
-// "Runda Specjalna (psotna)" — playful comic "oops / tiptoe" descending pizzicato loop (~90 BPM)
-const SPECIAL_NEG_BASS_32: Array<string | null> = [
-  'G2', null, 'F#2', null, 'F2', null, 'E2', null,
-  'Eb2', null, null, 'D2', 'C2', null, null, null,
-  'A2', null, 'G#2', null, 'G2', null, 'F#2', null,
-  'D2', null, 'F2', null, 'G2', null, null, null,
+// "Runda Specjalna (special_negative)" — playful comic cat mischief / "oops!" (~96 BPM, swayed 4/4, 32 steps)
+const SPECIAL_NEG_BOING_BASS_32: Array<{ note: string; bendSemis: number } | null> = [
+  { note: 'G2', bendSemis: -2.4 }, null, null, null, { note: 'D2', bendSemis: -1.8 }, null, null, null,
+  { note: 'A#2', bendSemis: -2.8 }, null, null, { note: 'A2', bendSemis: -1.5 }, { note: 'G2', bendSemis: -3.0 }, null, null, null,
+  { note: 'F2', bendSemis: -2.0 }, null, null, null, { note: 'E2', bendSemis: -2.5 }, null, null, null,
+  { note: 'Eb2', bendSemis: -3.2 }, null, { note: 'D2', bendSemis: -2.2 }, null, { note: 'G2', bendSemis: -4.0 }, null, null, null,
 ];
-const SPECIAL_NEG_MEL_32: Array<string | null> = [
-  'D4', null, 'C#4', null, 'C4', null, 'B3', null,
-  'A#3', null, null, 'A3', 'G3', null, null, null,
-  null, 'E4', 'D#4', null, 'D4', null, 'C4', null,
-  'A3', null, 'B3', 'A3', 'G3', null, null, null,
+const SPECIAL_NEG_XYLO_32: Array<{ note: string; surprise?: boolean } | null> = [
+  null, null, { note: 'D4' }, { note: 'D#4', surprise: true }, null, { note: 'C4' }, null, { note: 'B3' },
+  null, { note: 'G4', surprise: true }, null, null, { note: 'D4' }, null, { note: 'C4' }, null,
+  null, null, { note: 'A3' }, { note: 'A#3' }, { note: 'C4' }, null, { note: 'E4', surprise: true }, null,
+  { note: 'D#4', surprise: true }, null, { note: 'D4' }, { note: 'B3' }, null, { note: 'G3' }, null, null,
 ];
 
 let ctx: AudioContext | null = null;
@@ -254,7 +271,7 @@ let sfxEnabled = true;
 let musicEnabled = true;
 let currentMood: AudioMood = 'menu';
 let modalMode: ModalMusicMode = 'none';
-let activeModalLoop: 'challenge' | 'bonus' | 'specialPos' | 'specialNeg' | null = null;
+let activeModalLoop: 'challenge' | 'bonus' | 'special_positive' | 'special_negative' | null = null;
 let duckTimeoutId: number | null = null;
 
 let schedulerId: number | null = null;
@@ -826,6 +843,169 @@ function scheduleCelestaBell(
   }
 }
 
+/** Warm sustained music-box / soft organ pad for magical 3/4 waltz "special_positive" */
+function scheduleStoryOrganTone(
+  ac: AudioContext,
+  dest: AudioNode,
+  freq: number,
+  when: number,
+  duration: number,
+  volume: number,
+  attack = 0.07
+) {
+  if (freq <= 0) return;
+  const osc1 = ac.createOscillator();
+  const osc2 = ac.createOscillator();
+  const g = ac.createGain();
+  const g2 = ac.createGain();
+
+  osc1.type = 'sine';
+  osc1.frequency.setValueAtTime(freq, when);
+
+  osc2.type = 'triangle';
+  osc2.frequency.setValueAtTime(freq, when);
+  osc2.detune.setValueAtTime(3.2, when);
+  g2.gain.setValueAtTime(0.26, when);
+
+  g.gain.setValueAtTime(0.0001, when);
+  g.gain.exponentialRampToValueAtTime(volume, when + attack);
+  g.gain.exponentialRampToValueAtTime(volume * 0.68, when + duration * 0.52);
+  g.gain.exponentialRampToValueAtTime(0.0001, when + duration);
+
+  osc1.connect(g);
+  osc2.connect(g2);
+  g2.connect(g);
+  g.connect(dest);
+
+  osc1.start(when);
+  osc2.start(when);
+  osc1.stop(when + duration + 0.06);
+  osc2.stop(when + duration + 0.06);
+}
+
+/** Warm mid-register flute/marimba voice for storybook waltz melody (no piercing high bell overtones) */
+function scheduleStoryFluteMarimba(
+  ac: AudioContext,
+  dest: AudioNode,
+  freq: number,
+  when: number,
+  duration: number,
+  volume: number
+) {
+  if (freq <= 0) return;
+  // Soft flute body
+  const flute = ac.createOscillator();
+  const fg = ac.createGain();
+  flute.type = 'sine';
+  flute.frequency.setValueAtTime(freq, when);
+  fg.gain.setValueAtTime(0.0001, when);
+  fg.gain.exponentialRampToValueAtTime(volume, when + 0.028);
+  fg.gain.exponentialRampToValueAtTime(volume * 0.55, when + duration * 0.42);
+  fg.gain.exponentialRampToValueAtTime(0.0001, when + duration);
+  flute.connect(fg);
+  fg.connect(dest);
+  flute.start(when);
+  flute.stop(when + duration + 0.05);
+
+  // Subtle wooden marimba attack
+  const mar = ac.createOscillator();
+  const mg = ac.createGain();
+  mar.type = 'triangle';
+  mar.frequency.setValueAtTime(freq, when);
+  mg.gain.setValueAtTime(0.0001, when);
+  mg.gain.exponentialRampToValueAtTime(volume * 0.36, when + 0.008);
+  mg.gain.exponentialRampToValueAtTime(0.0001, when + Math.min(0.24, duration * 0.5));
+  mar.connect(mg);
+  mg.connect(dest);
+  mar.start(when);
+  mar.stop(when + Math.min(0.28, duration * 0.55) + 0.04);
+}
+
+/** Playful soft cartoonish "boing-boing" bass with gentle downward pitch bend */
+function scheduleBoingBass(
+  ac: AudioContext,
+  dest: AudioNode,
+  freq: number,
+  when: number,
+  duration: number,
+  volume: number,
+  bendSemis = -2.4
+) {
+  if (freq <= 0) return;
+  const lp = ac.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(620, when);
+  lp.Q.setValueAtTime(1.6, when);
+
+  const osc = ac.createOscillator();
+  const tri = ac.createOscillator();
+  const triGain = ac.createGain();
+  const g = ac.createGain();
+
+  const startHz = freq * Math.pow(2, 0.5 / 12); // slight comical upward flip on attack
+  const endHz = freq * Math.pow(2, bendSemis / 12);
+
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(startHz, when);
+  osc.frequency.exponentialRampToValueAtTime(freq, when + 0.032);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(45, endHz), when + duration);
+
+  tri.type = 'triangle';
+  tri.frequency.setValueAtTime(startHz * 2, when);
+  tri.frequency.exponentialRampToValueAtTime(freq * 2, when + 0.032);
+  tri.frequency.exponentialRampToValueAtTime(Math.max(90, endHz * 2), when + duration);
+  triGain.gain.setValueAtTime(0.22, when);
+
+  g.gain.setValueAtTime(0.0001, when);
+  g.gain.exponentialRampToValueAtTime(volume, when + 0.016);
+  g.gain.exponentialRampToValueAtTime(volume * 0.48, when + duration * 0.45);
+  g.gain.exponentialRampToValueAtTime(0.0001, when + duration);
+
+  osc.connect(g);
+  tri.connect(triGain);
+  triGain.connect(g);
+  g.connect(lp);
+  lp.connect(dest);
+
+  osc.start(when);
+  tri.start(when);
+  osc.stop(when + duration + 0.04);
+  tri.stop(when + duration + 0.04);
+}
+
+/** Cheeky dry xylophone / pizzicato pluck for comic mischief accents */
+function scheduleComicXylo(
+  ac: AudioContext,
+  dest: AudioNode,
+  freq: number,
+  when: number,
+  duration: number,
+  volume: number,
+  surprise = false
+) {
+  if (freq <= 0) return;
+  const osc = ac.createOscillator();
+  const g = ac.createGain();
+  osc.type = 'triangle';
+  if (surprise) {
+    // Playful eyebrow-raise upward chirp on surprise notes
+    osc.frequency.setValueAtTime(freq * 0.94, when);
+    osc.frequency.exponentialRampToValueAtTime(freq, when + 0.028);
+  } else {
+    osc.frequency.setValueAtTime(freq, when);
+  }
+
+  g.gain.setValueAtTime(0.0001, when);
+  g.gain.exponentialRampToValueAtTime(volume, when + 0.006);
+  g.gain.exponentialRampToValueAtTime(volume * 0.28, when + duration * 0.36);
+  g.gain.exponentialRampToValueAtTime(0.0001, when + duration);
+
+  osc.connect(g);
+  g.connect(dest);
+  osc.start(when);
+  osc.stop(when + duration + 0.03);
+}
+
 function tickModalScheduler() {
   if (!activeModalLoop || !ctx) return;
   if (ctx.state !== 'running') return;
@@ -834,9 +1014,8 @@ function tickModalScheduler() {
   const lookahead = 0.34;
 
   while (nextModalNoteTime < ctx.currentTime + lookahead) {
-    const step = modalStepIndex % 32;
-
     if (activeModalLoop === 'challenge') {
+      const step = modalStepIndex % 32;
       // Slow, sneaky D-minor cat riddle (80 BPM, crisp silences, bassoon + woodblock tick, NO shaker)
       const eighth = 60 / 80 / 2;
       const t = nextModalNoteTime;
@@ -857,7 +1036,9 @@ function tickModalScheduler() {
       }
 
       nextModalNoteTime += eighth;
+      modalStepIndex = (modalStepIndex + 1) % 32;
     } else if (activeModalLoop === 'bonus') {
+      const step = modalStepIndex % 32;
       // Lively luminous F-Lydian treasure celesta/harp arpeggio (132 BPM, octave higher, NO drums/shaker!)
       const eighth = 60 / 132 / 2;
       const t = nextModalNoteTime;
@@ -873,51 +1054,92 @@ function tickModalScheduler() {
       }
 
       nextModalNoteTime += eighth;
-    } else if (activeModalLoop === 'specialPos') {
-      // Warm ceremonial festive marimba + bell chords (96 BPM)
-      const eighth = 60 / 96 / 2;
-      const bar = Math.floor(step / 8);
-      const beatInBar = step % 8;
+      modalStepIndex = (modalStepIndex + 1) % 32;
+    } else if (activeModalLoop === 'special_positive') {
+      // Ceremonial magical storybook waltz — 3/4 meter (6 eighths/bar × 8 bars = 48 steps) at 100 BPM
+      const step = modalStepIndex % 48;
+      const bar = Math.floor(step / 6);
+      const beatInBar = step % 6; // 0 = RAZ, 2 = DWA, 4 = TRZY
+      const eighth = 60 / 100 / 2;
+      const chord = SPECIAL_POS_WALTZ_CHORDS[bar];
       const t = nextModalNoteTime;
 
+      // Beat 1: warm long-sustaining organ/music-box chord + rounded low bass note
       if (beatInBar === 0) {
-        SPECIAL_POS_CHORDS_4[bar].forEach((n, idx) => {
+        if (NOTE_FREQ[chord.bass]) {
+          scheduleWarmBass(ctx, bus, NOTE_FREQ[chord.bass], t, eighth * 5.2, 0.056);
+        }
+        chord.pad.forEach((n, idx) => {
           if (NOTE_FREQ[n]) {
-            scheduleFeltKey(ctx!, bus, NOTE_FREQ[n], t + idx * 0.035, eighth * 6.2, 0.028, 0.028);
+            scheduleStoryOrganTone(
+              ctx!,
+              bus,
+              NOTE_FREQ[n],
+              t + idx * 0.025,
+              eighth * 5.7,
+              0.024,
+              0.075
+            );
+          }
+        });
+      } else if (beatInBar === 2 || beatInBar === 4) {
+        // Gentle waltz "dwa / trzy" cushion chord
+        chord.waltzPulse.forEach((n, idx) => {
+          if (NOTE_FREQ[n]) {
+            scheduleStoryOrganTone(
+              ctx!,
+              bus,
+              NOTE_FREQ[n],
+              t + idx * 0.015,
+              eighth * 1.65,
+              0.015,
+              0.022
+            );
           }
         });
       }
 
-      const mel = SPECIAL_POS_MEL_32[step];
+      // Graceful mid-register flute/marimba fairy-tale melody
+      const mel = SPECIAL_POS_WALTZ_MEL_48[step];
       if (mel && NOTE_FREQ[mel]) {
-        schedulePizzPluck(ctx, bus, NOTE_FREQ[mel], t, eighth * 2.2, 0.046);
-        scheduleCelestaBell(ctx, bus, NOTE_FREQ[mel] * 1, t, eighth * 3.0, 0.02, step % 8 === 0);
+        scheduleStoryFluteMarimba(ctx, bus, NOTE_FREQ[mel], t, eighth * 2.1, 0.052);
       }
 
       nextModalNoteTime += eighth;
+      modalStepIndex = (modalStepIndex + 1) % 48;
     } else {
-      // Mischievous comic "oops" descending pizzicato loop (90 BPM, sparse woodblock wink)
-      const eighth = 60 / 90 / 2;
-      const t = nextModalNoteTime;
+      // Mischievous comic "oops!" — swaying playful 4/4 at 96 BPM with boing-boing bass & xylo accents
+      const step = modalStepIndex % 32;
+      const eighth = 60 / 96 / 2;
+      const swingOffset = step % 2 === 1 ? eighth * 0.14 : 0;
+      const t = nextModalNoteTime + swingOffset;
 
-      const bass = SPECIAL_NEG_BASS_32[step];
-      if (bass && NOTE_FREQ[bass]) {
-        scheduleBassoonStaccato(ctx, bus, NOTE_FREQ[bass], t, 0.16, 0.072, true);
+      const boing = SPECIAL_NEG_BOING_BASS_32[step];
+      if (boing && NOTE_FREQ[boing.note]) {
+        scheduleBoingBass(ctx, bus, NOTE_FREQ[boing.note], t, 0.24, 0.088, boing.bendSemis);
       }
 
-      const mel = SPECIAL_NEG_MEL_32[step];
-      if (mel && NOTE_FREQ[mel]) {
-        schedulePizzPluck(ctx, bus, NOTE_FREQ[mel], t + 0.008, 0.14, 0.058);
+      const xylo = SPECIAL_NEG_XYLO_32[step];
+      if (xylo && NOTE_FREQ[xylo.note]) {
+        scheduleComicXylo(
+          ctx,
+          bus,
+          NOTE_FREQ[xylo.note],
+          t + 0.008,
+          xylo.surprise ? 0.16 : 0.125,
+          xylo.surprise ? 0.068 : 0.052,
+          Boolean(xylo.surprise)
+        );
       }
 
-      if (step % 8 === 3 || step % 8 === 7) {
-        scheduleWoodblock(ctx, bus, t, step % 8 === 3, 0.026);
+      // Sparse cheeky woodblock wink on off-beats
+      if (step === 6 || step === 14 || step === 23 || step === 30) {
+        scheduleWoodblock(ctx, bus, t, step === 6 || step === 23, 0.028);
       }
 
       nextModalNoteTime += eighth;
+      modalStepIndex = (modalStepIndex + 1) % 32;
     }
-
-    modalStepIndex = (modalStepIndex + 1) % 32;
   }
 }
 
@@ -941,7 +1163,10 @@ function startModalLoopScheduler(ac: AudioContext, initialDelaySec = 0.05) {
  * Delays the loop beat slightly so the entry sting plays cleanly first without melody overlap.
  * Use 'hold' between Bonus -> Turn Transition -> Zadanie so normal game music never blips back on!
  */
-export function setModalMusicMode(nextMode: ModalMusicMode) {
+export function setModalMusicMode(
+  nextMode: ModalMusicMode,
+  opts?: { skipStingLead?: boolean }
+) {
   if (modalMode === nextMode) return;
   const prevLoop = activeModalLoop;
   modalMode = nextMode;
@@ -950,8 +1175,8 @@ export function setModalMusicMode(nextMode: ModalMusicMode) {
     activeModalLoop =
       nextMode === 'challenge' ||
       nextMode === 'bonus' ||
-      nextMode === 'specialPos' ||
-      nextMode === 'specialNeg'
+      nextMode === 'special_positive' ||
+      nextMode === 'special_negative'
         ? nextMode
         : null;
     return;
@@ -971,8 +1196,8 @@ export function setModalMusicMode(nextMode: ModalMusicMode) {
   if (
     nextMode === 'challenge' ||
     nextMode === 'bonus' ||
-    nextMode === 'specialPos' ||
-    nextMode === 'specialNeg'
+    nextMode === 'special_positive' ||
+    nextMode === 'special_negative'
   ) {
     const switchingLoops = prevLoop !== null && prevLoop !== nextMode;
     activeModalLoop = nextMode;
@@ -981,24 +1206,25 @@ export function setModalMusicMode(nextMode: ModalMusicMode) {
     const targetFilterHz =
       nextMode === 'bonus'
         ? 3800
-        : nextMode === 'specialPos'
-        ? 2500
-        : nextMode === 'specialNeg'
-        ? 1550
+        : nextMode === 'special_positive'
+        ? 2200
+        : nextMode === 'special_negative'
+        ? 1750
         : 1450;
     mBus.frequency.cancelScheduledValues(now);
     mBus.frequency.setValueAtTime(mBus.frequency.value, now);
     mBus.frequency.linearRampToValueAtTime(targetFilterHz, now + 0.12);
 
-    // Give the entry sting a clean micro-beat before the new loop begins
-    const stingLeadSec =
-      nextMode === 'bonus'
-        ? 0.3
-        : nextMode === 'specialPos'
-        ? 0.42
-        : nextMode === 'specialNeg'
-        ? 0.36
-        : 0.26;
+    // Give the entry sting a clean micro-beat before the new loop begins (skip when Stage 1 sting already played or on preview)
+    const stingLeadSec = opts?.skipStingLead
+      ? 0.07
+      : nextMode === 'bonus'
+      ? 0.3
+      : nextMode === 'special_positive'
+      ? 0.38
+      : nextMode === 'special_negative'
+      ? 0.32
+      : 0.26;
     if (!switchingLoops || modalSchedulerId === null) {
       startModalLoopScheduler(ac, stingLeadSec);
     } else {
@@ -1009,13 +1235,16 @@ export function setModalMusicMode(nextMode: ModalMusicMode) {
     mMaster.gain.cancelScheduledValues(now);
     mMaster.gain.setValueAtTime(Math.max(0.0001, mMaster.gain.value), now);
     if (musicEnabled && !document.hidden) {
-      mMaster.gain.exponentialRampToValueAtTime(nextMode === 'bonus' ? 0.9 : 0.88, now + 0.16);
+      mMaster.gain.exponentialRampToValueAtTime(
+        nextMode === 'bonus' ? 0.9 : nextMode === 'special_positive' ? 0.9 : 0.88,
+        now + 0.16
+      );
     }
   } else {
     activeModalLoop = null;
     mMaster.gain.cancelScheduledValues(now);
     mMaster.gain.setValueAtTime(Math.max(0.0001, mMaster.gain.value), now);
-    mMaster.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+    mMaster.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
     stopModalLoopScheduler();
   }
 }
@@ -1441,35 +1670,43 @@ export function playNormalRoundTick() {
 /** Intro fanfare / comical slide played during Stage 1 of a Special Round */
 export function playSpecialRoundIntro(tone: 'positive' | 'negative') {
   if (!sfxEnabled) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
   const ac = getCtx();
   if (!ac) return;
+  const dest = ensureSfxBus(ac);
+  const now = ac.currentTime;
 
   if (tone === 'positive') {
-    // Joyful warm bell fanfare: C5 -> E5 -> G5 -> C6
-    const now = ac.currentTime;
-    const dest = ensureSfxBus(ac);
-    scheduleCelestaBell(ac, dest, NOTE_FREQ.C5, now, 0.42, 0.068, true);
-    scheduleCelestaBell(ac, dest, NOTE_FREQ.E5, now + 0.09, 0.44, 0.068, true);
-    scheduleCelestaBell(ac, dest, NOTE_FREQ.G5, now + 0.18, 0.5, 0.072, true);
-    scheduleCelestaBell(ac, ac.destination, NOTE_FREQ.C6, now + 0.28, 0.72, 0.062, true);
-    woodNote(261.63, 0, 0.5, 0.055);
+    // Ceremonial warm "new chapter" bell-chord signal in F major flowing into the 3/4 waltz
+    ['F3', 'A3', 'C4'].forEach((n, idx) => {
+      if (NOTE_FREQ[n]) {
+        scheduleStoryOrganTone(ac, dest, NOTE_FREQ[n], now + idx * 0.03, 0.92, 0.048, 0.055);
+      }
+    });
+    scheduleCelestaBell(ac, dest, NOTE_FREQ.F4, now + 0.02, 0.44, 0.058, false);
+    scheduleCelestaBell(ac, dest, NOTE_FREQ.A4, now + 0.14, 0.48, 0.06, false);
+    scheduleCelestaBell(ac, dest, NOTE_FREQ.C5, now + 0.26, 0.56, 0.066, true);
+    scheduleCelestaBell(ac, dest, NOTE_FREQ.F5, now + 0.4, 0.72, 0.062, true);
   } else {
-    // Playful comic downward slide "uuups!"
-    warmTone(440.0, 0, 0.22, 0.078, 'triangle', 220.0, 0.014);
-    warmTone(311.13, 0.16, 0.34, 0.072, 'triangle', 155.56, 0.014);
-    woodNote(196.0, 0.34, 0.22, 0.062);
+    // Playful comic downward slide ("uuuups!") leading straight into the boing mischief loop
+    warmTone(466.16, 0, 0.24, 0.08, 'triangle', 233.08, 0.012);
+    warmTone(349.23, 0.17, 0.34, 0.075, 'triangle', 174.61, 0.012);
+    scheduleBoingBass(ac, dest, NOTE_FREQ.G2, now + 0.36, 0.3, 0.085, -3.5);
   }
 }
 
 /** Short feedback chime when closing the Special Round card and applying scores to player cards */
 export function playSpecialRoundApply(tone: 'positive' | 'negative') {
   if (!sfxEnabled) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
   if (tone === 'positive') {
-    woodNote(392.0, 0, 0.14, 0.068);
-    woodNote(523.25, 0.08, 0.16, 0.074);
-    woodNote(659.25, 0.16, 0.28, 0.078);
+    // Cheerful rising ping in F major
+    woodNote(NOTE_FREQ.F4, 0, 0.14, 0.066);
+    woodNote(NOTE_FREQ.A4, 0.08, 0.16, 0.072);
+    woodNote(NOTE_FREQ.C5, 0.16, 0.28, 0.076);
   } else {
-    warmTone(261.63, 0, 0.12, 0.062, 'triangle', 220.0, 0.01);
-    warmTone(207.65, 0.11, 0.18, 0.062, 'triangle', 174.61, 0.01);
+    // Soft affectionate "boop-boop"
+    warmTone(NOTE_FREQ.C4, 0, 0.12, 0.064, 'triangle', NOTE_FREQ['A#3'], 0.01);
+    warmTone(NOTE_FREQ.A3, 0.11, 0.2, 0.066, 'triangle', NOTE_FREQ.G3, 0.01);
   }
 }

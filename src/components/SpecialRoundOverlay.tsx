@@ -262,26 +262,34 @@ export function SpecialRoundOverlay({
           style={
             isNegative
               ? {
-                  backgroundImage: 'linear-gradient(180deg, #453A63 0%, #32294D 100%)',
-                  borderColor: '#9B89CE',
-                  borderBottomColor: '#231C38',
+                  backgroundColor: '#3B3058',
+                  borderColor: '#A996DE',
+                  borderBottomColor: '#7562B5',
                   color: '#FAF7FF',
                 }
               : {
-                  backgroundImage: 'linear-gradient(180deg, #FCF9FF 0%, #EFE8FA 100%)',
+                  backgroundColor: '#F5EFFC',
                   borderColor: '#6B5AA6',
-                  borderBottomColor: '#4B3C82',
+                  borderBottomColor: '#4F4085',
                   color: '#263038',
                 }
           }
-          className={`relative z-10 w-full max-w-[368px] rounded-3xl border-[3px] border-b-[6px] p-5 shadow-[0_26px_54px_-12px_rgba(24,16,46,0.55)] flex flex-col items-center text-center gap-3 overflow-hidden ${
+          className={`relative z-10 box-border w-full max-w-[368px] rounded-3xl border-[3px] border-b-[6px] p-5 shadow-[0_26px_54px_-12px_rgba(24,16,46,0.55)] flex flex-col items-center text-center gap-3 ${
             exiting ? 'animate-sr-card-exit-up' : 'animate-sr-card-open'
           }`}
         >
-          {/* Subtle decorative floating particles (never block taps) */}
-          {!isNegative && (
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-              {MODAL_SPARKLES.map((sp, i) => (
+          {/* Inner clipped layer for background gradient & decorative particles so outer 3D border stays 100% crisp */}
+          <div
+            aria-hidden="true"
+            style={{
+              backgroundImage: isNegative
+                ? 'linear-gradient(180deg, #453A63 0%, #32294D 100%)'
+                : 'linear-gradient(180deg, #FCF9FF 0%, #EFE8FA 100%)',
+            }}
+            className="pointer-events-none absolute inset-0 rounded-[21px] overflow-hidden"
+          >
+            {!isNegative &&
+              MODAL_SPARKLES.map((sp, i) => (
                 <span
                   key={i}
                   style={
@@ -299,16 +307,15 @@ export function SpecialRoundOverlay({
                   className="absolute rounded-full bg-[#B9A4EE] animate-final-sparkle-drift opacity-0"
                 />
               ))}
-            </div>
-          )}
 
-          {isNegative && (
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-              <span className="absolute top-3 left-5 w-8 h-8 rounded-full bg-white/6" />
-              <span className="absolute bottom-14 right-4 w-12 h-12 rounded-full bg-white/5" />
-              <span className="absolute top-16 right-7 w-5 h-5 rounded-full bg-white/7" />
-            </div>
-          )}
+            {isNegative && (
+              <>
+                <span className="absolute top-3 left-5 w-8 h-8 rounded-full bg-white/6" />
+                <span className="absolute bottom-14 right-4 w-12 h-12 rounded-full bg-white/5" />
+                <span className="absolute top-16 right-7 w-5 h-5 rounded-full bg-white/7" />
+              </>
+            )}
+          </div>
 
           {/* Top emblem / blinking cat eyes */}
           <div className="relative z-10 flex flex-col items-center gap-1.5">

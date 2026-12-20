@@ -113,12 +113,20 @@ export default function App() {
     stage: 'intro' | 'modal';
   } | null>(null);
   const [specialRoundScoreFlashKey, setSpecialRoundScoreFlashKey] = useState(0);
+  const [showRound1Ribbon, setShowRound1Ribbon] = useState(false);
 
   const turnAdvanceTimerRef = useRef<number | null>(null);
   const turnOverlayTimerRef = useRef<number | null>(null);
   const specialIntroTimerRef = useRef<number | null>(null);
   const specialPostCloseTimerRef = useRef<number | null>(null);
   const queuedTurnOverlayPlayerRef = useRef<Player | null>(null);
+  const specialRoundPendingRef = useRef<{
+    event: ActiveRoundEvent;
+    stage: 'intro' | 'modal';
+  } | null>(null);
+  specialRoundPendingRef.current = specialRoundPending;
+  const surpriseAcceptedRef = useRef(false);
+  const lastAdvancedHistoryLenRef = useRef(-1);
 
   const [turnOverlay, setTurnOverlay] = useState<{
     player: Player;
@@ -242,7 +250,10 @@ export default function App() {
     }
     clearTurnOverlay();
     clearSpecialRoundTimers();
+    surpriseAcceptedRef.current = false;
+    lastAdvancedHistoryLenRef.current = -1;
     setSpecialRoundPending(null);
+    setShowRound1Ribbon(false);
     setModalMusicMode('none');
     setPendingChallenge(null);
     setHadChallengeThisTurn(false);
@@ -270,10 +281,14 @@ export default function App() {
     );
   };
 
-  const advanceTurnWithChallengeCheck = (
+  const advanceTurnAfterScoring = (
     match: ActiveMatchState,
     opts?: { fromBonus?: boolean }
   ) => {
+    // Hard guard: never advance the same completed roll twice (prevents double TurnTransitionOverlay)
+    if (lastAdvancedHistoryLenRef.current === match.history.length) return;
+    lastAdvancedHistoryLenRef.current = match.history.length;
+
     const nextIdx = (match.currentPlayerIndex + 1) % match.players.length;
     const isWrapping = nextIdx === 0;
     const nextRound = isWrapping ? match.round + 1 : match.round;
@@ -386,6 +401,7 @@ export default function App() {
     if (!specialRoundPending) return;
     const tone = specialRoundPending.event.card.tone;
     clearSpecialRoundTimers();
+    setModalMusicMode('hold');
     playSpecialRoundApply(tone);
     setSpecialRoundPending(null);
     setSpecialRoundScoreFlashKey((k) => k + 1);
@@ -440,6 +456,7 @@ export default function App() {
 
     runPawTransition(() => {
       clearPendingTurnOverlays();
+      setShowRound1Ribbon(true);
       setHomeSlideBack(false);
       setLastSquad(savedLast);
       saveLastSquad(savedLast);
@@ -498,6 +515,11 @@ export default function App() {
   const handleSubmitTurn = (combo: ComboType, fromTwoPairs: boolean) => {
     if (!activeMatch) {
       return { hasSurprise: false, totalEarned: 0, isJackpot: false, leaderChanged: false };
+    }
+
+    if (turnAdvanceTimerRef.current !== null) {
+      window.clearTimeout(turnAdvanceTimerRef.current);
+      turnAdvanceTimerRef.current = null;
     }
 
     const curIdx = activeMatch.currentPlayerIndex;
@@ -568,6 +590,8 @@ export default function App() {
     setActiveMatch(nextMatch);
 
     if (story) {
+      // Score current player ONLY, do NOT advance active player or trigger TurnTransitionOverlay yet!
+      surpriseAcceptedRef.current = false;
       setPendingSurprise(story);
       // Story #34 doubles ONLY base points (not +2 Czwórka bonus): e.g. 4*2 + 2 = 10
       setPendingSurpriseBasePoints(basePoints);
@@ -581,12 +605,9 @@ export default function App() {
     }
 
     const delay = combo === 'quad' ? 1450 : 720;
-    if (turnAdvanceTimerRef.current !== null) {
-      window.clearTimeout(turnAdvanceTimerRef.current);
-    }
     turnAdvanceTimerRef.current = window.setTimeout(() => {
       turnAdvanceTimerRef.current = null;
-      advanceTurnWithChallengeCheck(nextMatch);
+      advanceTurnAfterScoring(nextMatch);
     }, delay);
 
     return {
@@ -598,7 +619,13 @@ export default function App() {
   };
 
   const handleAcceptSurprise = () => {
-    if (!activeMatch || !pendingSurprise) return;
+    if (!activeMatch || !pendingSurprise || surpriseAcceptedRef.current) return;
+    surpriseAcceptedRef.current = true;
+    if (turnAdvanceTimerRef.current !== null) {
+      window.clearTimeout(turnAdvanceTimerRef.current);
+      turnAdvanceTimerRef.current = null;
+    }
+
     const curIdx = activeMatch.currentPlayerIndex;
     const effect = pendingSurprise.effect;
 
@@ -647,7 +674,7 @@ export default function App() {
     setPendingSurprise(null);
     setPendingSurpriseBasePoints(0);
     setPendingSnapshotRef(null);
-    advanceTurnWithChallengeCheck(nextMatch, { fromBonus: true });
+    advanceTurnAfterScoring(nextMatch, { fromBonus: true });
   };
 
   const handleUndo = () => {
@@ -769,15 +796,17 @@ export default function App() {
             specialRoundPending={specialRoundPending}
             specialRoundScoreFlashKey={specialRoundScoreFlashKey}
             onCloseSpecialRound={handleCloseSpecialRound}
+            showRound1Ribbon={showRound1Ribbon}
+            onRound1RibbonConsumed={() => setShowRound1Ribbon(false)}
             onFinalBannerStateChange={(active) => {
-              if (!active && !specialRoundPending && queuedTurnOverlayPlayerRef.current) {
+              if (!active && !specialRoundPendingRef.current && queuedTurnOverlayPlayerRef.current) {
                 const queued = queuedTurnOverlayPlayerRef.current;
                 queuedTurnOverlayPlayerRef.current = null;
                 runTurnTransition(queued);
               }
             }}
             onNormalRibbonStateChange={(active) => {
-              if (!active && !specialRoundPending && queuedTurnOverlayPlayerRef.current) {
+              if (!active && !specialRoundPendingRef.current && queuedTurnOverlayPlayerRef.current) {
                 const queued = queuedTurnOverlayPlayerRef.current;
                 queuedTurnOverlayPlayerRef.current = null;
                 runTurnTransition(queued);
