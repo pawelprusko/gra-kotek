@@ -274,6 +274,67 @@ export interface EventBagState {
   consolationStoryBag: string[];
 }
 
+export type SpecialRoundEffectType =
+  | 'all_plus_1'
+  | 'all_plus_2'
+  | 'all_plus_3'
+  | 'lowest_plus_2'
+  | 'non_leaders_plus_1'
+  | 'all_minus_1'
+  | 'all_minus_2';
+
+export type SpecialRoundTone = 'positive' | 'negative';
+
+export type SpecialRoundIconId =
+  | 'sun'
+  | 'yarn'
+  | 'box'
+  | 'music'
+  | 'milk'
+  | 'butterfly'
+  | 'scratch'
+  | 'paw'
+  | 'paper'
+  | 'blanket'
+  | 'fish'
+  | 'fridge'
+  | 'party'
+  | 'treat'
+  | 'parade'
+  | 'target'
+  | 'tuna'
+  | 'treasure'
+  | 'star'
+  | 'wind'
+  | 'tail'
+  | 'shortcut'
+  | 'water'
+  | 'bed'
+  | 'bowl'
+  | 'bath'
+  | 'vacuum'
+  | 'plant'
+  | 'vet'
+  | 'vase';
+
+export interface SpecialRoundCard {
+  id: string;
+  title: string;
+  story: string;
+  effectType: SpecialRoundEffectType;
+  tone: SpecialRoundTone;
+  shortLabel: string;
+  icon: SpecialRoundIconId;
+}
+
+export interface ActiveRoundEvent {
+  round: number;
+  card: SpecialRoundCard;
+  /** Exact applied score change per player ID (e.g. 0 instead of -1 if already at 0) */
+  appliedDeltas: Record<string, number>;
+  resolvedLabel: string;
+}
+
 export interface TurnSnapshot {
   playerId: string;
   playerIndex: number;
@@ -290,6 +351,9 @@ export interface TurnSnapshot {
   previousPlayerIndex: number;
   previousEventState: EventBagState;
   previousLeaderIds: string[];
+  previousTriggeredSpecialRounds?: number[];
+  previousActiveRoundEvent?: ActiveRoundEvent | null;
+  previousLastSpecialRoundWasNegative?: boolean;
 }
 
 export interface ActiveMatchState {
@@ -301,6 +365,9 @@ export interface ActiveMatchState {
   history: TurnSnapshot[];
   eventState: EventBagState;
   leaderIds: string[];
+  triggeredSpecialRounds?: number[];
+  activeRoundEvent?: ActiveRoundEvent | null;
+  lastSpecialRoundWasNegative?: boolean;
   updatedAt: number;
 }
 

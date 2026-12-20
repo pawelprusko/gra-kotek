@@ -16,10 +16,12 @@ import {
   SurpriseModal,
   TwoPairsModal,
 } from './GameModals';
+import { SpecialRoundIcon, SpecialRoundOverlay } from './SpecialRoundOverlay';
 import {
   ACCENT_PALETTES,
   COMBO_META,
   JACKPOT_BONUS,
+  type ActiveRoundEvent,
   type ChallengeCard,
   type ComboType,
   type Player,
@@ -33,6 +35,7 @@ import {
   playJackpot,
   playLeaderChange,
   playMiss,
+  playNormalRoundTick,
   playPair,
   playSurpriseOpen,
   playTriple,
@@ -68,8 +71,13 @@ interface GameScreenProps {
   onFinishGame: () => void;
   isRevealed?: boolean;
   isTurnTransitioning?: boolean;
-  /** Signals App that a queued turn-change overlay may run now that the final-round toast finished */
+  activeRoundEvent?: ActiveRoundEvent | null;
+  specialRoundPending?: { event: ActiveRoundEvent; stage: 'intro' | 'modal' } | null;
+  specialRoundScoreFlashKey?: number;
+  onCloseSpecialRound?: () => void;
+  /** Signals App that a queued turn-change overlay may run now that the final-round toast or normal ribbon finished */
   onFinalBannerStateChange?: (active: boolean) => void;
+  onNormalRibbonStateChange?: (active: boolean) => void;
 }
 
 interface ScoreFlash {
@@ -385,12 +393,19 @@ export function GameScreen({
   onFinishGame,
   isRevealed = true,
   isTurnTransitioning = false,
+  activeRoundEvent = null,
+  specialRoundPending = null,
+  specialRoundScoreFlashKey = 0,
+  onCloseSpecialRound,
   onFinalBannerStateChange,
+  onNormalRibbonStateChange,
 }: GameScreenProps) {
   const [showTwoPairs, setShowTwoPairs] = useState(false);
   const [showPauseModal, setShowPauseModal] = useState(false);
+  const [previewingRoundEvent, setPreviewingRoundEvent] = useState(false);
   const [feedback, setFeedback] = useState<QuickFeedback | null>(null);
   const [scoreFlash, setScoreFlash] = useState<ScoreFlash | null>(null);
+  const [multiScoreFlashes, setMultiScoreFlashes] = useState<ScoreFlash[]>([]);
   const [confettiKey, setConfettiKey] = useState(0);
   const [undoSlideKey, setUndoSlideKey] = useState(0);
 
@@ -425,11 +440,21 @@ export function GameScreen({
     roundNum: number;
     exiting: boolean;
   } | null>(null);
+  // Light non-blocking horizontal ribbon on start of normal rounds (> 1, non-special, non-final)
+  const [normalRibbon, setNormalRibbon] = useState<{ roundNum: number; key: number } | null>(null);
+  const [headerHopKey, setHeaderHopKey] = useState(0);
+  const [specialHeaderPulseKey, setSpecialHeaderPulseKey] = useState(0);
+  const [pinnedBadgeKey, setPinnedBadgeKey] = useState(0);
+
   const [turnDieValue, setTurnDieValue] = useState<number>(5);
   const lastAnnouncedRoundRef = useRef<number | null>(null);
+  const lastNormalRoundRef = useRef<number>(round);
+  const lastSpecialFlashKeyRef = useRef<number>(0);
   const prevTurnKeyRef = useRef<string>(`${players[currentPlayerIndex]?.id ?? ''}-${round}`);
   const bannerHoldTimerRef = useRef<number | null>(null);
   const bannerExitTimerRef = useRef<number | null>(null);
+  const ribbonTimerRef = useRef<number | null>(null);
+  const multiFlashTimerRef = useRef<number | null>(null);
 
   // Rotate the little banner die face smoothly when the turn changes
   const activeTurnKey = `${players[currentPlayerIndex]?.id ?? ''}-${round}`;
@@ -458,10 +483,16 @@ export function GameScreen({
       window.clearTimeout(bannerExitTimerRef.current);
       bannerExitTimerRef.current = null;
     }
+    if (ribbonTimerRef.current !== null) {
+      window.clearTimeout(ribbonTimerRef.current);
+      ribbonTimerRef.current = null;
+    }
   };
 
   const onFinalBannerStateChangeRef = useRef(onFinalBannerStateChange);
   onFinalBannerStateChangeRef.current = onFinalBannerStateChange;
+  const onNormalRibbonStateChangeRef = useRef(onNormalRibbonStateChange);
+  onNormalRibbonStateChangeRef.current = onNormalRibbonStateChange;
 
   const dismissFinalBanner = () => {
     clearBannerTimers();
@@ -473,14 +504,25 @@ export function GameScreen({
     }, 260);
   };
 
+  const dismissNormalRibbon = () => {
+    if (ribbonTimerRef.current !== null) {
+      window.clearTimeout(ribbonTimerRef.current);
+      ribbonTimerRef.current = null;
+    }
+    setNormalRibbon(null);
+    onNormalRibbonStateChangeRef.current?.(false);
+  };
+
   useEffect(() => {
     return () => {
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
       if (exitTimerRef.current !== null) window.clearTimeout(exitTimerRef.current);
+      if (multiFlashTimerRef.current !== null) window.clearTimeout(multiFlashTimerRef.current);
       clearBannerTimers();
       setFinalRoundIntensity(0);
       setModalMusicMode('none');
       onFinalBannerStateChangeRef.current?.(false);
+      onNormalRibbonStateChangeRef.current?.(false);
     };
   }, []);
 
@@ -489,8 +531,67 @@ export function GameScreen({
     setFinalRoundIntensity(showPauseModal ? 0 : finalStage);
   }, [finalStage, showPauseModal]);
 
+  // Trigger dramatic pulse on the Runda X/Y header when a Special Round opens
+  useEffect(() => {
+    if (specialRoundPending?.stage === 'intro') {
+      setSpecialHeaderPulseKey((k) => k + 1);
+    }
+  }, [specialRoundPending?.stage, specialRoundPending?.event.round]);
+
+  // Trigger floating +X / -X tags on ALL player cards + pinned badge hop after closing Special Round modal
+  useEffect(() => {
+    if (specialRoundScoreFlashKey <= 0) return;
+    if (lastSpecialFlashKeyRef.current === specialRoundScoreFlashKey) return;
+    lastSpecialFlashKeyRef.current = specialRoundScoreFlashKey;
+    if (!activeRoundEvent) return;
+
+    const isNeg = activeRoundEvent.card.tone === 'negative';
+    const flashes: ScoreFlash[] = players.map((p) => {
+      const d = activeRoundEvent.appliedDeltas[p.id] ?? 0;
+      const label = d > 0 ? `+${d}` : d < 0 ? `−${Math.abs(d)}` : '0';
+      const accent =
+        d > 0 ? '#1E6E4A' : d < 0 ? '#9E3440' : isNeg ? '#5B4D80' : '#6A7580';
+      return {
+        playerId: p.id,
+        label,
+        accent,
+        key: specialRoundScoreFlashKey,
+      };
+    });
+
+    setMultiScoreFlashes(flashes);
+    setPinnedBadgeKey((k) => k + 1);
+    if (multiFlashTimerRef.current !== null) window.clearTimeout(multiFlashTimerRef.current);
+    multiFlashTimerRef.current = window.setTimeout(() => {
+      multiFlashTimerRef.current = null;
+      setMultiScoreFlashes([]);
+    }, 1050);
+  }, [specialRoundScoreFlashKey, activeRoundEvent, players]);
+
+  // Trigger light horizontal ribbon + subtle chime at start of normal rounds (non-special, non-final, round >= 2)
+  useEffect(() => {
+    if (!isRevealed) return;
+    if (round === lastNormalRoundRef.current) return;
+    const prevRound = lastNormalRoundRef.current;
+    lastNormalRoundRef.current = round;
+    if (round <= prevRound) return;
+    if (currentPlayerIndex !== 0) return;
+    if (finalStage > 0) return;
+    if (specialRoundPending || (activeRoundEvent && activeRoundEvent.round === round)) return;
+
+    setHeaderHopKey((k) => k + 1);
+    playNormalRoundTick();
+    onNormalRibbonStateChangeRef.current?.(true);
+    setNormalRibbon({ roundNum: round, key: Date.now() });
+    if (ribbonTimerRef.current !== null) window.clearTimeout(ribbonTimerRef.current);
+    ribbonTimerRef.current = window.setTimeout(() => {
+      ribbonTimerRef.current = null;
+      setNormalRibbon(null);
+      onNormalRibbonStateChangeRef.current?.(false);
+    }, 920);
+  }, [isRevealed, round, currentPlayerIndex, finalStage, specialRoundPending, activeRoundEvent]);
+
   // Trigger large animated toast + alert fanfare ONCE at the start of each final round
-  // (deferred until after the paw transition reveals the game screen; never overlaps turn overlay or task modal)
   useEffect(() => {
     if (!isRevealed) return;
     if (finalStage === 0) return;
@@ -499,6 +600,7 @@ export function GameScreen({
 
     lastAnnouncedRoundRef.current = round;
     clearBannerTimers();
+    setNormalRibbon(null);
     onFinalBannerStateChangeRef.current?.(true);
     setFinalBanner({ stage: finalStage, roundNum: round, exiting: false });
     playFinalRoundChime(finalStage);
@@ -643,12 +745,36 @@ export function GameScreen({
   }, [leaderKey, leaderIds]);
 
   const isChallengeVisible = Boolean(
-    pendingChallenge && isRevealed && !isTurnTransitioning && !finalBanner && !feedback
+    pendingChallenge &&
+      isRevealed &&
+      !isTurnTransitioning &&
+      !finalBanner &&
+      !normalRibbon &&
+      !specialRoundPending &&
+      !previewingRoundEvent &&
+      !feedback &&
+      multiScoreFlashes.length === 0
   );
 
-  // Sync dedicated looping popup soundtracks with open Zadanie / Koci bonus modals
+  // Sync dedicated looping popup soundtracks with open modals
   // (keep 'hold' during turn transition so normal music never blips between Bonus -> Zadanie)
   useEffect(() => {
+    if (specialRoundPending) {
+      if (specialRoundPending.stage === 'intro') {
+        setModalMusicMode('hold');
+      } else {
+        setModalMusicMode(
+          specialRoundPending.event.card.tone === 'positive' ? 'specialPos' : 'specialNeg'
+        );
+      }
+      return;
+    }
+    if (previewingRoundEvent && activeRoundEvent) {
+      setModalMusicMode(
+        activeRoundEvent.card.tone === 'positive' ? 'specialPos' : 'specialNeg'
+      );
+      return;
+    }
     if (pendingSurprise) {
       setModalMusicMode('bonus');
       return;
@@ -657,14 +783,22 @@ export function GameScreen({
       setModalMusicMode('challenge');
       return;
     }
-    if (isTurnTransitioning) {
-      // Wait for turn transition overlay to finish before restoring main music (or entering challenge)
+    if (isTurnTransitioning || multiScoreFlashes.length > 0) {
+      // Wait for turn transition or score pop before restoring main music (or entering challenge)
       return;
     }
     setModalMusicMode('none');
-  }, [pendingSurprise, isChallengeVisible, isTurnTransitioning]);
+  }, [
+    specialRoundPending,
+    previewingRoundEvent,
+    activeRoundEvent,
+    pendingSurprise,
+    isChallengeVisible,
+    isTurnTransitioning,
+    multiScoreFlashes.length,
+  ]);
 
-  // Play gentle sound when task actually appears (after paw reveal, final toast, and turn transition)
+  // Play gentle sound when task actually appears (after paw reveal, final toast, ribbon, special round, and turn transition)
   useEffect(() => {
     if (isChallengeVisible) {
       playChallengeAppear();
@@ -683,7 +817,17 @@ export function GameScreen({
   const nextPlayer = players[nextPlayerIndex];
 
   const handleComboChoice = (combo: ComboType, fromTwoPairs = false) => {
-    if (feedback || pendingChallenge || pendingSurprise || showPauseModal || isTurnTransitioning) return;
+    if (
+      feedback ||
+      pendingChallenge ||
+      pendingSurprise ||
+      specialRoundPending ||
+      previewingRoundEvent ||
+      showPauseModal ||
+      isTurnTransitioning
+    ) {
+      return;
+    }
 
     const result = onSubmitTurn(combo, fromTwoPairs);
 
@@ -763,9 +907,15 @@ export function GameScreen({
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
     }
+    if (multiFlashTimerRef.current !== null) {
+      window.clearTimeout(multiFlashTimerRef.current);
+      multiFlashTimerRef.current = null;
+    }
     clearBannerTimers();
     setFinalBanner(null);
-    onFinalBannerStateChangeRef.current?.(false);
+    setNormalRibbon(null);
+    setPreviewingRoundEvent(false);
+    setMultiScoreFlashes([]);
     lastAnnouncedRoundRef.current = null;
     setFeedback(null);
     setShowTwoPairs(false);
@@ -809,7 +959,7 @@ export function GameScreen({
     finalBanner?.stage === 1
       ? {
           text: 'Ostatnie 3 rundy!',
-          subtitle: 'Każdy rzut się liczy!',
+          subtitle: `Runda ${finalBanner.roundNum}/${totalRounds} · Każdy rzut się liczy!`,
           bg: '#FFF8E3',
           border: '#E8C563',
           bottom: '#C99B2E',
@@ -819,7 +969,7 @@ export function GameScreen({
       : finalBanner?.stage === 2
       ? {
           text: 'Zostały 2 rundy!',
-          subtitle: 'Finisz już blisko!',
+          subtitle: `Runda ${finalBanner.roundNum}/${totalRounds} · Finisz już blisko!`,
           bg: '#FFF0C2',
           border: '#DFAD3A',
           bottom: '#B88318',
@@ -829,7 +979,7 @@ export function GameScreen({
       : finalBanner?.stage === 3
       ? {
           text: 'Ostatnia runda!',
-          subtitle: 'Wszystko na jedną kartę!',
+          subtitle: `Runda ${finalBanner.roundNum}/${totalRounds} · Wszystko na jedną kartę!`,
           bg: '#FFE7A0',
           border: '#D4921C',
           bottom: '#A86E08',
@@ -884,6 +1034,29 @@ export function GameScreen({
         </div>
       )}
 
+      {/* Light non-blocking horizontal ribbon for normal rounds (~920ms, NO dim, NO modal) */}
+      {normalRibbon && (
+        <button
+          key={`ribbon-${normalRibbon.key}`}
+          type="button"
+          onClick={dismissNormalRibbon}
+          aria-live="polite"
+          className="fixed top-[calc(max(12px,env(safe-area-inset-top))+58px)] left-1/2 z-[55] px-5 py-2.5 rounded-2xl bg-[#FCF9FF]/95 border-2 border-[#D2C9E8] border-b-[4px] border-b-[#B5A8DF] shadow-[0_14px_28px_-10px_rgba(69,56,112,0.3)] flex items-center gap-2.5 cursor-pointer animate-round-ribbon"
+        >
+          <DieFace
+            value={Math.max(1, Math.min(6, normalRibbon.roundNum))}
+            className="w-7 h-7 shrink-0"
+            bgColor="#FFFDF7"
+            borderColor="#4F4085"
+            pipColor="#4F4085"
+            edgeColor="#B9ACD9"
+          />
+          <span className="font-display font-extrabold text-[28px] text-[#352B52] leading-none tabular-nums whitespace-nowrap">
+            Runda {normalRibbon.roundNum} / {totalRounds}
+          </span>
+        </button>
+      )}
+
       {/* Large animated final-rounds toast with custom stage SVG (tap to dismiss early) */}
       {finalBanner && finalBannerConfig && (
         <button
@@ -925,16 +1098,28 @@ export function GameScreen({
       )}
 
       <div className="app-shell flex-1 min-h-0 safe-pt safe-pb flex flex-col gap-1.5">
-        {/* Clean Top HUD Bar: Runda X/Y (+ final pill) | Cofnij (opt) | ? | Pauza pill */}
+        {/* Clean Top HUD Bar: Runda X/Y (+ final pill OR pinned special round badge) | Cofnij (opt) | ? | Pauza pill */}
         <header
           className={`shrink-0 flex items-center justify-between gap-1.5 ${
-            finalStage > 0 ? 'min-h-[52px]' : 'h-11'
+            finalStage > 0 || (activeRoundEvent && activeRoundEvent.round === round)
+              ? 'min-h-[52px]'
+              : 'h-11'
           }`}
         >
           <div className="flex flex-col items-start justify-center min-w-0">
-            <span className="font-display font-extrabold text-[22px] text-[#263038] tabular-nums leading-none whitespace-nowrap">
+            <span
+              key={`rc-${headerHopKey}-${specialHeaderPulseKey}`}
+              className={`inline-block rounded-lg px-1 -ml-1 font-display font-extrabold text-[22px] text-[#263038] tabular-nums leading-none whitespace-nowrap origin-left ${
+                specialHeaderPulseKey > 0 && specialRoundPending?.stage === 'intro'
+                  ? 'animate-round-counter-special text-[#4B3C82]'
+                  : headerHopKey > 0
+                  ? 'animate-round-counter-hop'
+                  : ''
+              }`}
+            >
               Runda {round}/{totalRounds}
             </span>
+
             {finalStage === 1 && (
               <span className="mt-1 px-2 py-0.5 rounded-full bg-[#FFF6DC] border border-[#EED07A] text-[14px] font-extrabold text-[#734D00] leading-none whitespace-nowrap">
                 3 do końca
@@ -951,6 +1136,34 @@ export function GameScreen({
                 <span>Ostatnia runda!</span>
               </span>
             )}
+
+            {/* Pinned clickable Special Round badge (stays visible for the entire special round!) */}
+            {finalStage === 0 &&
+              activeRoundEvent &&
+              activeRoundEvent.round === round &&
+              !specialRoundPending && (
+                <button
+                  key={`sr-pin-${pinnedBadgeKey}-${activeRoundEvent.card.id}`}
+                  type="button"
+                  onClick={() => {
+                    playClick();
+                    setPreviewingRoundEvent(true);
+                  }}
+                  aria-label={`Wydarzenie rundy: ${activeRoundEvent.card.title}, ${activeRoundEvent.resolvedLabel}. Kliknij, aby zobaczyć opis.`}
+                  className={`mt-1 px-2 py-0.5 rounded-full border text-[12px] font-extrabold leading-none whitespace-nowrap inline-flex items-center gap-1 max-w-[186px] cursor-pointer active:scale-95 transition-transform animate-sr-pin-hop ${
+                    activeRoundEvent.card.tone === 'negative'
+                      ? 'bg-[#3A2F58] border-[#7D6AB3] text-[#FAF7FF]'
+                      : 'bg-[#EFE8FA] border-[#6B5AA6]/60 text-[#4B3C82]'
+                  }`}
+                >
+                  <SpecialRoundIcon
+                    icon={activeRoundEvent.card.icon}
+                    className="w-3 h-3 shrink-0"
+                  />
+                  <span className="truncate">{activeRoundEvent.card.title}</span>
+                  <span className="shrink-0 opacity-85">· {activeRoundEvent.resolvedLabel}</span>
+                </button>
+              )}
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
@@ -1074,6 +1287,19 @@ export function GameScreen({
                         {scoreFlash.label}
                       </span>
                     )}
+                    {(() => {
+                      const mf = multiScoreFlashes.find((m) => m.playerId === player.id);
+                      if (!mf) return null;
+                      return (
+                        <span
+                          key={`mf-${mf.key}-${mf.playerId}`}
+                          style={{ color: mf.accent }}
+                          className="pointer-events-none absolute -top-5 right-1 font-display font-extrabold text-lg tabular-nums bg-white/90 px-1.5 rounded-full shadow-xs animate-float-up"
+                        >
+                          {mf.label}
+                        </span>
+                      );
+                    })()}
                   </div>
                 );
               })}
@@ -1189,6 +1415,19 @@ export function GameScreen({
                           {scoreFlash.label}
                         </span>
                       )}
+                      {(() => {
+                        const mf = multiScoreFlashes.find((m) => m.playerId === player.id);
+                        if (!mf) return null;
+                        return (
+                          <span
+                            key={`mf-${mf.key}-${mf.playerId}`}
+                            style={{ color: mf.accent }}
+                            className="pointer-events-none absolute -top-5 right-0 font-display font-extrabold text-lg tabular-nums bg-white/90 px-1.5 rounded-full shadow-xs animate-float-up"
+                          >
+                            {mf.label}
+                          </span>
+                        );
+                      })()}
                     </div>
                   </div>
                 );
@@ -1483,6 +1722,25 @@ export function GameScreen({
           onResume={() => setShowPauseModal(false)}
           onGoHome={onGoHome}
           onConfirmFinish={onFinishGame}
+        />
+      )}
+
+      {specialRoundPending && (
+        <SpecialRoundOverlay
+          event={specialRoundPending.event}
+          players={players}
+          stage={specialRoundPending.stage}
+          onClose={() => onCloseSpecialRound?.()}
+        />
+      )}
+
+      {!specialRoundPending && previewingRoundEvent && activeRoundEvent && (
+        <SpecialRoundOverlay
+          event={activeRoundEvent}
+          players={players}
+          isPreview
+          stage="modal"
+          onClose={() => setPreviewingRoundEvent(false)}
         />
       )}
     </div>

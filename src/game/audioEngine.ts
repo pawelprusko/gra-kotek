@@ -1,11 +1,18 @@
 import type { AudioMood } from './types';
 
-export type ModalMusicMode = 'none' | 'challenge' | 'bonus' | 'hold';
+export type ModalMusicMode =
+  | 'none'
+  | 'challenge'
+  | 'bonus'
+  | 'specialPos'
+  | 'specialNeg'
+  | 'hold';
 
 // Warm mid-to-low register notes (C2 - G5; no piercing high music-box octave)
 const NOTE_FREQ: Record<string, number> = {
   C2: 65.41,
   D2: 73.42,
+  Eb2: 77.78,
   E2: 82.41,
   F2: 87.31,
   'F#2': 92.5,
@@ -202,6 +209,34 @@ const BONUS_BELL_ACCENTS_32: Array<string | null> = [
   'B5', null, null, null, 'E6', null, null, null,
 ];
 
+// "Runda Specjalna (pozytywna)" — warm ceremonial festive marimba/bell loop (~96 BPM, 4 bars × 8 = 32)
+const SPECIAL_POS_CHORDS_4: string[][] = [
+  ['C3', 'G3', 'B3', 'E4'], // Cmaj7
+  ['F3', 'A3', 'C4', 'E4'], // Fmaj7
+  ['G3', 'B3', 'D4', 'F#4'], // Gmaj7
+  ['C3', 'G3', 'D4', 'E4'], // Cadd9
+];
+const SPECIAL_POS_MEL_32: Array<string | null> = [
+  'G4', null, 'C5', null, 'E5', null, 'D5', null,
+  'C5', null, 'A4', null, 'C5', null, null, null,
+  'B4', null, 'D5', null, 'F#5', null, 'D5', null,
+  'E5', null, 'C5', null, 'G4', null, null, null,
+];
+
+// "Runda Specjalna (psotna)" — playful comic "oops / tiptoe" descending pizzicato loop (~90 BPM)
+const SPECIAL_NEG_BASS_32: Array<string | null> = [
+  'G2', null, 'F#2', null, 'F2', null, 'E2', null,
+  'Eb2', null, null, 'D2', 'C2', null, null, null,
+  'A2', null, 'G#2', null, 'G2', null, 'F#2', null,
+  'D2', null, 'F2', null, 'G2', null, null, null,
+];
+const SPECIAL_NEG_MEL_32: Array<string | null> = [
+  'D4', null, 'C#4', null, 'C4', null, 'B3', null,
+  'A#3', null, null, 'A3', 'G3', null, null, null,
+  null, 'E4', 'D#4', null, 'D4', null, 'C4', null,
+  'A3', null, 'B3', 'A3', 'G3', null, null, null,
+];
+
 let ctx: AudioContext | null = null;
 let musicBusFilter: BiquadFilterNode | null = null;
 let musicMasterGain: GainNode | null = null;
@@ -219,7 +254,7 @@ let sfxEnabled = true;
 let musicEnabled = true;
 let currentMood: AudioMood = 'menu';
 let modalMode: ModalMusicMode = 'none';
-let activeModalLoop: 'challenge' | 'bonus' | null = null;
+let activeModalLoop: 'challenge' | 'bonus' | 'specialPos' | 'specialNeg' | null = null;
 let duckTimeoutId: number | null = null;
 
 let schedulerId: number | null = null;
@@ -822,7 +857,7 @@ function tickModalScheduler() {
       }
 
       nextModalNoteTime += eighth;
-    } else {
+    } else if (activeModalLoop === 'bonus') {
       // Lively luminous F-Lydian treasure celesta/harp arpeggio (132 BPM, octave higher, NO drums/shaker!)
       const eighth = 60 / 132 / 2;
       const t = nextModalNoteTime;
@@ -835,6 +870,48 @@ function tickModalScheduler() {
       const bell = BONUS_BELL_ACCENTS_32[step];
       if (bell && NOTE_FREQ[bell]) {
         scheduleCelestaBell(ctx, bus, NOTE_FREQ[bell], t, eighth * 4.8, 0.042, true);
+      }
+
+      nextModalNoteTime += eighth;
+    } else if (activeModalLoop === 'specialPos') {
+      // Warm ceremonial festive marimba + bell chords (96 BPM)
+      const eighth = 60 / 96 / 2;
+      const bar = Math.floor(step / 8);
+      const beatInBar = step % 8;
+      const t = nextModalNoteTime;
+
+      if (beatInBar === 0) {
+        SPECIAL_POS_CHORDS_4[bar].forEach((n, idx) => {
+          if (NOTE_FREQ[n]) {
+            scheduleFeltKey(ctx!, bus, NOTE_FREQ[n], t + idx * 0.035, eighth * 6.2, 0.028, 0.028);
+          }
+        });
+      }
+
+      const mel = SPECIAL_POS_MEL_32[step];
+      if (mel && NOTE_FREQ[mel]) {
+        schedulePizzPluck(ctx, bus, NOTE_FREQ[mel], t, eighth * 2.2, 0.046);
+        scheduleCelestaBell(ctx, bus, NOTE_FREQ[mel] * 1, t, eighth * 3.0, 0.02, step % 8 === 0);
+      }
+
+      nextModalNoteTime += eighth;
+    } else {
+      // Mischievous comic "oops" descending pizzicato loop (90 BPM, sparse woodblock wink)
+      const eighth = 60 / 90 / 2;
+      const t = nextModalNoteTime;
+
+      const bass = SPECIAL_NEG_BASS_32[step];
+      if (bass && NOTE_FREQ[bass]) {
+        scheduleBassoonStaccato(ctx, bus, NOTE_FREQ[bass], t, 0.16, 0.072, true);
+      }
+
+      const mel = SPECIAL_NEG_MEL_32[step];
+      if (mel && NOTE_FREQ[mel]) {
+        schedulePizzPluck(ctx, bus, NOTE_FREQ[mel], t + 0.008, 0.14, 0.058);
+      }
+
+      if (step % 8 === 3 || step % 8 === 7) {
+        scheduleWoodblock(ctx, bus, t, step % 8 === 3, 0.026);
       }
 
       nextModalNoteTime += eighth;
@@ -870,7 +947,13 @@ export function setModalMusicMode(nextMode: ModalMusicMode) {
   modalMode = nextMode;
 
   if (!ctx) {
-    activeModalLoop = nextMode === 'challenge' || nextMode === 'bonus' ? nextMode : null;
+    activeModalLoop =
+      nextMode === 'challenge' ||
+      nextMode === 'bonus' ||
+      nextMode === 'specialPos' ||
+      nextMode === 'specialNeg'
+        ? nextMode
+        : null;
     return;
   }
   const ac = ctx;
@@ -885,18 +968,37 @@ export function setModalMusicMode(nextMode: ModalMusicMode) {
   popupDuck.gain.exponentialRampToValueAtTime(targetMainGain, now + (nextMode === 'none' ? 0.24 : 0.11));
 
   // 2. Modal soundtrack loop handling
-  if (nextMode === 'challenge' || nextMode === 'bonus') {
+  if (
+    nextMode === 'challenge' ||
+    nextMode === 'bonus' ||
+    nextMode === 'specialPos' ||
+    nextMode === 'specialNeg'
+  ) {
     const switchingLoops = prevLoop !== null && prevLoop !== nextMode;
     activeModalLoop = nextMode;
 
-    // Distinct tonal filter per popup (darker woody mystery vs bright crystalline treasure!)
-    const targetFilterHz = nextMode === 'bonus' ? 3800 : 1450;
+    // Distinct tonal filter per popup
+    const targetFilterHz =
+      nextMode === 'bonus'
+        ? 3800
+        : nextMode === 'specialPos'
+        ? 2500
+        : nextMode === 'specialNeg'
+        ? 1550
+        : 1450;
     mBus.frequency.cancelScheduledValues(now);
     mBus.frequency.setValueAtTime(mBus.frequency.value, now);
     mBus.frequency.linearRampToValueAtTime(targetFilterHz, now + 0.12);
 
     // Give the entry sting a clean micro-beat before the new loop begins
-    const stingLeadSec = nextMode === 'bonus' ? 0.3 : 0.26;
+    const stingLeadSec =
+      nextMode === 'bonus'
+        ? 0.3
+        : nextMode === 'specialPos'
+        ? 0.42
+        : nextMode === 'specialNeg'
+        ? 0.36
+        : 0.26;
     if (!switchingLoops || modalSchedulerId === null) {
       startModalLoopScheduler(ac, stingLeadSec);
     } else {
@@ -1327,5 +1429,47 @@ export function playFinalRoundChime(stage: 1 | 2 | 3) {
     woodNote(739.99, 0.19, 0.18, 0.115);
     woodNote(783.99, 0.29, 0.56, 0.125);
     warmTone(392.0, 0.29, 0.56, 0.055, 'triangle', undefined, 0.015);
+  }
+}
+
+/** Very subtle single chime for a normal round transition (never ducks background music) */
+export function playNormalRoundTick() {
+  if (!sfxEnabled) return;
+  woodNote(523.25, 0, 0.22, 0.036); // gentle soft C5 ping
+}
+
+/** Intro fanfare / comical slide played during Stage 1 of a Special Round */
+export function playSpecialRoundIntro(tone: 'positive' | 'negative') {
+  if (!sfxEnabled) return;
+  const ac = getCtx();
+  if (!ac) return;
+
+  if (tone === 'positive') {
+    // Joyful warm bell fanfare: C5 -> E5 -> G5 -> C6
+    const now = ac.currentTime;
+    const dest = ensureSfxBus(ac);
+    scheduleCelestaBell(ac, dest, NOTE_FREQ.C5, now, 0.42, 0.068, true);
+    scheduleCelestaBell(ac, dest, NOTE_FREQ.E5, now + 0.09, 0.44, 0.068, true);
+    scheduleCelestaBell(ac, dest, NOTE_FREQ.G5, now + 0.18, 0.5, 0.072, true);
+    scheduleCelestaBell(ac, ac.destination, NOTE_FREQ.C6, now + 0.28, 0.72, 0.062, true);
+    woodNote(261.63, 0, 0.5, 0.055);
+  } else {
+    // Playful comic downward slide "uuups!"
+    warmTone(440.0, 0, 0.22, 0.078, 'triangle', 220.0, 0.014);
+    warmTone(311.13, 0.16, 0.34, 0.072, 'triangle', 155.56, 0.014);
+    woodNote(196.0, 0.34, 0.22, 0.062);
+  }
+}
+
+/** Short feedback chime when closing the Special Round card and applying scores to player cards */
+export function playSpecialRoundApply(tone: 'positive' | 'negative') {
+  if (!sfxEnabled) return;
+  if (tone === 'positive') {
+    woodNote(392.0, 0, 0.14, 0.068);
+    woodNote(523.25, 0.08, 0.16, 0.074);
+    woodNote(659.25, 0.16, 0.28, 0.078);
+  } else {
+    warmTone(261.63, 0, 0.12, 0.062, 'triangle', 220.0, 0.01);
+    warmTone(207.65, 0.11, 0.18, 0.062, 'triangle', 174.61, 0.01);
   }
 }

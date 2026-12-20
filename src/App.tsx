@@ -13,6 +13,7 @@ import {
   JACKPOT_BONUS,
   profilesToPlayers,
   type ActiveMatchState,
+  type ActiveRoundEvent,
   type AppScreen,
   type ChallengeCard,
   type ComboType,
@@ -29,6 +30,11 @@ import {
   maybeDrawSurprise,
 } from './game/events';
 import {
+  drawSpecialRoundCard,
+  isSpecialRound,
+  resolveSpecialRoundEvent,
+} from './game/specialRounds';
+import {
   clearActiveMatch,
   loadActiveMatch,
   loadAudioPrefs,
@@ -43,6 +49,8 @@ import {
 import {
   playPawWhoosh,
   playPlayerTurnChange,
+  playSpecialRoundApply,
+  playSpecialRoundIntro,
   playVictoryFanfare,
   setAudioPreferences,
   setModalMusicMode,
@@ -100,9 +108,16 @@ export default function App() {
   const [pendingSurprise, setPendingSurprise] = useState<SurpriseStory | null>(null);
   const [pendingSurpriseBasePoints, setPendingSurpriseBasePoints] = useState(0);
   const [pendingSnapshotRef, setPendingSnapshotRef] = useState<TurnSnapshot | null>(null);
+  const [specialRoundPending, setSpecialRoundPending] = useState<{
+    event: ActiveRoundEvent;
+    stage: 'intro' | 'modal';
+  } | null>(null);
+  const [specialRoundScoreFlashKey, setSpecialRoundScoreFlashKey] = useState(0);
 
   const turnAdvanceTimerRef = useRef<number | null>(null);
   const turnOverlayTimerRef = useRef<number | null>(null);
+  const specialIntroTimerRef = useRef<number | null>(null);
+  const specialPostCloseTimerRef = useRef<number | null>(null);
   const queuedTurnOverlayPlayerRef = useRef<Player | null>(null);
 
   const [turnOverlay, setTurnOverlay] = useState<{
@@ -110,6 +125,17 @@ export default function App() {
     key: number;
     reducedMotion: boolean;
   } | null>(null);
+
+  const clearSpecialRoundTimers = useCallback(() => {
+    if (specialIntroTimerRef.current !== null) {
+      window.clearTimeout(specialIntroTimerRef.current);
+      specialIntroTimerRef.current = null;
+    }
+    if (specialPostCloseTimerRef.current !== null) {
+      window.clearTimeout(specialPostCloseTimerRef.current);
+      specialPostCloseTimerRef.current = null;
+    }
+  }, []);
 
   const clearTurnOverlay = useCallback(() => {
     if (turnOverlayTimerRef.current !== null) {
@@ -175,8 +201,9 @@ export default function App() {
       if (turnOverlayTimerRef.current !== null) {
         window.clearTimeout(turnOverlayTimerRef.current);
       }
+      clearSpecialRoundTimers();
     };
-  }, []);
+  }, [clearSpecialRoundTimers]);
 
   // Persist active match on every change
   useEffect(() => {
@@ -214,6 +241,8 @@ export default function App() {
       turnAdvanceTimerRef.current = null;
     }
     clearTurnOverlay();
+    clearSpecialRoundTimers();
+    setSpecialRoundPending(null);
     setModalMusicMode('none');
     setPendingChallenge(null);
     setHadChallengeThisTurn(false);
@@ -271,12 +300,71 @@ export default function App() {
     };
 
     const nextRoundsLeft = match.totalRounds - nextRound + 1;
+    const triggeredSpecials = match.triggeredSpecialRounds ?? [];
+    const startsSpecialRound =
+      isWrapping &&
+      isSpecialRound(nextRound, match.totalRounds) &&
+      !triggeredSpecials.includes(nextRound);
     const startsFinalRound =
       match.totalRounds >= 4 && isWrapping && nextRoundsLeft >= 1 && nextRoundsLeft <= 3;
+    const startsNormalRound = isWrapping && !startsSpecialRound && !startsFinalRound;
+
+    if (startsSpecialRound) {
+      const card = drawSpecialRoundCard(
+        match.players,
+        Boolean(match.lastSpecialRoundWasNegative)
+      );
+      const { event, updatedPlayers } = resolveSpecialRoundEvent(
+        nextRound,
+        card,
+        match.players
+      );
+      const newLeaders = computeLeaderIds(updatedPlayers);
+
+      const specialMatch: ActiveMatchState = {
+        ...updatedMatch,
+        players: updatedPlayers,
+        leaderIds: newLeaders,
+        triggeredSpecialRounds: [...triggeredSpecials, nextRound],
+        activeRoundEvent: event,
+        lastSpecialRoundWasNegative: card.tone === 'negative',
+      };
+
+      clearSpecialRoundTimers();
+      setModalMusicMode('hold');
+      playSpecialRoundIntro(card.tone);
+      setSpecialRoundPending({ event, stage: 'intro' });
+
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const introMs = prefersReduced ? 450 : 900;
+
+      specialIntroTimerRef.current = window.setTimeout(() => {
+        specialIntroTimerRef.current = null;
+        setSpecialRoundPending((cur) =>
+          cur && cur.event.round === nextRound ? { ...cur, stage: 'modal' } : cur
+        );
+      }, introMs);
+
+      if (match.players.length > 1) {
+        // Sequence: Special Round Intro -> Modal -> Score pops -> Turn Transition -> Zadanie
+        queuedTurnOverlayPlayerRef.current = nextPlayer;
+      }
+
+      setActiveMatch(specialMatch);
+      setHadChallengeThisTurn(Boolean(challenge));
+      setPendingChallenge(challenge);
+      return;
+    }
+
+    const finalMatch: ActiveMatchState = isWrapping
+      ? { ...updatedMatch, activeRoundEvent: null }
+      : updatedMatch;
 
     if (match.players.length > 1) {
-      if (startsFinalRound) {
-        // Sequence: Final Round Toast FIRST -> Turn Transition -> Zadanie (if any)
+      if (startsFinalRound || startsNormalRound) {
+        // Sequence: Round-start toast/ribbon FIRST -> Turn Transition -> Zadanie (if any)
         queuedTurnOverlayPlayerRef.current = nextPlayer;
       } else {
         // Keep main music silent between Bonus -> Turn Transition -> Zadanie (no blip!)
@@ -285,13 +373,38 @@ export default function App() {
         }
         runTurnTransition(nextPlayer);
       }
-    } else if (opts?.fromBonus) {
+    } else if (opts?.fromBonus && !startsNormalRound && !startsFinalRound) {
       setModalMusicMode(challenge ? 'challenge' : 'none');
     }
 
-    setActiveMatch(updatedMatch);
+    setActiveMatch(finalMatch);
     setHadChallengeThisTurn(Boolean(challenge));
     setPendingChallenge(challenge);
+  };
+
+  const handleCloseSpecialRound = () => {
+    if (!specialRoundPending) return;
+    const tone = specialRoundPending.event.card.tone;
+    clearSpecialRoundTimers();
+    playSpecialRoundApply(tone);
+    setSpecialRoundPending(null);
+    setSpecialRoundScoreFlashKey((k) => k + 1);
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const popDelayMs = prefersReduced ? 420 : 920;
+
+    if (queuedTurnOverlayPlayerRef.current) {
+      specialPostCloseTimerRef.current = window.setTimeout(() => {
+        specialPostCloseTimerRef.current = null;
+        if (queuedTurnOverlayPlayerRef.current) {
+          const queued = queuedTurnOverlayPlayerRef.current;
+          queuedTurnOverlayPlayerRef.current = null;
+          runTurnTransition(queued);
+        }
+      }, popDelayMs);
+    }
   };
 
   const startNewMatch = (modeId: GameModeId, profiles: PlayerProfile[]) => {
@@ -317,6 +430,9 @@ export default function App() {
       history: [],
       eventState: nextState,
       leaderIds: [],
+      triggeredSpecialRounds: [],
+      activeRoundEvent: null,
+      lastSpecialRoundWasNegative: false,
       updatedAt: Date.now(),
     };
 
@@ -435,6 +551,9 @@ export default function App() {
       previousPlayerIndex: activeMatch.currentPlayerIndex,
       previousEventState: activeMatch.eventState,
       previousLeaderIds: activeMatch.leaderIds,
+      previousTriggeredSpecialRounds: activeMatch.triggeredSpecialRounds ?? [],
+      previousActiveRoundEvent: activeMatch.activeRoundEvent ?? null,
+      previousLastSpecialRoundWasNegative: Boolean(activeMatch.lastSpecialRoundWasNegative),
     };
 
     const nextMatch: ActiveMatchState = {
@@ -543,6 +662,9 @@ export default function App() {
       round: last.previousRound,
       eventState: last.previousEventState,
       leaderIds: last.previousLeaderIds,
+      triggeredSpecialRounds: last.previousTriggeredSpecialRounds ?? [],
+      activeRoundEvent: last.previousActiveRoundEvent ?? null,
+      lastSpecialRoundWasNegative: Boolean(last.previousLastSpecialRoundWasNegative),
       history: activeMatch.history.slice(0, -1),
       updatedAt: Date.now(),
     });
@@ -643,8 +765,19 @@ export default function App() {
             pendingSurpriseBasePoints={pendingSurpriseBasePoints}
             isRevealed={!isTransitioning}
             isTurnTransitioning={Boolean(turnOverlay)}
+            activeRoundEvent={activeMatch.activeRoundEvent ?? null}
+            specialRoundPending={specialRoundPending}
+            specialRoundScoreFlashKey={specialRoundScoreFlashKey}
+            onCloseSpecialRound={handleCloseSpecialRound}
             onFinalBannerStateChange={(active) => {
-              if (!active && queuedTurnOverlayPlayerRef.current) {
+              if (!active && !specialRoundPending && queuedTurnOverlayPlayerRef.current) {
+                const queued = queuedTurnOverlayPlayerRef.current;
+                queuedTurnOverlayPlayerRef.current = null;
+                runTurnTransition(queued);
+              }
+            }}
+            onNormalRibbonStateChange={(active) => {
+              if (!active && !specialRoundPending && queuedTurnOverlayPlayerRef.current) {
                 const queued = queuedTurnOverlayPlayerRef.current;
                 queuedTurnOverlayPlayerRef.current = null;
                 runTurnTransition(queued);

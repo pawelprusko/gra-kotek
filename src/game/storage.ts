@@ -15,6 +15,7 @@ const KEYS = {
   squads: 'kocie-oczka-squads-v1',
   prefs: 'kocie-oczka-prefs-v1',
   eventDecks: 'kocie-oczka-event-decks-v2',
+  specialRounds: 'kocie-oczka-special-rounds-v1',
 };
 
 export interface PersistentDeck {
@@ -146,6 +147,11 @@ export function loadActiveMatch(): ActiveMatchState | null {
       return {
         ...parsed,
         players: migratedPlayers,
+        triggeredSpecialRounds: Array.isArray(parsed.triggeredSpecialRounds)
+          ? parsed.triggeredSpecialRounds.filter((n): n is number => typeof n === 'number')
+          : [],
+        activeRoundEvent: parsed.activeRoundEvent ?? null,
+        lastSpecialRoundWasNegative: Boolean(parsed.lastSpecialRoundWasNegative),
         history: Array.isArray(parsed.history)
           ? parsed.history.map((snap) => ({
               ...snap,
@@ -274,6 +280,25 @@ export function loadPersistentEventDecks(): PersistentEventDecks | null {
 export function savePersistentEventDecks(decks: PersistentEventDecks) {
   try {
     window.localStorage.setItem(KEYS.eventDecks, JSON.stringify(decks));
+  } catch {
+    // Ignore storage write errors
+  }
+}
+
+export function loadPersistentSpecialDeck(): PersistentDeck | null {
+  try {
+    const raw = window.localStorage.getItem(KEYS.specialRounds);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parseDeck(parsed);
+  } catch {
+    return null;
+  }
+}
+
+export function savePersistentSpecialDeck(deck: PersistentDeck) {
+  try {
+    window.localStorage.setItem(KEYS.specialRounds, JSON.stringify(deck));
   } catch {
     // Ignore storage write errors
   }
