@@ -14,23 +14,23 @@ const KEYS = {
   lastSquad: 'kocie-oczka-last-squad-v1',
   squads: 'kocie-oczka-squads-v1',
   prefs: 'kocie-oczka-prefs-v1',
+  eventDecks: 'kocie-oczka-event-decks-v2',
 };
 
-const COLOR_MAP: Record<string, AccentColorId> = {
-  teal: 'teal',
-  sky: 'sky',
-  amber: 'amber',
-  sage: 'sage',
-  apricot: 'apricot',
-  lavender: 'lavender',
-  indigo: 'indigo',
-  coral: 'coral',
-  // Legacy migrations
-  rose: 'coral',
-  mint: 'teal',
-  peach: 'apricot',
-  lemon: 'amber',
-};
+export interface PersistentDeck {
+  bag: string[];
+  recentIds: string[];
+}
+
+export interface PersistentEventDecks {
+  challenges: PersistentDeck;
+  small: PersistentDeck;
+  consolation: PersistentDeck;
+  medium: PersistentDeck;
+  large: PersistentDeck;
+}
+
+const VALID_COLOR_SET = new Set<string>(ACCENT_ORDER);
 
 const CAT_MAP: Record<string, CatStyleId> = {
   gules: 'gules',
@@ -50,13 +50,44 @@ const CAT_MAP: Record<string, CatStyleId> = {
   chmurka: 'star',
 };
 
-function normalizeProfile(p: PlayerProfile, idx: number): PlayerProfile {
-  return {
+function migrateUniqueColors<T extends { color: string }>(
+  items: T[]
+): Array<Omit<T, 'color'> & { color: AccentColorId }> {
+  const used = new Set<AccentColorId>();
+  const resolved: Array<AccentColorId | null> = items.map((item) => {
+    if (VALID_COLOR_SET.has(item.color)) {
+      const id = item.color as AccentColorId;
+      if (!used.has(id)) {
+        used.add(id);
+        return id;
+      }
+    }
+    return null;
+  });
+
+  return items.map((item, idx) => {
+    let color = resolved[idx];
+    if (!color) {
+      color =
+        ACCENT_ORDER.find((candidate) => !used.has(candidate)) ??
+        ACCENT_ORDER[idx % ACCENT_ORDER.length];
+      used.add(color);
+    }
+    return {
+      ...item,
+      color,
+    };
+  });
+}
+
+function normalizeProfiles(profiles: PlayerProfile[]): PlayerProfile[] {
+  const base = profiles.map((p, idx) => ({
     id: p.id || `p-${idx + 1}`,
     name: p.name || `Gracz ${idx + 1}`,
-    color: COLOR_MAP[p.color] ?? ACCENT_ORDER[idx % ACCENT_ORDER.length],
+    color: p.color as string,
     cat: CAT_MAP[p.cat] ?? CAT_STYLES[idx % CAT_STYLES.length].id,
-  };
+  }));
+  return migrateUniqueColors(base);
 }
 
 export interface AudioPrefs {
@@ -105,13 +136,30 @@ export function loadActiveMatch(): ActiveMatchState | null {
       typeof parsed.totalRounds === 'number' &&
       typeof parsed.round === 'number'
     ) {
+      const migratedPlayers = migrateUniqueColors(
+        parsed.players.map((p, idx) => ({
+          ...p,
+          color: p.color as string,
+          cat: CAT_MAP[p.cat] ?? CAT_STYLES[idx % CAT_STYLES.length].id,
+        }))
+      );
       return {
         ...parsed,
-        players: parsed.players.map((p, idx) => ({
-          ...p,
-          color: COLOR_MAP[p.color] ?? ACCENT_ORDER[idx % ACCENT_ORDER.length],
-          cat: CAT_MAP[p.cat] ?? CAT_STYLES[idx % CAT_STYLES.length].id,
-        })),
+        players: migratedPlayers,
+        history: Array.isArray(parsed.history)
+          ? parsed.history.map((snap) => ({
+              ...snap,
+              previousPlayers: Array.isArray(snap.previousPlayers)
+                ? migrateUniqueColors(
+                    snap.previousPlayers.map((p, idx) => ({
+                      ...p,
+                      color: p.color as string,
+                      cat: CAT_MAP[p.cat] ?? CAT_STYLES[idx % CAT_STYLES.length].id,
+                    }))
+                  )
+                : migratedPlayers,
+            }))
+          : [],
       };
     }
   } catch {
@@ -144,7 +192,7 @@ export function loadLastSquad(): LastSquadData | null {
     if (Array.isArray(parsed.players) && parsed.players.length >= 1 && parsed.players.length <= 8) {
       return {
         ...parsed,
-        players: parsed.players.map((p, idx) => normalizeProfile(p, idx)),
+        players: normalizeProfiles(parsed.players),
       };
     }
   } catch {
@@ -171,7 +219,7 @@ export function loadSavedSquads(): SavedSquad[] {
         .filter((s) => s && typeof s.id === 'string' && Array.isArray(s.players) && s.players.length >= 1)
         .map((s) => ({
           ...s,
-          players: s.players.map((p, idx) => normalizeProfile(p, idx)),
+          players: normalizeProfiles(s.players),
         }));
     }
   } catch {
@@ -185,5 +233,48 @@ export function saveSavedSquads(squads: SavedSquad[]) {
     window.localStorage.setItem(KEYS.squads, JSON.stringify(squads.slice(0, 12)));
   } catch {
     // Ignore
+  }
+}
+
+function parseDeck(value: unknown): PersistentDeck {
+  if (
+    value &&
+    typeof value === 'object' &&
+    Array.isArray((value as PersistentDeck).bag) &&
+    Array.isArray((value as PersistentDeck).recentIds)
+  ) {
+    return {
+      bag: (value as PersistentDeck).bag.filter((id): id is string => typeof id === 'string'),
+      recentIds: (value as PersistentDeck).recentIds.filter(
+        (id): id is string => typeof id === 'string'
+      ),
+    };
+  }
+  return { bag: [], recentIds: [] };
+}
+
+export function loadPersistentEventDecks(): PersistentEventDecks | null {
+  try {
+    const raw = window.localStorage.getItem(KEYS.eventDecks);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PersistentEventDecks>;
+    if (!parsed || typeof parsed !== 'object') return null;
+    return {
+      challenges: parseDeck(parsed.challenges),
+      small: parseDeck(parsed.small),
+      consolation: parseDeck(parsed.consolation),
+      medium: parseDeck(parsed.medium),
+      large: parseDeck(parsed.large),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function savePersistentEventDecks(decks: PersistentEventDecks) {
+  try {
+    window.localStorage.setItem(KEYS.eventDecks, JSON.stringify(decks));
+  } catch {
+    // Ignore storage write errors
   }
 }

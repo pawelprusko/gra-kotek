@@ -1,12 +1,12 @@
 export type AccentColorId =
-  | 'teal'
-  | 'sky'
-  | 'amber'
-  | 'sage'
-  | 'apricot'
-  | 'lavender'
-  | 'indigo'
-  | 'coral';
+  | 'blekit'
+  | 'kobalt'
+  | 'granat'
+  | 'orchidea'
+  | 'malina'
+  | 'roz'
+  | 'wisnia'
+  | 'kakao';
 
 export type CatStyleId =
   | 'scarf'
@@ -37,125 +37,134 @@ export interface AccentPalette {
   accent: string;
   accentHover: string;
   text: string;
+  buttonText: string;
   swatch: string;
 }
 
 export const ACCENT_PALETTES: Record<AccentColorId, AccentPalette> = {
-  teal: {
-    id: 'teal',
-    label: 'Turkusowy',
-    shortLabel: 'Turkus',
-    soft: '#ECF6F4',
-    softStrong: '#D5ECE8',
-    border: '#7EBDB5',
-    edge: '#569890',
-    accent: '#2A8C82',
-    accentHover: '#22736B',
-    text: '#144F49',
-    swatch: '#3CA69B',
-  },
-  sky: {
-    id: 'sky',
+  blekit: {
+    id: 'blekit',
     label: 'Błękitny',
     shortLabel: 'Błękit',
-    soft: '#EEF6FC',
-    softStrong: '#D7EBF9',
-    border: '#84B9E6',
-    edge: '#5792C4',
-    accent: '#2E7EC2',
-    accentHover: '#2567A0',
-    text: '#184A78',
-    swatch: '#5DA6E2',
+    soft: '#EBF5FC',
+    softStrong: '#D3E9F8',
+    border: '#1677B5',
+    edge: '#0F5988',
+    accent: '#1677B5',
+    accentHover: '#126398',
+    text: '#0F5480',
+    buttonText: '#FFFFFF',
+    swatch: '#1677B5',
   },
-  amber: {
-    id: 'amber',
-    label: 'Bursztynowy',
-    shortLabel: 'Bursztyn',
-    soft: '#FFF9E8',
-    softStrong: '#FDEEC4',
-    border: '#E6BD5A',
-    edge: '#BF932A',
-    accent: '#BD7E10',
-    accentHover: '#9E680C',
-    text: '#6E4500',
-    swatch: '#E8A828',
+  kobalt: {
+    id: 'kobalt',
+    label: 'Kobaltowy',
+    shortLabel: 'Kobalt',
+    soft: '#EDF2FC',
+    softStrong: '#D5E1F9',
+    border: '#2B56BF',
+    edge: '#1E3F91',
+    accent: '#2B56BF',
+    accentHover: '#2347A3',
+    text: '#1B3A87',
+    buttonText: '#FFFFFF',
+    swatch: '#2B56BF',
   },
-  sage: {
-    id: 'sage',
-    label: 'Szałwiowy',
-    shortLabel: 'Szałwia',
-    soft: '#F0F6EF',
-    softStrong: '#DCE9DA',
-    border: '#9ABF96',
-    edge: '#6F976B',
-    accent: '#4F7E4C',
-    accentHover: '#3F673D',
-    text: '#2B4A29',
-    swatch: '#7CA879',
-  },
-  apricot: {
-    id: 'apricot',
-    label: 'Morelowy',
-    shortLabel: 'Morela',
-    soft: '#FFF4EC',
-    softStrong: '#FCE2D0',
-    border: '#E8AD84',
-    edge: '#C48154',
-    accent: '#C9662C',
-    accentHover: '#AA5422',
-    text: '#7A3710',
-    swatch: '#EC955D',
-  },
-  lavender: {
-    id: 'lavender',
-    label: 'Lawendowy',
-    shortLabel: 'Lawenda',
-    soft: '#F3F0FA',
-    softStrong: '#E3DCF4',
-    border: '#B5A8DF',
-    edge: '#8C7BC0',
-    accent: '#6B5AA6',
-    accentHover: '#584890',
-    text: '#453870',
-    swatch: '#8B7AC2',
-  },
-  indigo: {
-    id: 'indigo',
+  granat: {
+    id: 'granat',
     label: 'Granatowy',
     shortLabel: 'Granat',
-    soft: '#EFF2F9',
-    softStrong: '#DBE2F1',
-    border: '#93A6D1',
-    edge: '#697EB0',
-    accent: '#3F568F',
-    accentHover: '#334675',
-    text: '#223056',
-    swatch: '#647CB5',
+    soft: '#ECEFF5',
+    softStrong: '#D6DCEB',
+    border: '#243866',
+    edge: '#172647',
+    accent: '#243866',
+    accentHover: '#1D2E54',
+    text: '#182647',
+    buttonText: '#FFFFFF',
+    swatch: '#243866',
   },
-  coral: {
-    id: 'coral',
-    label: 'Koralowy',
-    shortLabel: 'Koral',
-    soft: '#FCF1F2',
-    softStrong: '#F6DCE0',
-    border: '#DF9EA7',
-    edge: '#B9717B',
-    accent: '#BD5360',
-    accentHover: '#9E424E',
-    text: '#762832',
-    swatch: '#DC808C',
+  orchidea: {
+    id: 'orchidea',
+    label: 'Orchidea',
+    shortLabel: 'Orchidea',
+    soft: '#F8EFF8',
+    softStrong: '#EED7EE',
+    border: '#9E359B',
+    edge: '#752573',
+    accent: '#9E359B',
+    accentHover: '#872B85',
+    text: '#691E67',
+    buttonText: '#FFFFFF',
+    swatch: '#9E359B',
+  },
+  malina: {
+    id: 'malina',
+    label: 'Malinowy',
+    shortLabel: 'Malina',
+    soft: '#FDEEF4',
+    softStrong: '#F9D5E4',
+    border: '#B81D5E',
+    edge: '#8A1445',
+    accent: '#B81D5E',
+    accentHover: '#9E1750',
+    text: '#801241',
+    buttonText: '#FFFFFF',
+    swatch: '#B81D5E',
+  },
+  roz: {
+    id: 'roz',
+    label: 'Różowy',
+    shortLabel: 'Róż',
+    soft: '#FFF4F8',
+    softStrong: '#FCE0EC',
+    border: '#DF78A4',
+    edge: '#B85480',
+    accent: '#DF78A4',
+    accentHover: '#D46292',
+    text: '#82264E',
+    buttonText: '#4A122B',
+    swatch: '#DF78A4',
+  },
+  wisnia: {
+    id: 'wisnia',
+    label: 'Wiśniowy',
+    shortLabel: 'Wiśnia',
+    soft: '#FCEEEF',
+    softStrong: '#F7D7DA',
+    border: '#B82532',
+    edge: '#8A1923',
+    accent: '#B82532',
+    accentHover: '#9E1E2A',
+    text: '#7E151F',
+    buttonText: '#FFFFFF',
+    swatch: '#B82532',
+  },
+  kakao: {
+    id: 'kakao',
+    label: 'Kakaowy',
+    shortLabel: 'Kakao',
+    soft: '#F6F0ED',
+    softStrong: '#E8DDD7',
+    border: '#75493A',
+    edge: '#543227',
+    accent: '#75493A',
+    accentHover: '#633C2F',
+    text: '#4F2E23',
+    buttonText: '#FFFFFF',
+    swatch: '#75493A',
   },
 };
 
 export const ACCENT_ORDER: AccentColorId[] = [
-  'lavender',
-  'teal',
-  'sky',
-  'amber',
-  'sage',
-  'apricot',
-  'indigo',
-  'coral',
+  'blekit',
+  'kobalt',
+  'granat',
+  'orchidea',
+  'malina',
+  'roz',
+  'wisnia',
+  'kakao',
 ];
 
 export interface CatStyleMeta {

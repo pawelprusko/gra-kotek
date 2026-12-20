@@ -30,7 +30,7 @@ export function HomeScreen({
   enterSlideBack = false,
 }: HomeScreenProps) {
   const mascotCat = lastSquad?.players[0]?.cat ?? 'gules';
-  const mascotColor = lastSquad?.players[0]?.color ?? 'lavender';
+  const mascotColor = lastSquad?.players[0]?.color ?? 'blekit';
 
   const lastModeLabel = lastSquad
     ? GAME_MODES.find((m) => m.id === lastSquad.modeId)?.label ?? 'Szybka'

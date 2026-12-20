@@ -1,34 +1,66 @@
 import type { AudioMood } from './types';
 
+export type ModalMusicMode = 'none' | 'challenge' | 'bonus' | 'hold';
+
 // Warm mid-to-low register notes (C2 - G5; no piercing high music-box octave)
 const NOTE_FREQ: Record<string, number> = {
   C2: 65.41,
   D2: 73.42,
   E2: 82.41,
   F2: 87.31,
+  'F#2': 92.5,
   G2: 98.0,
+  'G#2': 103.83,
   A2: 110.0,
+  'A#2': 116.54,
   B2: 123.47,
   C3: 130.81,
+  'C#3': 138.59,
   D3: 146.83,
+  'D#3': 155.56,
   E3: 164.81,
   F3: 174.61,
+  'F#3': 185.0,
   G3: 196.0,
+  'G#3': 207.65,
   A3: 220.0,
+  'A#3': 233.08,
   B3: 246.94,
   C4: 261.63,
+  'C#4': 277.18,
   D4: 293.66,
+  'D#4': 311.13,
   E4: 329.63,
   F4: 349.23,
+  'F#4': 369.99,
   G4: 392.0,
+  'G#4': 415.3,
   A4: 440.0,
+  'A#4': 466.16,
   B4: 493.88,
   C5: 523.25,
+  'C#5': 554.37,
   D5: 587.33,
+  'D#5': 622.25,
   E5: 659.25,
   F5: 698.46,
+  'F#5': 739.99,
   G5: 783.99,
+  'G#5': 830.61,
+  A5: 880.0,
+  'A#5': 932.33,
+  B5: 987.77,
+  C6: 1046.5,
+  D6: 1174.66,
+  E6: 1318.51,
 };
+
+function transposeHz(note: string, semitones: number): number {
+  const base = NOTE_FREQ[note];
+  if (!base) return 0;
+  if (semitones === 0) return base;
+  return base * Math.pow(2, semitones / 12);
+}
 
 interface BarChord {
   bass: string;
@@ -36,124 +68,185 @@ interface BarChord {
   voicing: string[];
 }
 
-// 16-bar cozy indie board-game / soft lo-fi progression (Maj7 / m7 / add9 / 6add9)
+// Bright, sunny, playful "curious cat walk" progression (Gmaj7 / Em7 / Cmaj7 / D9 / Bm7 / Am7)
 const PROGRESSION_16: BarChord[] = [
-  // A-section (bars 1-8): Fmaj7 -> Em7 -> Dm7 -> Cmaj7 -> Fmaj7 -> Em7 -> Am7 -> G6add9
-  { bass: 'F2', fifth: 'C3', voicing: ['A3', 'C4', 'E4'] },
-  { bass: 'E2', fifth: 'B2', voicing: ['G3', 'B3', 'D4'] },
-  { bass: 'D2', fifth: 'A2', voicing: ['F3', 'A3', 'C4'] },
-  { bass: 'C2', fifth: 'G2', voicing: ['E3', 'G3', 'B3', 'D4'] },
-  { bass: 'F2', fifth: 'C3', voicing: ['A3', 'C4', 'E4', 'G4'] },
-  { bass: 'E2', fifth: 'B2', voicing: ['G3', 'B3', 'D4'] },
-  { bass: 'A2', fifth: 'E3', voicing: ['G3', 'C4', 'E4'] },
-  { bass: 'G2', fifth: 'D3', voicing: ['A3', 'B3', 'E4'] },
-  // B-section (bars 9-16): gentle adventurous shift
-  { bass: 'D2', fifth: 'A2', voicing: ['F3', 'A3', 'C4', 'E4'] },
-  { bass: 'E2', fifth: 'B2', voicing: ['G3', 'B3', 'D4', 'G4'] },
-  { bass: 'F2', fifth: 'C3', voicing: ['A3', 'C4', 'E4'] },
-  { bass: 'G2', fifth: 'D3', voicing: ['A3', 'B3', 'D4', 'E4'] },
-  { bass: 'A2', fifth: 'E3', voicing: ['G3', 'B3', 'C4', 'E4'] },
-  { bass: 'E2', fifth: 'B2', voicing: ['G3', 'B3', 'D4'] },
-  { bass: 'F2', fifth: 'C3', voicing: ['G3', 'A3', 'C4', 'E4'] },
-  { bass: 'C2', fifth: 'G2', voicing: ['E3', 'G3', 'B3', 'D4'] },
+  // A-section: cheerful bouncy loop
+  { bass: 'G2', fifth: 'D3', voicing: ['B3', 'D4', 'F#4'] },     // Gmaj7
+  { bass: 'E2', fifth: 'B2', voicing: ['G3', 'B3', 'D4', 'F#4'] }, // Em9
+  { bass: 'C3', fifth: 'G2', voicing: ['E3', 'G3', 'B3', 'D4'] }, // Cmaj9
+  { bass: 'D3', fifth: 'A2', voicing: ['F#3', 'A3', 'C4', 'E4'] }, // D9
+  { bass: 'G2', fifth: 'D3', voicing: ['B3', 'D4', 'F#4'] },     // Gmaj7
+  { bass: 'E2', fifth: 'B2', voicing: ['G3', 'B3', 'D4'] },      // Em7
+  { bass: 'A2', fifth: 'E3', voicing: ['G3', 'C4', 'E4'] },      // Am7
+  { bass: 'D3', fifth: 'A2', voicing: ['F#3', 'B3', 'E4'] },     // D6add9
+  // B-section: uplifting sunny lift
+  { bass: 'C3', fifth: 'G2', voicing: ['E3', 'G3', 'B3', 'E4'] }, // Cmaj7
+  { bass: 'D3', fifth: 'A2', voicing: ['F#3', 'A3', 'B3', 'E4'] }, // D6add9
+  { bass: 'B2', fifth: 'F#2', voicing: ['D3', 'F#3', 'A3', 'D4'] }, // Bm7
+  { bass: 'E2', fifth: 'B2', voicing: ['G3', 'B3', 'D4', 'F#4'] }, // Em9
+  { bass: 'A2', fifth: 'E3', voicing: ['G3', 'C4', 'E4'] },      // Am7
+  { bass: 'B2', fifth: 'F#2', voicing: ['A3', 'D4', 'F#4'] },    // Bm7
+  { bass: 'C3', fifth: 'G2', voicing: ['E3', 'G3', 'B3', 'D4'] }, // Cmaj9
+  { bass: 'D3', fifth: 'A2', voicing: ['F#3', 'A3', 'C4', 'E4'] }, // D9
 ];
 
-// 16 bars × 8 eighth-notes = 128 steps per loop (warm mellow pentatonic/maj7 lines in C4-E5)
+// Playful mid-register pizzicato / marimba cat-walk melody (16 bars × 8 eighth-notes = 128 steps)
 const GAME_MELODY_128: Array<string | null> = [
-  // 1: Fmaj7
-  'E4', null, null, 'G4', 'A4', null, 'E4', null,
-  // 2: Em7
-  null, 'D4', 'G4', null, 'B4', null, 'G4', null,
-  // 3: Dm7
-  'F4', null, 'A4', null, 'C5', null, 'A4', 'G4',
-  // 4: Cmaj7
-  'E4', null, null, 'D4', 'E4', null, null, null,
-  // 5: Fmaj7
-  'A4', null, 'G4', 'E4', null, 'C4', 'E4', null,
+  // 1: Gmaj7
+  'B4', null, 'D5', null, 'F#4', 'G4', 'A4', null,
+  // 2: Em9
+  'B4', null, 'G4', null, 'E4', null, 'G4', 'A4',
+  // 3: Cmaj9
+  'B4', null, 'G4', 'E4', null, 'D4', 'E4', 'G4',
+  // 4: D9
+  'A4', null, 'F#4', null, 'E4', 'F#4', 'A4', null,
+  // 5: Gmaj7
+  'B4', null, 'D5', null, 'B4', 'A4', 'G4', null,
   // 6: Em7
-  'D4', null, null, 'B3', 'D4', null, 'G4', null,
+  'E4', 'G4', 'B4', null, 'A4', null, 'G4', null,
   // 7: Am7
-  'E4', null, 'G4', null, 'A4', 'B4', 'C5', null,
-  // 8: G6add9
-  'B4', null, 'A4', null, 'G4', null, null, null,
-  // 9: Dm9
-  'A4', null, null, 'C5', 'E5', null, 'D5', null,
-  // 10: Em7
-  'B4', null, 'G4', null, 'D5', null, 'B4', null,
-  // 11: Fmaj7
-  'C5', null, 'A4', 'G4', 'E4', null, 'A4', null,
-  // 12: G6add9
-  'B4', null, null, 'G4', 'A4', null, 'D5', null,
-  // 13: Am9
-  'C5', null, 'B4', 'G4', 'E4', null, 'G4', null,
-  // 14: Em7
-  'D4', null, 'E4', 'G4', 'B4', null, 'G4', null,
-  // 15: Fmaj9
-  'A4', null, 'G4', null, 'E4', null, 'D4', null,
-  // 16: Cmaj9
-  'E4', null, null, 'G4', 'D4', null, null, null,
+  'C5', null, 'A4', 'G4', 'E4', null, 'A4', 'B4',
+  // 8: D6add9
+  'A4', null, 'F#4', null, 'D4', null, 'E4', 'F#4',
+  // 9: Cmaj7
+  'E4', 'G4', 'B4', null, 'D5', null, 'B4', null,
+  // 10: D6add9
+  'A4', null, 'F#4', 'A4', 'D5', null, 'B4', null,
+  // 11: Bm7
+  'F#4', null, 'A4', null, 'D5', 'B4', 'A4', null,
+  // 12: Em9
+  'G4', null, 'B4', null, 'E4', 'G4', 'A4', 'B4',
+  // 13: Am7
+  'C5', null, 'B4', 'A4', 'G4', null, 'E4', null,
+  // 14: Bm7
+  'D4', 'F#4', 'A4', null, 'B4', null, 'A4', null,
+  // 15: Cmaj9
+  'G4', null, 'B4', null, 'D5', 'B4', 'G4', null,
+  // 16: D9
+  'A4', null, 'E4', 'F#4', 'A4', null, null, null,
 ];
 
-// Even calmer, sparser melody for Menu / Home / Wizard screens
+// Lighter, breezier menu version of the cheerful cat theme
 const MENU_MELODY_128: Array<string | null> = [
-  'E4', null, null, null, 'G4', null, 'A4', null,
-  null, null, 'G4', null, 'E4', null, null, null,
-  'F4', null, null, null, 'A4', null, 'G4', null,
-  'E4', null, null, null, null, null, null, null,
-  'A4', null, null, null, 'E4', null, 'G4', null,
-  null, null, 'D4', null, 'G4', null, null, null,
-  'E4', null, null, 'G4', 'C5', null, null, null,
-  'B4', null, null, null, 'G4', null, null, null,
-  'A4', null, null, null, 'C5', null, null, 'D5',
-  'B4', null, null, null, 'G4', null, null, null,
-  'A4', null, 'G4', null, 'E4', null, null, null,
-  'B4', null, null, null, 'A4', null, null, null,
-  'C5', null, null, 'B4', 'G4', null, null, null,
-  'D4', null, null, null, 'G4', null, 'E4', null,
-  'A4', null, null, null, 'E4', null, 'G4', null,
-  'E4', null, null, null, null, null, null, null,
+  'B4', null, null, 'D5', 'A4', null, 'G4', null,
+  null, null, 'G4', null, 'B4', null, null, null,
+  'G4', null, null, 'E4', 'G4', null, 'B4', null,
+  'A4', null, null, null, 'F#4', null, null, null,
+  'B4', null, null, 'D5', 'B4', null, 'G4', null,
+  'E4', null, null, null, 'G4', null, null, null,
+  'C5', null, null, 'A4', 'G4', null, 'E4', null,
+  'A4', null, null, null, 'F#4', null, null, null,
+  'G4', null, null, 'B4', 'D5', null, null, null,
+  'A4', null, null, null, 'F#4', null, 'A4', null,
+  'B4', null, null, 'A4', 'F#4', null, null, null,
+  'G4', null, null, null, 'E4', null, null, null,
+  'C5', null, null, 'A4', 'G4', null, null, null,
+  'F#4', null, null, null, 'A4', null, null, null,
+  'G4', null, null, 'B4', 'A4', null, 'G4', null,
+  'A4', null, null, null, null, null, null, null,
 ];
 
-// Warm uplifting variation for Summary / Podium screen
+// Bright celebratory summary melody
 const SUMMARY_MELODY_128: Array<string | null> = [
-  'A4', null, 'C5', null, 'E5', null, 'C5', null,
-  'B4', null, 'G4', null, 'D5', null, null, null,
-  'C5', null, 'A4', 'G4', 'F4', null, 'A4', null,
+  'B4', null, 'D5', null, 'E5', null, 'D5', 'B4',
   'G4', null, 'B4', null, 'D5', null, null, null,
-  'C5', null, 'E5', null, 'D5', null, 'C5', null,
-  'B4', null, 'G4', null, 'B4', null, null, null,
-  'C5', null, 'B4', 'A4', 'E4', null, 'G4', null,
-  'B4', null, 'A4', null, 'G4', null, null, null,
-  'A4', null, 'C5', 'D5', 'E5', null, 'D5', null,
-  'B4', null, 'D5', null, 'E5', null, 'B4', null,
-  'C5', null, 'A4', null, 'G4', null, 'A4', null,
-  'B4', null, 'A4', null, 'D5', null, null, null,
-  'E5', null, 'C5', null, 'B4', null, 'G4', null,
-  'D4', null, 'G4', null, 'B4', null, 'G4', null,
-  'A4', null, 'C5', null, 'G4', null, 'E4', null,
-  'E4', null, 'G4', null, 'B4', null, null, null,
+  'C5', null, 'E5', 'D5', 'B4', null, 'G4', null,
+  'A4', null, 'D5', null, 'E5', null, 'D5', null,
+  'B4', null, 'D5', 'E5', 'F#5', null, 'E5', null,
+  'D5', null, 'B4', null, 'G4', null, 'B4', null,
+  'C5', null, 'A4', null, 'G4', 'A4', 'B4', null,
+  'D5', null, 'A4', null, 'F#4', null, 'A4', null,
+  'E5', null, 'D5', null, 'B4', null, 'G4', null,
+  'A4', null, 'B4', null, 'D5', null, 'E5', null,
+  'D5', null, 'B4', 'A4', 'F#4', null, 'A4', null,
+  'G4', null, 'B4', null, 'D5', null, 'B4', null,
+  'C5', null, 'E5', null, 'D5', null, 'C5', 'B4',
+  'A4', null, 'B4', null, 'D5', null, null, null,
+  'B4', null, 'D5', null, 'E5', 'D5', 'B4', null,
+  'A4', null, 'B4', null, 'D5', null, null, null,
+];
+
+// "Zadanie" — playful sneaky-cat riddle in D minor / chromatic (80 BPM, 4 bars × 8 eighth-steps = 32)
+// Sparse staccato notes with clear silent gaps ("skradanie się"!)
+const CHALLENGE_BASS_32: Array<string | null> = [
+  'D2', null, 'F2', null, 'G2', null, 'G#2', null,
+  'A2', null, null, null, 'G#2', null, 'G2', null,
+  'F2', null, null, 'E2', 'D2', null, null, null,
+  'A2', null, 'C#3', null, 'D2', null, null, null,
+];
+const CHALLENGE_MELODY_32: Array<string | null> = [
+  null, null, null, 'A3', null, 'A#3', null, null,
+  'A3', null, 'F3', null, null, null, 'E3', null,
+  null, 'D4', 'C#4', null, null, null, 'A3', null,
+  null, 'F3', null, 'G3', 'F3', null, null, null,
+];
+// Quiet dry woodblock clock-tick steps (no shaker!)
+const CHALLENGE_WOODBLOCK_32: Array<'hi' | 'lo' | null> = [
+  'lo', null, null, 'hi', null, null, 'lo', null,
+  'lo', null, null, null, 'hi', null, null, null,
+  'lo', null, null, 'hi', null, null, 'lo', null,
+  null, 'hi', null, null, 'lo', null, null, null,
+];
+
+// "Koci bonus" — luminous discovered-treasure harp/celesta loop in F Lydian (132 BPM, octave higher!)
+const BONUS_ARP_32: Array<string | null> = [
+  'F5', 'A5', 'C6', 'E5', 'B5', 'A5', 'G5', 'C6',
+  'G5', 'B5', 'D6', 'A5', 'E6', 'D6', 'B5', 'G5',
+  'F5', 'A5', 'B5', 'C6', 'E6', 'C6', 'A5', 'F5',
+  'G5', 'B5', 'C6', 'D6', 'F5', 'A5', 'C6', 'E6',
+];
+const BONUS_BELL_ACCENTS_32: Array<string | null> = [
+  'C6', null, null, null, 'B5', null, null, null,
+  'D6', null, null, null, 'E6', null, null, null,
+  'A5', null, null, null, 'C6', null, null, null,
+  'B5', null, null, null, 'E6', null, null, null,
 ];
 
 let ctx: AudioContext | null = null;
 let musicBusFilter: BiquadFilterNode | null = null;
 let musicMasterGain: GainNode | null = null;
+let musicPopupDuckGain: GainNode | null = null;
 let musicDuckGain: GainNode | null = null;
+
+let modalBusFilter: BiquadFilterNode | null = null;
+let modalMasterGain: GainNode | null = null;
+
 let sfxBusFilter: BiquadFilterNode | null = null;
 let noiseBuffer: AudioBuffer | null = null;
+let whooshBuffer: AudioBuffer | null = null;
 
 let sfxEnabled = true;
 let musicEnabled = true;
 let currentMood: AudioMood = 'menu';
+let modalMode: ModalMusicMode = 'none';
+let activeModalLoop: 'challenge' | 'bonus' | null = null;
 let duckTimeoutId: number | null = null;
 
 let schedulerId: number | null = null;
 let stepIndex = 0;
 let nextNoteTime = 0;
 let isMusicRunning = false;
+
+let modalSchedulerId: number | null = null;
+let modalStepIndex = 0;
+let nextModalNoteTime = 0;
+
 let hasUserUnlocked = false;
 let lifecycleBound = false;
-let whooshBuffer: AudioBuffer | null = null;
 let finalRoundStage: 0 | 1 | 2 | 3 = 0;
+
+function getFinalRoundParams(stage: 0 | 1 | 2 | 3) {
+  if (stage === 1) {
+    return { tempoMult: 1.09, semitones: 1, filterAdd: 400, pulseMult: 1.12 };
+  }
+  if (stage === 2) {
+    return { tempoMult: 1.18, semitones: 2, filterAdd: 800, pulseMult: 1.24 };
+  }
+  if (stage === 3) {
+    return { tempoMult: 1.26, semitones: 3, filterAdd: 1200, pulseMult: 1.36 };
+  }
+  return { tempoMult: 1.0, semitones: 0, filterAdd: 0, pulseMult: 1.0 };
+}
 
 function getCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -179,7 +272,6 @@ function getWhooshBuffer(ac: AudioContext): AudioBuffer {
   const length = Math.floor(ac.sampleRate * 0.65);
   const buffer = ac.createBuffer(1, length, ac.sampleRate);
   const data = buffer.getChannelData(0);
-  // Smooth velvety pink-ish noise for a cozy paw swipe whoosh
   let last = 0;
   let last2 = 0;
   for (let i = 0; i < length; i += 1) {
@@ -197,7 +289,6 @@ function getNoiseBuffer(ac: AudioContext): AudioBuffer {
   const length = Math.floor(ac.sampleRate * 0.22);
   const buffer = ac.createBuffer(1, length, ac.sampleRate);
   const data = buffer.getChannelData(0);
-  // Softened pink-ish noise so shaker feels like a warm brush
   let last = 0;
   for (let i = 0; i < length; i += 1) {
     const white = Math.random() * 2 - 1;
@@ -211,37 +302,69 @@ function getNoiseBuffer(ac: AudioContext): AudioBuffer {
 function ensureMusicGraph(ac: AudioContext): {
   bus: BiquadFilterNode;
   master: GainNode;
+  popupDuck: GainNode;
   duck: GainNode;
 } {
-  if (!musicBusFilter || !musicMasterGain || !musicDuckGain) {
+  if (!musicBusFilter || !musicMasterGain || !musicPopupDuckGain || !musicDuckGain) {
     const filter = ac.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(1350, ac.currentTime);
+    filter.frequency.setValueAtTime(1450, ac.currentTime);
     filter.Q.setValueAtTime(0.65, ac.currentTime);
 
     const master = ac.createGain();
+    const popupDuck = ac.createGain();
     const duck = ac.createGain();
-    // Subtle tabletop level so conversation is never drowned out
+    // Moderate cozy tabletop level so conversation stays effortless
     master.gain.setValueAtTime(musicEnabled ? 0.72 : 0.0001, ac.currentTime);
+    popupDuck.gain.setValueAtTime(modalMode === 'none' ? 1.0 : 0.0001, ac.currentTime);
     duck.gain.setValueAtTime(1.0, ac.currentTime);
 
     filter.connect(master);
-    master.connect(duck);
+    master.connect(popupDuck);
+    popupDuck.connect(duck);
     duck.connect(ac.destination);
 
     musicBusFilter = filter;
     musicMasterGain = master;
+    musicPopupDuckGain = popupDuck;
     musicDuckGain = duck;
   }
-  return { bus: musicBusFilter, master: musicMasterGain, duck: musicDuckGain };
+  return {
+    bus: musicBusFilter,
+    master: musicMasterGain,
+    popupDuck: musicPopupDuckGain,
+    duck: musicDuckGain,
+  };
+}
+
+function ensureModalGraph(ac: AudioContext): {
+  bus: BiquadFilterNode;
+  master: GainNode;
+} {
+  if (!modalBusFilter || !modalMasterGain) {
+    const filter = ac.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(2100, ac.currentTime);
+    filter.Q.setValueAtTime(0.55, ac.currentTime);
+
+    const master = ac.createGain();
+    master.gain.setValueAtTime(0.0001, ac.currentTime);
+
+    filter.connect(master);
+    master.connect(ac.destination);
+
+    modalBusFilter = filter;
+    modalMasterGain = master;
+  }
+  return { bus: modalBusFilter, master: modalMasterGain };
 }
 
 function ensureSfxBus(ac: AudioContext): BiquadFilterNode {
   if (!sfxBusFilter) {
     const filter = ac.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(1650, ac.currentTime);
-    filter.Q.setValueAtTime(0.6, ac.currentTime);
+    filter.frequency.setValueAtTime(1950, ac.currentTime);
+    filter.Q.setValueAtTime(0.55, ac.currentTime);
     filter.connect(ac.destination);
     sfxBusFilter = filter;
   }
@@ -257,21 +380,25 @@ export function setAudioPreferences(nextMusic: boolean, nextSfx: boolean) {
     musicMasterGain.gain.setValueAtTime(Math.max(0.0001, musicMasterGain.gain.value), now);
     musicMasterGain.gain.exponentialRampToValueAtTime(
       musicEnabled ? 0.72 : 0.0001,
-      now + 0.25
+      now + 0.22
     );
+  }
+  if (ctx && modalMasterGain) {
+    const now = ctx.currentTime;
+    const target = musicEnabled && activeModalLoop !== null ? 0.85 : 0.0001;
+    modalMasterGain.gain.cancelScheduledValues(now);
+    modalMasterGain.gain.setValueAtTime(Math.max(0.0001, modalMasterGain.gain.value), now);
+    modalMasterGain.gain.exponentialRampToValueAtTime(target, now + 0.2);
   }
 }
 
 function getTargetMusicFilterHz(mood: AudioMood, stage: 0 | 1 | 2 | 3): number {
-  const base = mood === 'menu' ? 1240 : mood === 'summary' ? 1560 : 1420;
+  const base = mood === 'menu' ? 1380 : mood === 'summary' ? 1720 : 1560;
   if (mood !== 'game') return base;
-  if (stage === 1) return base + 250; // 3 rounds left: +250 Hz
-  if (stage === 2) return base + 550; // 2 rounds left: +550 Hz
-  if (stage === 3) return base + 900; // Last round: +900 Hz
-  return base;
+  return base + getFinalRoundParams(stage).filterAdd;
 }
 
-function applyMusicFilter(durationSec = 1.2) {
+function applyMusicFilter(durationSec = 1.0) {
   if (!ctx || !musicBusFilter) return;
   const now = ctx.currentTime;
   const targetHz = getTargetMusicFilterHz(currentMood, finalRoundStage);
@@ -285,17 +412,17 @@ export function setMusicMood(mood: AudioMood) {
   if (mood !== 'game') {
     finalRoundStage = 0;
   }
-  applyMusicFilter(mood === 'game' ? 0.9 : 1.1);
+  applyMusicFilter(mood === 'game' ? 0.8 : 1.0);
 }
 
 /**
- * Gently opens the low-pass filter on the existing soft lo-fi loop during the final 3 rounds.
- * Never restarts the loop, changes tempo, or alters gain.
+ * Smoothly shifts tempo, pitch (+1/+2/+3 semitones), filter cutoff (+400/+800/+1200 Hz),
+ * and rhythmic pulse during the final 3 rounds — without restarting AudioContext or stacking loops.
  */
 export function setFinalRoundIntensity(stage: 0 | 1 | 2 | 3) {
   if (finalRoundStage === stage) return;
   finalRoundStage = stage;
-  applyMusicFilter(1.2);
+  applyMusicFilter(0.95);
 }
 
 function duckTemporarily(durationMs: number, targetLevel = 0.25) {
@@ -303,18 +430,18 @@ function duckTemporarily(durationMs: number, targetLevel = 0.25) {
   const now = ctx.currentTime;
   musicDuckGain.gain.cancelScheduledValues(now);
   musicDuckGain.gain.setValueAtTime(Math.max(0.0001, musicDuckGain.gain.value), now);
-  musicDuckGain.gain.exponentialRampToValueAtTime(targetLevel, now + 0.09);
+  musicDuckGain.gain.exponentialRampToValueAtTime(targetLevel, now + 0.08);
   if (duckTimeoutId !== null) window.clearTimeout(duckTimeoutId);
   duckTimeoutId = window.setTimeout(() => {
     if (!ctx || !musicDuckGain) return;
     const t = ctx.currentTime;
     musicDuckGain.gain.cancelScheduledValues(t);
     musicDuckGain.gain.setValueAtTime(Math.max(0.0001, musicDuckGain.gain.value), t);
-    musicDuckGain.gain.exponentialRampToValueAtTime(1.0, t + 0.5);
+    musicDuckGain.gain.exponentialRampToValueAtTime(1.0, t + 0.42);
   }, durationMs);
 }
 
-/** Warm felt-piano / soft Rhodes electric-piano key (full midrange, no piercing high harmonics) */
+/** Warm felt-piano / soft Rhodes key */
 function scheduleFeltKey(
   ac: AudioContext,
   dest: AudioNode,
@@ -322,38 +449,73 @@ function scheduleFeltKey(
   when: number,
   duration: number,
   volume: number,
-  attack = 0.024
+  attack = 0.02
 ) {
-  // Fundamental sine body
+  if (freq <= 0) return;
   const osc1 = ac.createOscillator();
   const gain1 = ac.createGain();
   osc1.type = 'sine';
   osc1.frequency.setValueAtTime(freq, when);
   gain1.gain.setValueAtTime(0.0001, when);
   gain1.gain.exponentialRampToValueAtTime(volume, when + attack);
-  gain1.gain.exponentialRampToValueAtTime(volume * 0.45, when + Math.min(0.18, duration * 0.35));
+  gain1.gain.exponentialRampToValueAtTime(volume * 0.45, when + Math.min(0.16, duration * 0.35));
   gain1.gain.exponentialRampToValueAtTime(0.0001, when + duration);
   osc1.connect(gain1);
   gain1.connect(dest);
   osc1.start(when);
   osc1.stop(when + duration + 0.04);
 
-  // Subtle warm triangle layer slightly detuned for cozy chorus feel
   const osc2 = ac.createOscillator();
   const gain2 = ac.createGain();
   osc2.type = 'triangle';
   osc2.frequency.setValueAtTime(freq, when);
-  osc2.detune.setValueAtTime(3.2, when);
+  osc2.detune.setValueAtTime(3.0, when);
   gain2.gain.setValueAtTime(0.0001, when);
-  gain2.gain.exponentialRampToValueAtTime(volume * 0.32, when + attack * 1.1);
-  gain2.gain.exponentialRampToValueAtTime(0.0001, when + duration * 0.72);
+  gain2.gain.exponentialRampToValueAtTime(volume * 0.3, when + attack * 1.1);
+  gain2.gain.exponentialRampToValueAtTime(0.0001, when + duration * 0.68);
   osc2.connect(gain2);
   gain2.connect(dest);
   osc2.start(when);
-  osc2.stop(when + duration * 0.75 + 0.04);
+  osc2.stop(when + duration * 0.72 + 0.04);
 }
 
-/** Warm rounded bass tone (reads well on phone speakers) */
+/** Playful soft pizzicato / wooden marimba pluck (mid-register, bouncy & warm) */
+function schedulePizzPluck(
+  ac: AudioContext,
+  dest: AudioNode,
+  freq: number,
+  when: number,
+  duration: number,
+  volume: number
+) {
+  if (freq <= 0) return;
+  const osc = ac.createOscillator();
+  const gain = ac.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(freq, when);
+  gain.gain.setValueAtTime(0.0001, when);
+  gain.gain.exponentialRampToValueAtTime(volume, when + 0.008);
+  gain.gain.exponentialRampToValueAtTime(volume * 0.25, when + Math.min(0.09, duration * 0.45));
+  gain.gain.exponentialRampToValueAtTime(0.0001, when + duration);
+  osc.connect(gain);
+  gain.connect(dest);
+  osc.start(when);
+  osc.stop(when + duration + 0.03);
+
+  const body = ac.createOscillator();
+  const bodyGain = ac.createGain();
+  body.type = 'sine';
+  body.frequency.setValueAtTime(freq, when);
+  bodyGain.gain.setValueAtTime(0.0001, when);
+  bodyGain.gain.exponentialRampToValueAtTime(volume * 0.7, when + 0.009);
+  bodyGain.gain.exponentialRampToValueAtTime(0.0001, when + duration * 0.85);
+  body.connect(bodyGain);
+  bodyGain.connect(dest);
+  body.start(when);
+  body.stop(when + duration + 0.03);
+}
+
+/** Warm rounded bass tone (reads clearly on phone speakers) */
 function scheduleWarmBass(
   ac: AudioContext,
   dest: AudioNode,
@@ -362,9 +524,10 @@ function scheduleWarmBass(
   duration: number,
   volume: number
 ) {
+  if (freq <= 0) return;
   const lp = ac.createBiquadFilter();
   lp.type = 'lowpass';
-  lp.frequency.setValueAtTime(420, when);
+  lp.frequency.setValueAtTime(520, when);
 
   const osc = ac.createOscillator();
   const tri = ac.createOscillator();
@@ -373,16 +536,15 @@ function scheduleWarmBass(
   osc.type = 'sine';
   osc.frequency.setValueAtTime(freq, when);
 
-  // Slight octave-up triangle keeps bass audible on tiny mobile speakers
   tri.type = 'triangle';
   tri.frequency.setValueAtTime(freq * 2, when);
 
   const triGain = ac.createGain();
-  triGain.gain.setValueAtTime(0.18, when);
+  triGain.gain.setValueAtTime(0.22, when);
 
   gain.gain.setValueAtTime(0.0001, when);
-  gain.gain.exponentialRampToValueAtTime(volume, when + 0.028);
-  gain.gain.exponentialRampToValueAtTime(volume * 0.6, when + duration * 0.4);
+  gain.gain.exponentialRampToValueAtTime(volume, when + 0.018);
+  gain.gain.exponentialRampToValueAtTime(volume * 0.55, when + duration * 0.4);
   gain.gain.exponentialRampToValueAtTime(0.0001, when + duration);
 
   osc.connect(gain);
@@ -393,11 +555,11 @@ function scheduleWarmBass(
 
   osc.start(when);
   tri.start(when);
-  osc.stop(when + duration + 0.05);
-  tri.stop(when + duration + 0.05);
+  osc.stop(when + duration + 0.04);
+  tri.stop(when + duration + 0.04);
 }
 
-/** Very soft breathy lo-fi brush / shaker texture */
+/** Soft breathy brush / shaker texture */
 function scheduleBrushShaker(
   ac: AudioContext,
   dest: AudioNode,
@@ -410,13 +572,13 @@ function scheduleBrushShaker(
 
   const bp = ac.createBiquadFilter();
   bp.type = 'bandpass';
-  bp.frequency.setValueAtTime(accent ? 2550 : 2100, when);
+  bp.frequency.setValueAtTime(accent ? 2650 : 2200, when);
   bp.Q.setValueAtTime(1.5, when);
 
   const gain = ac.createGain();
-  const dur = accent ? 0.11 : 0.065;
+  const dur = accent ? 0.1 : 0.06;
   gain.gain.setValueAtTime(0.0001, when);
-  gain.gain.exponentialRampToValueAtTime(volume, when + 0.012);
+  gain.gain.exponentialRampToValueAtTime(volume, when + 0.01);
   gain.gain.exponentialRampToValueAtTime(0.0001, when + dur);
 
   src.connect(bp);
@@ -432,19 +594,23 @@ function tickScheduler() {
   if (ctx.state !== 'running') return;
 
   const { bus } = ensureMusicGraph(ctx);
-  const lookahead = 0.36;
+  const lookahead = 0.34;
 
   while (nextNoteTime < ctx.currentTime + lookahead) {
     const mood = currentMood;
+    const stage = mood === 'game' ? finalRoundStage : 0;
+    const { tempoMult, semitones, pulseMult } = getFinalRoundParams(stage);
+
     const step = stepIndex % 128;
     const bar = Math.floor(step / 8);
-    const beatInBar = step % 8; // 0..7 eighth-note slots per bar
+    const beatInBar = step % 8; // 0..7 eighth-note slots
     const chord = PROGRESSION_16[bar];
 
-    const bpm = mood === 'menu' ? 90 : mood === 'summary' ? 96 : 94;
-    const eighth = 60 / bpm / 2;
-    // Gentle soft lo-fi swing offset on odd eighth notes
-    const swingOffset = beatInBar % 2 === 1 ? eighth * 0.08 : 0;
+    // Brighter, bouncier base BPM (102 menu / 108 game / 112 summary) scaled by final-round tempo
+    const baseBpm = mood === 'menu' ? 102 : mood === 'summary' ? 112 : 108;
+    const effectiveBpm = baseBpm * tempoMult;
+    const eighth = 60 / effectiveBpm / 2;
+    const swingOffset = beatInBar % 2 === 1 ? eighth * 0.1 : 0;
     const t = nextNoteTime + swingOffset;
 
     const melodyArr =
@@ -454,49 +620,63 @@ function tickScheduler() {
         ? SUMMARY_MELODY_128
         : GAME_MELODY_128;
 
-    // 1. Warm rolled felt-piano chord pad on beat 1 (and soft touch on beat 3.5 in game/summary)
+    // 1. Warm sunny felt-piano chord pad on beat 1 (+ buoyant off-beat comping)
     if (beatInBar === 0) {
-      const chordVol = mood === 'menu' ? 0.028 : mood === 'summary' ? 0.036 : 0.032;
+      const chordVol = mood === 'menu' ? 0.026 : mood === 'summary' ? 0.032 : 0.028;
       chord.voicing.forEach((n, idx) => {
-        if (NOTE_FREQ[n]) {
-          scheduleFeltKey(ctx!, bus, NOTE_FREQ[n], t + idx * 0.026, eighth * 6.8, chordVol, 0.036);
+        const hz = transposeHz(n, semitones);
+        if (hz > 0) {
+          scheduleFeltKey(ctx!, bus, hz, t + idx * 0.022, eighth * 5.6, chordVol, 0.028);
         }
       });
-    } else if (beatInBar === 5 && mood !== 'menu') {
-      // Gentle cozy comping echo on "and" of beat 3
-      const compVol = 0.017;
+    } else if ((beatInBar === 3 || beatInBar === 6) && mood !== 'menu') {
+      const compVol = 0.015 * Math.min(1.25, pulseMult);
       chord.voicing.slice(0, 2).forEach((n, idx) => {
-        if (NOTE_FREQ[n]) {
-          scheduleFeltKey(ctx!, bus, NOTE_FREQ[n], t + idx * 0.018, eighth * 2.6, compVol, 0.028);
+        const hz = transposeHz(n, semitones);
+        if (hz > 0) {
+          schedulePizzPluck(ctx!, bus, hz, t + idx * 0.014, eighth * 1.4, compVol);
         }
       });
     }
 
-    // 2. Mellow melody in cozy mid-register (C4-E5)
+    // 2. Playful "curious cat" pizzicato / marimba lead melody
     const melNote = melodyArr[step];
-    if (melNote && NOTE_FREQ[melNote]) {
-      const melVol = mood === 'menu' ? 0.044 : mood === 'summary' ? 0.056 : 0.05;
-      scheduleFeltKey(ctx!, bus, NOTE_FREQ[melNote], t, eighth * 2.5, melVol, 0.022);
+    if (melNote) {
+      const hz = transposeHz(melNote, semitones);
+      if (hz > 0) {
+        const melVol = mood === 'menu' ? 0.042 : mood === 'summary' ? 0.052 : 0.048;
+        schedulePizzPluck(ctx!, bus, hz, t, eighth * 1.85, melVol);
+      }
     }
 
-    // 3. Soft warm bass pulse (beat 1 & gentle beat 3 / occasional fifth pickup)
-    const bassVol = mood === 'menu' ? 0.052 : 0.068;
-    if (beatInBar === 0 && NOTE_FREQ[chord.bass]) {
-      scheduleWarmBass(ctx!, bus, NOTE_FREQ[chord.bass], nextNoteTime, eighth * 3.8, bassVol);
-    } else if (beatInBar === 4 && NOTE_FREQ[chord.fifth]) {
-      scheduleWarmBass(ctx!, bus, NOTE_FREQ[chord.fifth], nextNoteTime, eighth * 2.6, bassVol * 0.72);
-    } else if (beatInBar === 7 && bar % 2 === 1 && mood === 'game' && NOTE_FREQ[chord.fifth]) {
-      scheduleWarmBass(ctx!, bus, NOTE_FREQ[chord.fifth], t, eighth * 0.9, bassVol * 0.42);
+    // 3. Cheerful bouncy bass pulse (stronger pulse during final 2 rounds!)
+    const bassVol = (mood === 'menu' ? 0.048 : 0.064) * pulseMult;
+    if (beatInBar === 0) {
+      scheduleWarmBass(ctx!, bus, transposeHz(chord.bass, semitones), nextNoteTime, eighth * 2.8, bassVol);
+    } else if (beatInBar === 4) {
+      scheduleWarmBass(
+        ctx!,
+        bus,
+        transposeHz(chord.fifth, semitones),
+        nextNoteTime,
+        eighth * 2.2,
+        bassVol * 0.78
+      );
+    } else if (beatInBar === 6 && mood === 'game' && stage >= 2) {
+      // Extra finale bounce pickup in final 2 rounds
+      scheduleWarmBass(ctx!, bus, transposeHz(chord.bass, semitones), nextNoteTime, eighth * 1.0, bassVol * 0.56);
+    } else if (beatInBar === 7 && bar % 2 === 1 && mood !== 'menu') {
+      scheduleWarmBass(ctx!, bus, transposeHz(chord.fifth, semitones), t, eighth * 0.9, bassVol * 0.48);
     }
 
-    // 4. Very soft breathy brush/shaker groove
+    // 4. Sprightly brush/shaker groove (livelier in final 3 rounds)
+    const shakerBase = (mood === 'menu' ? 0.011 : 0.017) * pulseMult;
     if (beatInBar === 2 || beatInBar === 6) {
-      // Soft backbeat brush
-      scheduleBrushShaker(ctx!, bus, nextNoteTime, mood === 'menu' ? 0.012 : 0.018, true);
-    } else if (beatInBar === 4 || beatInBar === 0) {
-      scheduleBrushShaker(ctx!, bus, nextNoteTime, mood === 'menu' ? 0.006 : 0.009, false);
-    } else if (beatInBar % 2 === 1 && mood !== 'menu') {
-      scheduleBrushShaker(ctx!, bus, t, 0.007, false);
+      scheduleBrushShaker(ctx!, bus, nextNoteTime, shakerBase, true);
+    } else if (beatInBar === 0 || beatInBar === 4) {
+      scheduleBrushShaker(ctx!, bus, nextNoteTime, shakerBase * 0.55, false);
+    } else if (mood !== 'menu' && (beatInBar % 2 === 1 || stage >= 2)) {
+      scheduleBrushShaker(ctx!, bus, t, shakerBase * (stage >= 2 ? 0.55 : 0.4), false);
     }
 
     nextNoteTime += eighth;
@@ -504,8 +684,243 @@ function tickScheduler() {
   }
 }
 
+/** Short, heavily low-passed staccato bassoon/pizzicato pluck for sneaky "Zadanie" loop */
+function scheduleBassoonStaccato(
+  ac: AudioContext,
+  dest: AudioNode,
+  freq: number,
+  when: number,
+  duration: number,
+  volume: number,
+  useSquare = false
+) {
+  if (freq <= 0) return;
+  const lp = ac.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(useSquare ? 430 : 540, when);
+  lp.Q.setValueAtTime(1.1, when);
+
+  const osc = ac.createOscillator();
+  const gain = ac.createGain();
+  osc.type = useSquare ? 'square' : 'triangle';
+  osc.frequency.setValueAtTime(freq, when);
+
+  // Crisp short staccato envelope leaving silence before next step
+  const clipDur = Math.min(duration, 0.16);
+  gain.gain.setValueAtTime(0.0001, when);
+  gain.gain.exponentialRampToValueAtTime(volume, when + 0.01);
+  gain.gain.exponentialRampToValueAtTime(volume * 0.28, when + clipDur * 0.45);
+  gain.gain.exponentialRampToValueAtTime(0.0001, when + clipDur);
+
+  osc.connect(lp);
+  lp.connect(gain);
+  gain.connect(dest);
+  osc.start(when);
+  osc.stop(when + clipDur + 0.03);
+}
+
+/** Quiet dry woodblock / clock-tick percussion for sneaky "Zadanie" loop */
+function scheduleWoodblock(
+  ac: AudioContext,
+  dest: AudioNode,
+  when: number,
+  high: boolean,
+  volume = 0.042
+) {
+  const osc = ac.createOscillator();
+  const bp = ac.createBiquadFilter();
+  const gain = ac.createGain();
+
+  const baseFreq = high ? 940 : 680;
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(baseFreq, when);
+  osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.72, when + 0.038);
+
+  bp.type = 'bandpass';
+  bp.frequency.setValueAtTime(high ? 1150 : 820, when);
+  bp.Q.setValueAtTime(3.2, when);
+
+  gain.gain.setValueAtTime(0.0001, when);
+  gain.gain.exponentialRampToValueAtTime(volume, when + 0.003);
+  gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.048);
+
+  osc.connect(bp);
+  bp.connect(gain);
+  gain.connect(dest);
+  osc.start(when);
+  osc.stop(when + 0.065);
+}
+
+/** Shimmering pure celesta / harp bell for bright Lydian "Koci bonus" loop */
+function scheduleCelestaBell(
+  ac: AudioContext,
+  dest: AudioNode,
+  freq: number,
+  when: number,
+  duration: number,
+  volume: number,
+  withShimmer = false
+) {
+  if (freq <= 0) return;
+  const osc = ac.createOscillator();
+  const gain = ac.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(freq, when);
+  gain.gain.setValueAtTime(0.0001, when);
+  gain.gain.exponentialRampToValueAtTime(volume, when + 0.007);
+  gain.gain.exponentialRampToValueAtTime(volume * 0.32, when + duration * 0.38);
+  gain.gain.exponentialRampToValueAtTime(0.0001, when + duration);
+  osc.connect(gain);
+  gain.connect(dest);
+  osc.start(when);
+  osc.stop(when + duration + 0.04);
+
+  if (withShimmer) {
+    // Gentle crystalline octave-5th/harmonic glint without harshness
+    const harm = ac.createOscillator();
+    const hGain = ac.createGain();
+    harm.type = 'sine';
+    harm.frequency.setValueAtTime(freq * 2, when);
+    hGain.gain.setValueAtTime(0.0001, when);
+    hGain.gain.exponentialRampToValueAtTime(volume * 0.16, when + 0.009);
+    hGain.gain.exponentialRampToValueAtTime(0.0001, when + duration * 0.55);
+    harm.connect(hGain);
+    hGain.connect(dest);
+    harm.start(when);
+    harm.stop(when + duration * 0.6 + 0.04);
+  }
+}
+
+function tickModalScheduler() {
+  if (!activeModalLoop || !ctx) return;
+  if (ctx.state !== 'running') return;
+
+  const { bus } = ensureModalGraph(ctx);
+  const lookahead = 0.34;
+
+  while (nextModalNoteTime < ctx.currentTime + lookahead) {
+    const step = modalStepIndex % 32;
+
+    if (activeModalLoop === 'challenge') {
+      // Slow, sneaky D-minor cat riddle (80 BPM, crisp silences, bassoon + woodblock tick, NO shaker)
+      const eighth = 60 / 80 / 2;
+      const t = nextModalNoteTime;
+
+      const bass = CHALLENGE_BASS_32[step];
+      if (bass && NOTE_FREQ[bass]) {
+        scheduleBassoonStaccato(ctx, bus, NOTE_FREQ[bass], t, 0.15, 0.075, true);
+      }
+
+      const mel = CHALLENGE_MELODY_32[step];
+      if (mel && NOTE_FREQ[mel]) {
+        scheduleBassoonStaccato(ctx, bus, NOTE_FREQ[mel], t + 0.01, 0.125, 0.072, false);
+      }
+
+      const tick = CHALLENGE_WOODBLOCK_32[step];
+      if (tick) {
+        scheduleWoodblock(ctx, bus, t, tick === 'hi', tick === 'hi' ? 0.036 : 0.028);
+      }
+
+      nextModalNoteTime += eighth;
+    } else {
+      // Lively luminous F-Lydian treasure celesta/harp arpeggio (132 BPM, octave higher, NO drums/shaker!)
+      const eighth = 60 / 132 / 2;
+      const t = nextModalNoteTime;
+
+      const arp = BONUS_ARP_32[step];
+      if (arp && NOTE_FREQ[arp]) {
+        scheduleCelestaBell(ctx, bus, NOTE_FREQ[arp], t, eighth * 3.1, 0.032, step % 4 === 0);
+      }
+
+      const bell = BONUS_BELL_ACCENTS_32[step];
+      if (bell && NOTE_FREQ[bell]) {
+        scheduleCelestaBell(ctx, bus, NOTE_FREQ[bell], t, eighth * 4.8, 0.042, true);
+      }
+
+      nextModalNoteTime += eighth;
+    }
+
+    modalStepIndex = (modalStepIndex + 1) % 32;
+  }
+}
+
+function stopModalLoopScheduler() {
+  if (modalSchedulerId !== null) {
+    window.clearInterval(modalSchedulerId);
+    modalSchedulerId = null;
+  }
+}
+
+function startModalLoopScheduler(ac: AudioContext, initialDelaySec = 0.05) {
+  stopModalLoopScheduler();
+  modalStepIndex = 0;
+  nextModalNoteTime = ac.currentTime + initialDelaySec;
+  modalSchedulerId = window.setInterval(tickModalScheduler, 95);
+  tickModalScheduler();
+}
+
+/**
+ * Fast, clean switch between main game music (~110ms fade-out) and dedicated popup soundtracks.
+ * Delays the loop beat slightly so the entry sting plays cleanly first without melody overlap.
+ * Use 'hold' between Bonus -> Turn Transition -> Zadanie so normal game music never blips back on!
+ */
+export function setModalMusicMode(nextMode: ModalMusicMode) {
+  if (modalMode === nextMode) return;
+  const prevLoop = activeModalLoop;
+  modalMode = nextMode;
+
+  if (!ctx) {
+    activeModalLoop = nextMode === 'challenge' || nextMode === 'bonus' ? nextMode : null;
+    return;
+  }
+  const ac = ctx;
+  const { popupDuck } = ensureMusicGraph(ac);
+  const { bus: mBus, master: mMaster } = ensureModalGraph(ac);
+  const now = ac.currentTime;
+
+  // 1. Fast fade-out (~110ms) when opening a popup; smooth fade-in (~240ms) on close
+  const targetMainGain = nextMode === 'none' ? 1.0 : 0.0001;
+  popupDuck.gain.cancelScheduledValues(now);
+  popupDuck.gain.setValueAtTime(Math.max(0.0001, popupDuck.gain.value), now);
+  popupDuck.gain.exponentialRampToValueAtTime(targetMainGain, now + (nextMode === 'none' ? 0.24 : 0.11));
+
+  // 2. Modal soundtrack loop handling
+  if (nextMode === 'challenge' || nextMode === 'bonus') {
+    const switchingLoops = prevLoop !== null && prevLoop !== nextMode;
+    activeModalLoop = nextMode;
+
+    // Distinct tonal filter per popup (darker woody mystery vs bright crystalline treasure!)
+    const targetFilterHz = nextMode === 'bonus' ? 3800 : 1450;
+    mBus.frequency.cancelScheduledValues(now);
+    mBus.frequency.setValueAtTime(mBus.frequency.value, now);
+    mBus.frequency.linearRampToValueAtTime(targetFilterHz, now + 0.12);
+
+    // Give the entry sting a clean micro-beat before the new loop begins
+    const stingLeadSec = nextMode === 'bonus' ? 0.3 : 0.26;
+    if (!switchingLoops || modalSchedulerId === null) {
+      startModalLoopScheduler(ac, stingLeadSec);
+    } else {
+      modalStepIndex = 0;
+      nextModalNoteTime = now + stingLeadSec;
+    }
+
+    mMaster.gain.cancelScheduledValues(now);
+    mMaster.gain.setValueAtTime(Math.max(0.0001, mMaster.gain.value), now);
+    if (musicEnabled && !document.hidden) {
+      mMaster.gain.exponentialRampToValueAtTime(nextMode === 'bonus' ? 0.9 : 0.88, now + 0.16);
+    }
+  } else {
+    activeModalLoop = null;
+    mMaster.gain.cancelScheduledValues(now);
+    mMaster.gain.setValueAtTime(Math.max(0.0001, mMaster.gain.value), now);
+    mMaster.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+    stopModalLoopScheduler();
+  }
+}
+
 function suspendAudioForBackground() {
   pauseMusicEngine();
+  stopModalLoopScheduler();
   if (duckTimeoutId !== null) {
     window.clearTimeout(duckTimeoutId);
     duckTimeoutId = null;
@@ -516,6 +931,11 @@ function suspendAudioForBackground() {
       const now = ctx.currentTime;
       musicMasterGain.gain.cancelScheduledValues(now);
       musicMasterGain.gain.setValueAtTime(0.0001, now);
+    }
+    if (modalMasterGain) {
+      const now = ctx.currentTime;
+      modalMasterGain.gain.cancelScheduledValues(now);
+      modalMasterGain.gain.setValueAtTime(0.0001, now);
     }
     if (ctx.state === 'running') {
       ctx.suspend().catch(() => {});
@@ -530,16 +950,19 @@ function resumeAudioForForeground() {
   if (typeof document !== 'undefined' && document.hidden) return;
   const ac = getCtx();
   if (!ac) return;
-  const { master, duck } = ensureMusicGraph(ac);
+  const { master, popupDuck, duck } = ensureMusicGraph(ac);
+  const { master: mMaster } = ensureModalGraph(ac);
 
   const doFadeAndStart = () => {
     if (typeof document !== 'undefined' && document.hidden) return;
     const now = ac.currentTime;
-    // Prevent overlapping or bursting queued notes
     nextNoteTime = now + 0.1;
 
     duck.gain.cancelScheduledValues(now);
     duck.gain.setValueAtTime(1.0, now);
+
+    popupDuck.gain.cancelScheduledValues(now);
+    popupDuck.gain.setValueAtTime(modalMode === 'none' ? 1.0 : 0.0001, now);
 
     master.gain.cancelScheduledValues(now);
     master.gain.setValueAtTime(0.0001, now);
@@ -550,9 +973,18 @@ function resumeAudioForForeground() {
     if (!isMusicRunning) {
       isMusicRunning = true;
       if (schedulerId === null) {
-        schedulerId = window.setInterval(tickScheduler, 120);
+        schedulerId = window.setInterval(tickScheduler, 110);
       }
       tickScheduler();
+    }
+
+    if (activeModalLoop) {
+      startModalLoopScheduler(ac);
+      mMaster.gain.cancelScheduledValues(now);
+      mMaster.gain.setValueAtTime(0.0001, now);
+      if (musicEnabled) {
+        mMaster.gain.exponentialRampToValueAtTime(0.85, now + 0.22);
+      }
     }
   };
 
@@ -590,7 +1022,6 @@ function bindAudioLifecycle() {
   window.addEventListener('pageshow', onPageShow);
 }
 
-// Immediately bind lifecycle listeners in browser environments
 bindAudioLifecycle();
 
 export function startMusicEngine() {
@@ -599,25 +1030,23 @@ export function startMusicEngine() {
   const ac = getCtx();
   if (!ac) return;
   ensureMusicGraph(ac);
+  ensureModalGraph(ac);
   if (isMusicRunning) return;
   isMusicRunning = true;
   nextNoteTime = ac.currentTime + 0.08;
   if (schedulerId === null) {
-    schedulerId = window.setInterval(tickScheduler, 120);
+    schedulerId = window.setInterval(tickScheduler, 110);
   }
   tickScheduler();
 }
 
-/**
- * Unlocks AudioContext and starts soft lo-fi music with a gentle 300ms fade-in.
- * Must be called directly inside the user gesture handler ("Zaczynamy!").
- */
 export function startMusicFromGesture() {
   bindAudioLifecycle();
   hasUserUnlocked = true;
   const ac = getCtx();
   if (!ac) return;
-  const { master, duck } = ensureMusicGraph(ac);
+  const { master, popupDuck, duck } = ensureMusicGraph(ac);
+  ensureModalGraph(ac);
 
   if (ac.state === 'suspended') {
     ac.resume().catch(() => {});
@@ -629,6 +1058,9 @@ export function startMusicFromGesture() {
   duck.gain.cancelScheduledValues(now);
   duck.gain.setValueAtTime(1.0, now);
 
+  popupDuck.gain.cancelScheduledValues(now);
+  popupDuck.gain.setValueAtTime(modalMode === 'none' ? 1.0 : 0.0001, now);
+
   master.gain.cancelScheduledValues(now);
   master.gain.setValueAtTime(0.0001, now);
   if (musicEnabled) {
@@ -638,7 +1070,7 @@ export function startMusicFromGesture() {
   if (!isMusicRunning) {
     isMusicRunning = true;
     if (schedulerId === null) {
-      schedulerId = window.setInterval(tickScheduler, 120);
+      schedulerId = window.setInterval(tickScheduler, 110);
     }
     tickScheduler();
   }
@@ -659,12 +1091,13 @@ export function unlockAudio() {
   const ac = getCtx();
   if (!ac) return;
   ensureMusicGraph(ac);
+  ensureModalGraph(ac);
   if (!isMusicRunning) {
     startMusicEngine();
   }
 }
 
-// Warm wooden-tabletop SFX helper routed through low-pass bus (no shrill beeps)
+// Warm wooden-tabletop SFX helper routed through low-pass bus
 function warmTone(
   freq: number,
   offset: number,
@@ -694,41 +1127,74 @@ function warmTone(
   osc.connect(gain);
   gain.connect(dest);
   osc.start(now);
-  osc.stop(now + duration + 0.03);
+  osc.stop(whenEnd(now, duration));
 }
 
-/** Soft wooden pawn/marimba strike (fundamental sine + muted body triangle) */
+function whenEnd(start: number, duration: number) {
+  return start + duration + 0.03;
+}
+
 function woodNote(freq: number, offset: number, duration: number, volume = 0.07) {
   warmTone(freq, offset, duration, volume, 'sine', undefined, 0.012);
   warmTone(freq, offset, duration * 0.55, volume * 0.35, 'triangle', undefined, 0.008);
 }
 
 export function playClick() {
-  // Subtle wooden board-game token click
   warmTone(290, 0, 0.065, 0.055, 'triangle', 195, 0.006);
   warmTone(435, 0.004, 0.04, 0.025, 'sine', 340, 0.005);
 }
 
 export function playCatSelect() {
-  // Warm marimba double-pluck
   woodNote(392.0, 0, 0.14, 0.065);
   woodNote(493.88, 0.065, 0.2, 0.07);
 }
 
 export function playTurnNext() {
-  // Soft tabletop tap + mellow wooden chime
   warmTone(220, 0, 0.07, 0.042, 'triangle', 150, 0.006);
   woodNote(392.0, 0.05, 0.16, 0.048);
 }
 
+/** Playful pop-whoosh + 2 cheerful marimba notes + soft shimmering tail synced to ~1.46s turn overlay */
+export function playPlayerTurnChange() {
+  if (!sfxEnabled) return;
+  const ac = getCtx();
+  if (!ac) return;
+  const dest = ensureSfxBus(ac);
+  const now = ac.currentTime;
+
+  // Soft airy curtain whoosh spanning the entry & hold
+  const src = ac.createBufferSource();
+  src.buffer = getWhooshBuffer(ac);
+  const bp = ac.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.Q.setValueAtTime(1.25, now);
+  bp.frequency.setValueAtTime(380, now);
+  bp.frequency.exponentialRampToValueAtTime(1380, now + 0.18);
+  bp.frequency.exponentialRampToValueAtTime(520, now + 0.56);
+
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.exponentialRampToValueAtTime(0.13, now + 0.1);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
+
+  src.connect(bp);
+  bp.connect(g);
+  g.connect(dest);
+  src.start(now);
+  src.stop(now + 0.62);
+
+  // Two cheerful rising wooden marimba notes with a soft resonant echo tail
+  woodNote(392.0, 0.11, 0.24, 0.082); // G4
+  woodNote(523.25, 0.22, 0.42, 0.092); // C5
+  warmTone(783.99, 0.34, 0.68, 0.026, 'sine', undefined, 0.03); // airy G5 shimmer tail
+}
+
 export function playPair() {
-  // Cozy Maj7 dyad
   woodNote(329.63, 0, 0.18, 0.072);
   woodNote(440.0, 0.085, 0.28, 0.078);
 }
 
 export function playTriple() {
-  // Warm Maj9 three-note bloom
   woodNote(329.63, 0, 0.17, 0.072);
   woodNote(440.0, 0.075, 0.18, 0.076);
   woodNote(493.88, 0.15, 0.34, 0.082);
@@ -744,7 +1210,6 @@ export function playJackpot() {
 }
 
 export function playMiss() {
-  // Soft warm wood-block dip (never sad or harsh)
   warmTone(246.94, 0, 0.13, 0.058, 'sine', 293.66, 0.01);
   warmTone(277.18, 0.1, 0.2, 0.052, 'triangle', 205, 0.012);
 }
@@ -755,29 +1220,35 @@ export function playPawTick(attemptNumber: number) {
   woodNote(f, 0, 0.13, 0.072);
 }
 
+/** Playful questioning "hmmm?!" sting when a sneaky Zadanie modal appears */
 export function playChallengeAppear() {
-  // Mellow wooden card-flip chord
-  woodNote(293.66, 0, 0.16, 0.058);
-  woodNote(349.23, 0.06, 0.16, 0.058);
-  woodNote(440.0, 0.12, 0.28, 0.065);
+  if (!sfxEnabled) return;
+  // Subtle mischievous slide-up + curious dyad
+  warmTone(220.0, 0, 0.14, 0.068, 'triangle', 311.13, 0.014); // A3 -> D#4 slide!
+  warmTone(293.66, 0.11, 0.22, 0.065, 'triangle', 277.18, 0.012); // D4 -> C#4 wink
+  warmTone(440.0, 0.13, 0.2, 0.032, 'sine', 466.16, 0.012); // curious question curl
 }
 
 export function playCoin() {
-  // Warm marimba-bell pickup
   woodNote(493.88, 0, 0.14, 0.068);
   woodNote(659.25, 0.075, 0.32, 0.076);
 }
 
+/** Warm 4-note sparkling "ta-daam!" treasure chord sting for Koci bonus */
 export function playSurpriseOpen() {
-  // Warm meadow harp-marimba roll
-  const notes = [293.66, 349.23, 440.0, 523.25, 587.33, 659.25];
-  notes.forEach((f, i) => {
-    woodNote(f, i * 0.055, 0.24, 0.052);
-  });
+  if (!sfxEnabled) return;
+  const ac = getCtx();
+  if (!ac) return;
+  const dest = ac.destination;
+  const now = ac.currentTime;
+  // Bright F-Lydian sparkle chord: F5 -> A5 -> C6 -> E6
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.F5, now, 0.38, 0.06, true);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.A5, now + 0.055, 0.42, 0.06, true);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.C6, now + 0.11, 0.5, 0.065, true);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.E6, now + 0.17, 0.65, 0.058, true);
 }
 
 export function playLeaderChange() {
-  // Warm wooden-bell accent when claiming the solo #1 crown
   woodNote(392.0, 0, 0.16, 0.068);
   woodNote(493.88, 0.07, 0.18, 0.072);
   woodNote(587.33, 0.14, 0.26, 0.076);
@@ -825,30 +1296,36 @@ export function playPawWhoosh() {
   src.start(now);
   src.stop(now + 0.62);
 
-  // Subtle cozy marimba sparkle right at the peak of the paw swipe
   woodNote(493.88, 0.14, 0.2, 0.032);
   woodNote(659.25, 0.22, 0.26, 0.026);
 }
 
-/** Warm ascending wooden bell chime when entering each of the 3 final rounds */
+/**
+ * Distinct cheerful ascending alert fanfare ("ding-ding-fanfara") for final 3 rounds.
+ * Louder than ordinary clicks, rising in pitch from 3 -> 2 -> 1 rounds left,
+ * briefly ducking background music (~0.8s) so it clearly signals the finale!
+ */
 export function playFinalRoundChime(stage: 1 | 2 | 3) {
   if (!sfxEnabled) return;
+  duckTemporarily(850, 0.26);
+
   if (stage === 1) {
-    // 3 rounds left: gentle warm triad
-    woodNote(329.63, 0, 0.24, 0.056);
-    woodNote(392.0, 0.09, 0.28, 0.058);
-    woodNote(493.88, 0.18, 0.36, 0.062);
+    // 3 rounds left: G4 -> B4 -> D5
+    woodNote(392.0, 0, 0.2, 0.095);
+    woodNote(493.88, 0.11, 0.22, 0.1);
+    woodNote(587.33, 0.22, 0.42, 0.11);
   } else if (stage === 2) {
-    // 2 rounds left: +1 semitone lift
-    woodNote(349.23, 0, 0.24, 0.06);
-    woodNote(440.0, 0.09, 0.28, 0.062);
-    woodNote(523.25, 0.18, 0.38, 0.066);
+    // 2 rounds left: A4 -> C#5 -> E5 -> A4
+    woodNote(440.0, 0, 0.18, 0.1);
+    woodNote(554.37, 0.1, 0.18, 0.105);
+    woodNote(659.25, 0.2, 0.42, 0.115);
+    warmTone(659.25, 0.2, 0.44, 0.04, 'sine', undefined, 0.015);
   } else {
-    // Last round: bright golden lift (+2 semitones above stage 2)
-    woodNote(392.0, 0, 0.24, 0.064);
-    woodNote(493.88, 0.085, 0.28, 0.066);
-    woodNote(587.33, 0.17, 0.42, 0.07);
+    // Last round!: joyful 4-note fanfare B4 -> D5 -> F#5 -> G5
+    woodNote(493.88, 0, 0.16, 0.105);
+    woodNote(587.33, 0.095, 0.16, 0.11);
+    woodNote(739.99, 0.19, 0.18, 0.115);
+    woodNote(783.99, 0.29, 0.56, 0.125);
+    warmTone(392.0, 0.29, 0.56, 0.055, 'triangle', undefined, 0.015);
   }
 }
-
-

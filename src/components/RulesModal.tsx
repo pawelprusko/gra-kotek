@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import { DieFace, MiniDiceCluster } from './DieFace';
 import { AudioToggleRow } from './AudioToggleRow';
-import { ACCENT_PALETTES, COMBO_META, JACKPOT_BONUS } from '../game/types';
+import { COMBO_META, JACKPOT_BONUS } from '../game/types';
 
 interface RulesModalProps {
   musicEnabled: boolean;
@@ -27,7 +27,12 @@ export function RulesModal({
     return () => window.removeEventListener('keydown', handleKey);
   }, [onClose]);
 
-  const lav = ACCENT_PALETTES.lavender;
+  const lav = {
+    soft: '#F3F0FA',
+    border: '#B5A8DF',
+    edge: '#8C7BC0',
+    text: '#453870',
+  };
 
   return (
     <div

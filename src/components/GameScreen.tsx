@@ -36,8 +36,8 @@ import {
   playPair,
   playSurpriseOpen,
   playTriple,
-  playTurnNext,
   setFinalRoundIntensity,
+  setModalMusicMode,
 } from '../game/audioEngine';
 
 interface GameScreenProps {
@@ -67,6 +67,9 @@ interface GameScreenProps {
   onGoHome: () => void;
   onFinishGame: () => void;
   isRevealed?: boolean;
+  isTurnTransitioning?: boolean;
+  /** Signals App that a queued turn-change overlay may run now that the final-round toast finished */
+  onFinalBannerStateChange?: (active: boolean) => void;
 }
 
 interface ScoreFlash {
@@ -239,6 +242,126 @@ const FINAL_SPARKLES = [
   { left: '92%', top: '78%', size: 6, dur: '8.5s', delay: '-1.1s', dx: '-14px', op: 0.22 },
 ];
 
+/** Animated SVG centerpiece inside the large final-3-rounds toast */
+function FinalRoundToastArtwork({ stage }: { stage: 1 | 2 | 3 }) {
+  if (stage === 1) {
+    // 3 rounds left: 3 bouncing golden stars
+    return (
+      <svg viewBox="0 0 120 44" className="w-[108px] h-[40px] overflow-visible" aria-hidden="true">
+        {[
+          { x: 24, y: 24, s: 0.9, delay: '0s' },
+          { x: 60, y: 18, s: 1.15, delay: '0.18s' },
+          { x: 96, y: 24, s: 0.9, delay: '0.36s' },
+        ].map((st, idx) => (
+          <g
+            key={idx}
+            transform={`translate(${st.x}, ${st.y}) scale(${st.s})`}
+          >
+            <path
+              style={{ animationDelay: st.delay }}
+              className="animate-toast-star-hop"
+              d="M0 -13 L3.6 -4.6 L12.6 -3.8 L5.8 2.1 L7.8 11 L0 6.3 L-7.8 11 L-5.8 2.1 L-12.6 -3.8 L-3.6 -4.6 Z"
+              fill="#F8CF58"
+              stroke="#B27808"
+              strokeWidth="2.1"
+              strokeLinejoin="round"
+            />
+          </g>
+        ))}
+      </svg>
+    );
+  }
+
+  if (stage === 2) {
+    // 2 rounds left: animated hourglass + 2 spinning sparkles
+    return (
+      <svg viewBox="0 0 120 50" className="w-[108px] h-[44px] overflow-visible" aria-hidden="true">
+        {/* Left spinning sparkle */}
+        <path
+          d="M20 14 L22.5 21 L29.5 23.5 L22.5 26 L20 33 L17.5 26 L10.5 23.5 L17.5 21 Z"
+          fill="#F5C74F"
+          stroke="#B27808"
+          strokeWidth="1.2"
+          className="animate-toast-spin-slow"
+          style={{ transformOrigin: '20px 23.5px' }}
+        />
+        {/* Hourglass */}
+        <g className="animate-toast-hourglass-tilt" style={{ transformOrigin: '60px 25px' }}>
+          <rect x="44" y="6" width="32" height="5" rx="2.5" fill="#B27808" />
+          <rect x="44" y="39" width="32" height="5" rx="2.5" fill="#B27808" />
+          <path
+            d="M48 11 C48 21 56 23 58 25 C56 27 48 29 48 39 L72 39 C72 29 64 27 62 25 C64 23 72 21 72 11 Z"
+            fill="#FFFDF5"
+            stroke="#B27808"
+            strokeWidth="2.6"
+            strokeLinejoin="round"
+          />
+          <path d="M51 15 L69 15 C67 19 63 22 60 22 C57 22 53 19 51 15 Z" fill="#F2B830" />
+          <path d="M52 38 C53 33 56 30 60 30 C64 30 67 33 68 38 Z" fill="#F2B830" />
+          <circle cx="60" cy="26" r="1.7" fill="#D99B26" />
+        </g>
+        {/* Right spinning sparkle */}
+        <path
+          d="M100 14 L102.5 21 L109.5 23.5 L102.5 26 L100 33 L97.5 26 L90.5 23.5 L97.5 21 Z"
+          fill="#F5C74F"
+          stroke="#B27808"
+          strokeWidth="1.2"
+          className="animate-toast-spin-slow"
+          style={{ transformOrigin: '100px 23.5px', animationDelay: '-1.1s' }}
+        />
+      </svg>
+    );
+  }
+
+  // Last round: big shimmering golden crown with bursting sparkles
+  return (
+    <svg viewBox="0 0 132 58" className="w-[120px] h-[52px] overflow-visible" aria-hidden="true">
+      <path
+        d="M22 14 L24.5 20 L30.5 22 L24.5 24 L22 30 L19.5 24 L13.5 22 L19.5 20 Z"
+        fill="#F8CF58"
+        stroke="#B27808"
+        strokeWidth="1"
+        className="animate-toast-star-hop"
+      />
+      <path
+        d="M110 14 L112.5 20 L118.5 22 L112.5 24 L110 30 L107.5 24 L101.5 22 L107.5 20 Z"
+        fill="#F8CF58"
+        stroke="#B27808"
+        strokeWidth="1"
+        className="animate-toast-star-hop"
+        style={{ animationDelay: '0.28s' }}
+      />
+      <circle cx="34" cy="40" r="3" fill="#FFFDF5" stroke="#D99B26" strokeWidth="1.5" />
+      <circle cx="98" cy="40" r="3" fill="#FFFDF5" stroke="#D99B26" strokeWidth="1.5" />
+      <g className="animate-toast-crown-shimmer" style={{ transformOrigin: '66px 32px' }}>
+        <path
+          d="M36 44 L31 18 L52 30 L66 10 L80 30 L101 18 L96 44 Z"
+          fill="#F8CE50"
+          stroke="#9E6E08"
+          strokeWidth="3.2"
+          strokeLinejoin="round"
+        />
+        <rect
+          x="36"
+          y="40"
+          width="60"
+          height="9"
+          rx="4"
+          fill="#E5A724"
+          stroke="#9E6E08"
+          strokeWidth="2.8"
+        />
+        <circle cx="31" cy="17" r="4" fill="#FFE89C" stroke="#9E6E08" strokeWidth="2.2" />
+        <circle cx="66" cy="9" r="4.8" fill="#FFE89C" stroke="#9E6E08" strokeWidth="2.2" />
+        <circle cx="101" cy="17" r="4" fill="#FFE89C" stroke="#9E6E08" strokeWidth="2.2" />
+        <circle cx="52" cy="44.5" r="2.2" fill="#FFFDF5" />
+        <circle cx="66" cy="44.5" r="2.6" fill="#FFFDF5" />
+        <circle cx="80" cy="44.5" r="2.2" fill="#FFFDF5" />
+      </g>
+    </svg>
+  );
+}
+
 export function GameScreen({
   players,
   currentPlayerIndex,
@@ -261,6 +384,8 @@ export function GameScreen({
   onGoHome,
   onFinishGame,
   isRevealed = true,
+  isTurnTransitioning = false,
+  onFinalBannerStateChange,
 }: GameScreenProps) {
   const [showTwoPairs, setShowTwoPairs] = useState(false);
   const [showPauseModal, setShowPauseModal] = useState(false);
@@ -335,13 +460,17 @@ export function GameScreen({
     }
   };
 
+  const onFinalBannerStateChangeRef = useRef(onFinalBannerStateChange);
+  onFinalBannerStateChangeRef.current = onFinalBannerStateChange;
+
   const dismissFinalBanner = () => {
     clearBannerTimers();
     setFinalBanner((cur) => (cur && !cur.exiting ? { ...cur, exiting: true } : cur));
     bannerExitTimerRef.current = window.setTimeout(() => {
       bannerExitTimerRef.current = null;
       setFinalBanner(null);
-    }, 280);
+      onFinalBannerStateChangeRef.current?.(false);
+    }, 260);
   };
 
   useEffect(() => {
@@ -350,16 +479,18 @@ export function GameScreen({
       if (exitTimerRef.current !== null) window.clearTimeout(exitTimerRef.current);
       clearBannerTimers();
       setFinalRoundIntensity(0);
+      setModalMusicMode('none');
+      onFinalBannerStateChangeRef.current?.(false);
     };
   }, []);
 
-  // Safely open low-pass filter on the existing music loop during final 3 rounds (base in pause/exit)
+  // Safely shift tempo/pitch/filter on the existing music loop during final 3 rounds
   useEffect(() => {
     setFinalRoundIntensity(showPauseModal ? 0 : finalStage);
   }, [finalStage, showPauseModal]);
 
-  // Trigger non-blocking banner + gentle chime ONCE at the start of each final round
-  // (deferred until after the paw transition reveals the game screen)
+  // Trigger large animated toast + alert fanfare ONCE at the start of each final round
+  // (deferred until after the paw transition reveals the game screen; never overlaps turn overlay or task modal)
   useEffect(() => {
     if (!isRevealed) return;
     if (finalStage === 0) return;
@@ -368,6 +499,7 @@ export function GameScreen({
 
     lastAnnouncedRoundRef.current = round;
     clearBannerTimers();
+    onFinalBannerStateChangeRef.current?.(true);
     setFinalBanner({ stage: finalStage, roundNum: round, exiting: false });
     playFinalRoundChime(finalStage);
 
@@ -377,8 +509,9 @@ export function GameScreen({
       bannerExitTimerRef.current = window.setTimeout(() => {
         bannerExitTimerRef.current = null;
         setFinalBanner(null);
-      }, 280);
-    }, 1900);
+        onFinalBannerStateChangeRef.current?.(false);
+      }, 260);
+    }, 2450);
   }, [isRevealed, finalStage, round, currentPlayerIndex]);
 
   // Measure crown anchor coords after layout so we always have accurate launch/landing coordinates
@@ -509,12 +642,34 @@ export function GameScreen({
     }
   }, [leaderKey, leaderIds]);
 
-  // Play gentle sound when task appears (after paw reveal finishes)
+  const isChallengeVisible = Boolean(
+    pendingChallenge && isRevealed && !isTurnTransitioning && !finalBanner && !feedback
+  );
+
+  // Sync dedicated looping popup soundtracks with open Zadanie / Koci bonus modals
+  // (keep 'hold' during turn transition so normal music never blips between Bonus -> Zadanie)
   useEffect(() => {
-    if (pendingChallenge && isRevealed) {
+    if (pendingSurprise) {
+      setModalMusicMode('bonus');
+      return;
+    }
+    if (isChallengeVisible) {
+      setModalMusicMode('challenge');
+      return;
+    }
+    if (isTurnTransitioning) {
+      // Wait for turn transition overlay to finish before restoring main music (or entering challenge)
+      return;
+    }
+    setModalMusicMode('none');
+  }, [pendingSurprise, isChallengeVisible, isTurnTransitioning]);
+
+  // Play gentle sound when task actually appears (after paw reveal, final toast, and turn transition)
+  useEffect(() => {
+    if (isChallengeVisible) {
       playChallengeAppear();
     }
-  }, [pendingChallenge, isRevealed]);
+  }, [isChallengeVisible]);
 
   // Play gentle glissando when Koci bonus opens
   useEffect(() => {
@@ -528,7 +683,7 @@ export function GameScreen({
   const nextPlayer = players[nextPlayerIndex];
 
   const handleComboChoice = (combo: ComboType, fromTwoPairs = false) => {
-    if (feedback || pendingChallenge || pendingSurprise || showPauseModal) return;
+    if (feedback || pendingChallenge || pendingSurprise || showPauseModal || isTurnTransitioning) return;
 
     const result = onSubmitTurn(combo, fromTwoPairs);
 
@@ -572,7 +727,6 @@ export function GameScreen({
       timerRef.current = null;
       if (!isLastRollOfGame) {
         setFeedback(null);
-        playTurnNext();
       }
     }, delay);
   };
@@ -611,12 +765,14 @@ export function GameScreen({
     }
     clearBannerTimers();
     setFinalBanner(null);
+    onFinalBannerStateChangeRef.current?.(false);
     lastAnnouncedRoundRef.current = null;
     setFeedback(null);
     setShowTwoPairs(false);
     setCrownFlight(null);
     setExitingIds([]);
     setUndoSlideKey((k) => k + 1);
+    setModalMusicMode('none');
     playClick();
     onUndo();
   };
@@ -653,23 +809,32 @@ export function GameScreen({
     finalBanner?.stage === 1
       ? {
           text: 'Ostatnie 3 rundy!',
-          bg: '#FFF6DC',
-          border: '#EED07A',
-          color: '#734D00',
+          subtitle: 'Każdy rzut się liczy!',
+          bg: '#FFF8E3',
+          border: '#E8C563',
+          bottom: '#C99B2E',
+          color: '#6E4500',
+          subColor: '#8A5B0A',
         }
       : finalBanner?.stage === 2
       ? {
           text: 'Zostały 2 rundy!',
-          bg: '#FFEFBE',
-          border: '#E2B547',
-          color: '#664100',
+          subtitle: 'Finisz już blisko!',
+          bg: '#FFF0C2',
+          border: '#DFAD3A',
+          bottom: '#B88318',
+          color: '#5F3C00',
+          subColor: '#7C4F08',
         }
       : finalBanner?.stage === 3
       ? {
           text: 'Ostatnia runda!',
-          bg: '#FFE8A3',
-          border: '#D99B26',
-          color: '#5C3900',
+          subtitle: 'Wszystko na jedną kartę!',
+          bg: '#FFE7A0',
+          border: '#D4921C',
+          bottom: '#A86E08',
+          color: '#543200',
+          subColor: '#724604',
         }
       : null;
 
@@ -719,7 +884,7 @@ export function GameScreen({
         </div>
       )}
 
-      {/* Non-blocking transient banner at start of rounds 3, 2, 1 left (tap to dismiss) */}
+      {/* Large animated final-rounds toast with custom stage SVG (tap to dismiss early) */}
       {finalBanner && finalBannerConfig && (
         <button
           type="button"
@@ -727,24 +892,24 @@ export function GameScreen({
           style={{
             backgroundColor: finalBannerConfig.bg,
             borderColor: finalBannerConfig.border,
+            borderBottomColor: finalBannerConfig.bottom,
             color: finalBannerConfig.color,
           }}
-          className={`fixed top-[calc(max(10px,env(safe-area-inset-top))+58px)] left-1/2 z-[60] px-5 py-2.5 rounded-2xl border-2 border-b-4 shadow-[0_14px_28px_-10px_rgba(140,94,12,0.36)] flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+          className={`fixed top-[calc(max(12px,env(safe-area-inset-top))+64px)] left-1/2 z-[60] w-[calc(100%-32px)] max-w-[348px] px-5 py-4 rounded-3xl border-2 border-b-[5px] shadow-[0_22px_44px_-12px_rgba(140,94,12,0.42)] flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer ${
             finalBanner.exiting ? 'animate-final-banner-exit' : 'animate-final-banner-enter'
           }`}
           aria-live="polite"
         >
-          {finalBanner.stage === 3 ? (
-            <Crown className="w-5 h-5 fill-[#FFE38A] shrink-0" aria-hidden="true" />
-          ) : (
-            <Sparkles className="w-5 h-5 shrink-0" aria-hidden="true" />
-          )}
-          <span className="font-display font-extrabold text-[22px] sm:text-[24px] leading-none tracking-tight">
+          <FinalRoundToastArtwork stage={finalBanner.stage} />
+          <span className="font-display font-extrabold text-[28px] sm:text-[30px] leading-none tracking-tight">
             {finalBannerConfig.text}
           </span>
-          {finalBanner.stage >= 2 && (
-            <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
-          )}
+          <span
+            style={{ color: finalBannerConfig.subColor }}
+            className="text-[15px] font-bold leading-tight"
+          >
+            {finalBannerConfig.subtitle}
+          </span>
         </button>
       )}
 
@@ -1291,7 +1456,7 @@ export function GameScreen({
         />
       )}
 
-      {pendingChallenge && isRevealed && !feedback && (
+      {isChallengeVisible && pendingChallenge && (
         <ChallengeOverlay
           player={currentPlayer}
           challenge={pendingChallenge}

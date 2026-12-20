@@ -6,9 +6,9 @@ import { GameScreen } from './components/GameScreen';
 import { SummaryScreen } from './components/SummaryScreen';
 import { RulesModal } from './components/RulesModal';
 import { PawTransitionOverlay, usePawTransition } from './components/PawTransition';
+import { TurnTransitionOverlay } from './components/TurnTransitionOverlay';
 import {
   COMBO_META,
-  createDefaultProfiles,
   GAME_MODES,
   JACKPOT_BONUS,
   profilesToPlayers,
@@ -42,8 +42,10 @@ import {
 } from './game/storage';
 import {
   playPawWhoosh,
+  playPlayerTurnChange,
   playVictoryFanfare,
   setAudioPreferences,
+  setModalMusicMode,
   setMusicMood,
   startMusicFromGesture,
   unlockAudio,
@@ -100,6 +102,50 @@ export default function App() {
   const [pendingSnapshotRef, setPendingSnapshotRef] = useState<TurnSnapshot | null>(null);
 
   const turnAdvanceTimerRef = useRef<number | null>(null);
+  const turnOverlayTimerRef = useRef<number | null>(null);
+  const queuedTurnOverlayPlayerRef = useRef<Player | null>(null);
+
+  const [turnOverlay, setTurnOverlay] = useState<{
+    player: Player;
+    key: number;
+    reducedMotion: boolean;
+  } | null>(null);
+
+  const clearTurnOverlay = useCallback(() => {
+    if (turnOverlayTimerRef.current !== null) {
+      window.clearTimeout(turnOverlayTimerRef.current);
+      turnOverlayTimerRef.current = null;
+    }
+    queuedTurnOverlayPlayerRef.current = null;
+    setTurnOverlay(null);
+  }, []);
+
+  const runTurnTransition = useCallback(
+    (nextPlayer: Player) => {
+      if (turnOverlayTimerRef.current !== null) {
+        window.clearTimeout(turnOverlayTimerRef.current);
+        turnOverlayTimerRef.current = null;
+      }
+      queuedTurnOverlayPlayerRef.current = null;
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const durationMs = prefersReduced ? 550 : 1460;
+
+      playPlayerTurnChange();
+      setTurnOverlay((prev) => ({
+        player: nextPlayer,
+        key: (prev?.key ?? 0) + 1,
+        reducedMotion: prefersReduced,
+      }));
+
+      turnOverlayTimerRef.current = window.setTimeout(() => {
+        turnOverlayTimerRef.current = null;
+        setTurnOverlay(null);
+      }, durationMs);
+    },
+    []
+  );
 
   // Sync audio prefs & persist
   useEffect(() => {
@@ -112,17 +158,22 @@ export default function App() {
     if (screen === 'PLAYING') {
       setMusicMood('game');
     } else if (screen === 'SUMMARY') {
+      setModalMusicMode('none');
       setMusicMood('summary');
     } else {
+      setModalMusicMode('none');
       setMusicMood('menu');
     }
   }, [screen]);
 
-  // Cleanup turn-advance timer on unmount
+  // Cleanup turn timers on unmount
   useEffect(() => {
     return () => {
       if (turnAdvanceTimerRef.current !== null) {
         window.clearTimeout(turnAdvanceTimerRef.current);
+      }
+      if (turnOverlayTimerRef.current !== null) {
+        window.clearTimeout(turnOverlayTimerRef.current);
       }
     };
   }, []);
@@ -162,6 +213,8 @@ export default function App() {
       window.clearTimeout(turnAdvanceTimerRef.current);
       turnAdvanceTimerRef.current = null;
     }
+    clearTurnOverlay();
+    setModalMusicMode('none');
     setPendingChallenge(null);
     setHadChallengeThisTurn(false);
     setPendingSurprise(null);
@@ -170,6 +223,8 @@ export default function App() {
   };
 
   const finishToSummary = (players: Player[], roundReached: number, modeId: GameModeId) => {
+    setModalMusicMode('none');
+    clearTurnOverlay();
     runPawTransition(
       () => {
         clearPendingTurnOverlays();
@@ -186,12 +241,15 @@ export default function App() {
     );
   };
 
-  const advanceTurnWithChallengeCheck = (match: ActiveMatchState) => {
+  const advanceTurnWithChallengeCheck = (
+    match: ActiveMatchState,
+    opts?: { fromBonus?: boolean }
+  ) => {
     const nextIdx = (match.currentPlayerIndex + 1) % match.players.length;
     const isWrapping = nextIdx === 0;
     const nextRound = isWrapping ? match.round + 1 : match.round;
 
-    // Auto-finish when planned rounds are completed
+    // Auto-finish when planned rounds are completed (NO turn transition overlay!)
     if (isWrapping && match.round >= match.totalRounds) {
       finishToSummary(match.players, match.totalRounds, match.modeId);
       return;
@@ -211,6 +269,25 @@ export default function App() {
       eventState: nextState,
       updatedAt: Date.now(),
     };
+
+    const nextRoundsLeft = match.totalRounds - nextRound + 1;
+    const startsFinalRound =
+      match.totalRounds >= 4 && isWrapping && nextRoundsLeft >= 1 && nextRoundsLeft <= 3;
+
+    if (match.players.length > 1) {
+      if (startsFinalRound) {
+        // Sequence: Final Round Toast FIRST -> Turn Transition -> Zadanie (if any)
+        queuedTurnOverlayPlayerRef.current = nextPlayer;
+      } else {
+        // Keep main music silent between Bonus -> Turn Transition -> Zadanie (no blip!)
+        if (opts?.fromBonus) {
+          setModalMusicMode('hold');
+        }
+        runTurnTransition(nextPlayer);
+      }
+    } else if (opts?.fromBonus) {
+      setModalMusicMode(challenge ? 'challenge' : 'none');
+    }
 
     setActiveMatch(updatedMatch);
     setHadChallengeThisTurn(Boolean(challenge));
@@ -451,7 +528,7 @@ export default function App() {
     setPendingSurprise(null);
     setPendingSurpriseBasePoints(0);
     setPendingSnapshotRef(null);
-    advanceTurnWithChallengeCheck(nextMatch);
+    advanceTurnWithChallengeCheck(nextMatch, { fromBonus: true });
   };
 
   const handleUndo = () => {
@@ -494,13 +571,6 @@ export default function App() {
       });
     }
   };
-
-  // Wizard defaults from last squad or fresh 8 defaults
-  const wizardInitialProfiles = (() => {
-    const defaults = createDefaultProfiles(8);
-    if (!lastSquad) return defaults;
-    return defaults.map((d, idx) => (lastSquad.players[idx] ? { ...lastSquad.players[idx] } : d));
-  })();
 
   return (
     <>
@@ -545,7 +615,6 @@ export default function App() {
         {screen === 'WIZARD' && (
           <WizardScreen
             initialModeId={lastSquad?.modeId ?? 'quick'}
-            initialProfiles={wizardInitialProfiles}
             initialCount={lastSquad?.players.length ?? 2}
             savedSquads={savedSquads}
             onOpenRules={() => setShowRules(true)}
@@ -573,6 +642,14 @@ export default function App() {
             pendingSurprise={pendingSurprise}
             pendingSurpriseBasePoints={pendingSurpriseBasePoints}
             isRevealed={!isTransitioning}
+            isTurnTransitioning={Boolean(turnOverlay)}
+            onFinalBannerStateChange={(active) => {
+              if (!active && queuedTurnOverlayPlayerRef.current) {
+                const queued = queuedTurnOverlayPlayerRef.current;
+                queuedTurnOverlayPlayerRef.current = null;
+                runTurnTransition(queued);
+              }
+            }}
             onToggleMusic={handleToggleMusic}
             onToggleSfx={handleToggleSfx}
             onOpenRules={() => setShowRules(true)}
@@ -582,6 +659,8 @@ export default function App() {
             onUndo={handleUndo}
             onGoHome={() => {
               saveActiveMatch(activeMatch);
+              clearTurnOverlay();
+              setModalMusicMode('none');
               runPawTransition(() => {
                 clearPendingTurnOverlays();
                 setHomeSlideBack(false);
@@ -622,7 +701,7 @@ export default function App() {
         <SplashScreen
           stage={splashStage}
           cat={lastSquad?.players[0]?.cat ?? 'gules'}
-          color={lastSquad?.players[0]?.color ?? 'lavender'}
+          color={lastSquad?.players[0]?.color ?? 'blekit'}
           onEnter={handleSplashEnter}
           onDone={handleSplashDone}
         />
@@ -632,6 +711,12 @@ export default function App() {
         activeKey={transitionKey}
         isTransitioning={isTransitioning}
         reducedMotion={transitionReducedMotion}
+      />
+
+      <TurnTransitionOverlay
+        player={turnOverlay?.player ?? null}
+        transitionKey={turnOverlay?.key ?? 0}
+        reducedMotion={turnOverlay?.reducedMotion ?? false}
       />
     </>
   );

@@ -1,42 +1,49 @@
 import type { ChallengeCard, EventBagState, SurpriseStory } from './types';
 
+import {
+  loadPersistentEventDecks,
+  savePersistentEventDecks,
+  type PersistentDeck,
+  type PersistentEventDecks,
+} from './storage';
+
 export const CHALLENGES: ChallengeCard[] = [
-  { id: 'c01', text: 'Rzuć jak T-Rex — łokcie przy bokach!' },
-  { id: 'c02', text: 'Rzuć swoją słabszą ręką.' },
-  { id: 'c03', text: 'Skrzyżuj ręce i rzuć górną ręką.' },
-  { id: 'c04', text: 'Przymknij jedno oko jak pirat i rzuć.' },
-  { id: 'c05', text: 'Rzuć w zwolnionym tempie jak w filmie!' },
-  { id: 'c06', text: 'Oprzyj brodę na wolnej dłoni i rzuć.' },
-  { id: 'c07', text: 'Drugą ręką zakryj ucho i rzuć.' },
-  { id: 'c08', text: 'Dotknij czubka nosa wolną ręką i rzuć.' },
-  { id: 'c09', text: 'Złap się wolną ręką za ramię i rzuć.' },
-  { id: 'c10', text: 'Przybij "piątkę" w powietrzu i rzuć!' },
-  { id: 'c11', text: 'Zbuduj wieżę z kości, zburz ją i rzuć.' },
-  { id: 'c12', text: 'Ułóż kości w rządek, zgarnij i rzuć.' },
-  { id: 'c13', text: 'Zakręć jedną kostką jak bączkiem, potem rzuć.' },
-  { id: 'c14', text: 'Przełóż jedną kostkę za plecami i rzuć.' },
-  { id: 'c15', text: 'Zrób z dłoni "bramkę" na stole i w nią rzuć.' },
-  { id: 'c16', text: 'Wypuść kości nisko, tuż nad blatem.' },
-  { id: 'c17', text: 'Rzut ninja: rzuć tak cicho, jak potrafisz!' },
-  { id: 'c18', text: 'Zrób z dłoni kubek i potrząśnij 3 razy. Rzuć.' },
-  { id: 'c19', text: 'Wybierz szczęśliwą kostkę, dmuchnij w nią i rzuć.' },
-  { id: 'c20', text: 'Rzuć krótko — kości mają zostać blisko ręki.' },
-  { id: 'c21', text: 'Powiedz "Start!" jak robot i rzuć.' },
-  { id: 'c22', text: 'Wyszeptaj tajne hasło do kości i rzuć.' },
-  { id: 'c23', text: 'Zrób groźną minę tygrysa i rzuć!' },
-  { id: 'c24', text: 'Zapowiedz rzut jak komentator sportowy!' },
-  { id: 'c25', text: 'Pstryknij palcami (lub klaśnij raz) i rzuć.' },
-  { id: 'c26', text: 'Powiedz krótkie zaklęcie (np. Hokus pokus!) i rzuć.' },
-  { id: 'c27', text: 'Zrób najśmieszniejszą minę przed rzutem!' },
-  { id: 'c28', text: 'Zrób ciche, tajemnicze "miau!" i rzuć.' },
-  { id: 'c29', text: 'Zgadnij liczbę od 1 do 6 przed rzutem. Trafisz?' },
-  { id: 'c30', text: 'Odlicz jak rakieta: "3, 2, 1, start!" i rzuć.' },
-  { id: 'c31', text: 'Wystukaj rytm na stole (stuk, stuk, puk) i rzuć.' },
-  { id: 'c32', text: 'Znajdź wzrokiem coś okrągłego w pokoju i rzuć.' },
-  { id: 'c33', text: 'Wskaż coś czerwonego w pokoju i rzuć.' },
-  { id: 'c34', text: 'Zastygnij jak posąg na 2 sekundy i rzuć!' },
-  { id: 'c35', text: 'Powiedz szybko nazwę ulubionego zwierzęcia i rzuć.' },
-  { id: 'c36', text: 'Zrób z dłoni lunetę, popatrz na kości i rzuć!' },
+  { id: 'c01', text: 'Zrób najśmieszniejszą minę, jaką potrafisz!' },
+  { id: 'c02', text: 'Udawaj robota i powiedz: „Moja kolej!”' },
+  { id: 'c03', text: 'Zamiaucz jak bardzo zdziwiony kot!' },
+  { id: 'c04', text: 'Zrób groźną minę tygrysa na 3 sekundy.' },
+  { id: 'c05', text: 'Powiedz „Cześć!” piskliwym głosem myszki.' },
+  { id: 'c06', text: 'Zrób minę jak po zjedzeniu kwaśnej cytryny!' },
+  { id: 'c07', text: 'Ziewnij wielkim, teatralnym ziewnięciem lwa.' },
+  { id: 'c08', text: 'Pokaż uśmiech wielkiej gwiazdy filmowej!' },
+  { id: 'c09', text: 'Zamrucz jak najszczęśliwszy kot na świecie.' },
+  { id: 'c10', text: 'Zapowiedz swój ruch jak spiker w telewizji!' },
+  { id: 'c11', text: 'Pokaż, jak kotek myje pyszczek łapkami.' },
+  { id: 'c12', text: 'Pofaluj obiema rękami jak wesoła ośmiornica.' },
+  { id: 'c13', text: 'Wystukaj palcami po stole cichy letni deszcz.' },
+  { id: 'c14', text: 'Zastygnij jak posąg na 3 sekundy!' },
+  { id: 'c15', text: 'Udawaj, że podnosisz wielki, ciężki głaz.' },
+  { id: 'c16', text: 'Pogłaszcz się po głowie, a drugą ręką po brzuchu!' },
+  { id: 'c17', text: 'Pokaż dłońmi po stole, jak skrada się kot.' },
+  { id: 'c18', text: 'Zrób z palców „okulary” i rozejrzyj się jak detektyw.' },
+  { id: 'c19', text: 'Przeciągnij się wysoko jak kot po długiej drzemce.' },
+  { id: 'c20', text: 'Zrób elegancki królewski ukłon przed stołem.' },
+  { id: 'c21', text: 'Podrap się za uchem dokładnie jak kotek!' },
+  { id: 'c22', text: 'Pokaż kciuk w górę i mrugnij jednym okiem.' },
+  { id: 'c23', text: 'Zagraj przez chwilę na niewidzialnej gitarze!' },
+  { id: 'c24', text: 'Pomachaj jak król lub królowa na paradzie.' },
+  { id: 'c25', text: 'Pokaż rękami, jak wielką rybę złapał Twój kot!' },
+  { id: 'c26', text: 'Odlicz jak rakieta: „3, 2, 1, start!” i unieś ręce.' },
+  { id: 'c27', text: 'Znajdź w pokoju 2 rzeczy w kolorze żółtym.' },
+  { id: 'c28', text: 'Wskaż palcem coś okrągłego w pobliżu.' },
+  { id: 'c29', text: 'Wymień 2 zwierzęta na literę „K”.' },
+  { id: 'c30', text: 'Wymień 2 rzeczy miękkie jak koci kocyk.' },
+  { id: 'c31', text: 'Wymyśl nowy koci przysmak — jaki ma smak?' },
+  { id: 'c32', text: 'Gdyby Twój kot miał supermoc, jaka by to była?' },
+  { id: 'c33', text: 'Wymyśl zabawne imię dla drugiego kota!' },
+  { id: 'c34', text: 'Powiedz, jaki smak lodów jest najlepszy na świecie!' },
+  { id: 'c35', text: 'Dokąd warto wysłać kota na wakacje? Powiedz!' },
+  { id: 'c36', text: 'Udawaj, że łapiesz dłońmi mydlane bańki!' },
 ];
 
 export const SMALL_STORIES: SurpriseStory[] = [
@@ -87,7 +94,7 @@ export const LARGE_STORIES: SurpriseStory[] = [
   { id: 's36', title: 'Koci bonus', text: 'Uczta w ogrodzie dla całej grupy!', tier: 'large', effect: { kind: 'all', pointsEach: 1 }, badgeText: '+1 pkt dla wszystkich' },
 ];
 
-function shuffle<T>(arr: T[]): T[] {
+function shuffleFisherYates<T>(arr: readonly T[]): T[] {
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -96,27 +103,130 @@ function shuffle<T>(arr: T[]): T[] {
   return copy;
 }
 
-function drawFromBag(
-  currentBag: string[],
-  allIds: string[]
+const RECENT_LIMITS = {
+  challenges: 8,
+  small: 8,
+  consolation: 3,
+  medium: 4,
+  large: 2,
+};
+
+function buildFreshDeckAvoidingRecent(allIds: string[], recentIds: string[]): string[] {
+  const recentSet = new Set(recentIds);
+  const fresh = shuffleFisherYates(allIds.filter((id) => !recentSet.has(id)));
+  const deferred = shuffleFisherYates(allIds.filter((id) => recentSet.has(id)));
+  return [...fresh, ...deferred];
+}
+
+function sanitizeDeck(deck: PersistentDeck | undefined, allIds: string[], recentLimit: number): PersistentDeck {
+  const validSet = new Set(allIds);
+  const seen = new Set<string>();
+  const bag: string[] = [];
+  for (const id of deck?.bag ?? []) {
+    if (validSet.has(id) && !seen.has(id)) {
+      seen.add(id);
+      bag.push(id);
+    }
+  }
+  const recentIds = (deck?.recentIds ?? [])
+    .filter((id) => validSet.has(id))
+    .slice(-recentLimit);
+  if (bag.length === 0) {
+    return {
+      bag: buildFreshDeckAvoidingRecent(allIds, recentIds),
+      recentIds,
+    };
+  }
+  return { bag, recentIds };
+}
+
+function getOrInitPersistentDecks(): PersistentEventDecks {
+  const saved = loadPersistentEventDecks();
+  const decks: PersistentEventDecks = {
+    challenges: sanitizeDeck(
+      saved?.challenges,
+      CHALLENGES.map((c) => c.id),
+      RECENT_LIMITS.challenges
+    ),
+    small: sanitizeDeck(
+      saved?.small,
+      SMALL_STORIES.map((s) => s.id),
+      RECENT_LIMITS.small
+    ),
+    consolation: sanitizeDeck(
+      saved?.consolation,
+      CONSOLATION_STORIES.map((s) => s.id),
+      RECENT_LIMITS.consolation
+    ),
+    medium: sanitizeDeck(
+      saved?.medium,
+      MEDIUM_STORIES.map((s) => s.id),
+      RECENT_LIMITS.medium
+    ),
+    large: sanitizeDeck(
+      saved?.large,
+      LARGE_STORIES.map((s) => s.id),
+      RECENT_LIMITS.large
+    ),
+  };
+  if (!saved) {
+    savePersistentEventDecks(decks);
+  }
+  return decks;
+}
+
+/**
+ * Draws a single unique item from the persistent Fisher-Yates deck.
+ * Never repeats within a deck until 100% of the pool has been exhausted,
+ * then reshuffles keeping `recentIds` away from the front of the new deck.
+ * Always persists updated bag & recentIds to localStorage.
+ */
+function drawFromPersistentDeck(
+  key: keyof PersistentEventDecks,
+  allIds: string[],
+  allowedIds: string[],
+  recentLimit: number
 ): { id: string; nextBag: string[] } {
-  const refillThreshold = Math.max(1, Math.floor(allIds.length * 0.2));
-  let bag = currentBag.length <= refillThreshold ? shuffle(allIds) : [...currentBag];
-  if (bag.length === 0) bag = shuffle(allIds);
-  const id = bag.shift()!;
-  return { id, nextBag: bag };
+  const decks = getOrInitPersistentDecks();
+  const allowedSet = new Set(allowedIds);
+  const deck = sanitizeDeck(decks[key], allIds, recentLimit);
+
+  let idx = deck.bag.findIndex((id) => allowedSet.has(id));
+  let bag = deck.bag;
+
+  if (idx === -1) {
+    // 100% of allowed items in current bag were exhausted — reshuffle full pool avoiding recentIds at start
+    bag = buildFreshDeckAvoidingRecent(allIds, deck.recentIds);
+    idx = bag.findIndex((id) => allowedSet.has(id));
+    if (idx === -1) {
+      bag = shuffleFisherYates(allIds);
+      idx = 0;
+    }
+  }
+
+  const [id] = bag.splice(idx, 1);
+  const nextRecent = [...deck.recentIds.filter((r) => r !== id), id].slice(-recentLimit);
+
+  decks[key] = {
+    bag,
+    recentIds: nextRecent,
+  };
+  savePersistentEventDecks(decks);
+
+  return { id, nextBag: [...bag] };
 }
 
 export function createInitialEventState(): EventBagState {
+  const decks = getOrInitPersistentDecks();
   return {
-    challengeBag: shuffle(CHALLENGES.map((c) => c.id)),
+    challengeBag: [...decks.challenges.bag],
     challengeLastPlayerId: null,
     challengeGlobalCooldown: false,
     turnsSinceChallenge: 0,
-    smallStoryBag: shuffle(SMALL_STORIES.map((s) => s.id)),
-    mediumStoryBag: shuffle(MEDIUM_STORIES.map((s) => s.id)),
-    largeStoryBag: shuffle(LARGE_STORIES.map((s) => s.id)),
-    consolationStoryBag: shuffle(CONSOLATION_STORIES.map((s) => s.id)),
+    smallStoryBag: [...decks.small.bag],
+    mediumStoryBag: [...decks.medium.bag],
+    largeStoryBag: [...decks.large.bag],
+    consolationStoryBag: [...decks.consolation.bag],
   };
 }
 
@@ -153,9 +263,12 @@ export function maybeDrawChallenge(
     };
   }
 
-  const { id, nextBag } = drawFromBag(
-    state.challengeBag,
-    CHALLENGES.map((c) => c.id)
+  const allIds = CHALLENGES.map((c) => c.id);
+  const { id, nextBag } = drawFromPersistentDeck(
+    'challenges',
+    allIds,
+    allIds,
+    RECENT_LIMITS.challenges
   );
   const challenge = CHALLENGES.find((c) => c.id === id) ?? CHALLENGES[0];
 
@@ -188,9 +301,12 @@ export function maybeDrawSurprise(
   }
 
   if (isMiss) {
-    const { id, nextBag } = drawFromBag(
-      state.consolationStoryBag,
-      CONSOLATION_STORIES.map((s) => s.id)
+    const allIds = CONSOLATION_STORIES.map((s) => s.id);
+    const { id, nextBag } = drawFromPersistentDeck(
+      'consolation',
+      allIds,
+      allIds,
+      RECENT_LIMITS.consolation
     );
     const story = CONSOLATION_STORIES.find((s) => s.id === id) ?? CONSOLATION_STORIES[0];
     return {
@@ -201,32 +317,43 @@ export function maybeDrawSurprise(
 
   const roll = Math.random();
   if (roll < 0.7) {
-    const { id, nextBag } = drawFromBag(
-      state.smallStoryBag,
-      SMALL_STORIES.map((s) => s.id)
+    const allIds = SMALL_STORIES.map((s) => s.id);
+    const { id, nextBag } = drawFromPersistentDeck(
+      'small',
+      allIds,
+      allIds,
+      RECENT_LIMITS.small
     );
     const story = SMALL_STORIES.find((s) => s.id === id) ?? SMALL_STORIES[0];
     return { story, nextState: { ...state, smallStoryBag: nextBag } };
   }
 
   if (roll < 0.92) {
-    const { id, nextBag } = drawFromBag(
-      state.mediumStoryBag,
-      MEDIUM_STORIES.map((s) => s.id)
+    const allIds = MEDIUM_STORIES.map((s) => s.id);
+    const { id, nextBag } = drawFromPersistentDeck(
+      'medium',
+      allIds,
+      allIds,
+      RECENT_LIMITS.medium
     );
     const story = MEDIUM_STORIES.find((s) => s.id === id) ?? MEDIUM_STORIES[0];
     return { story, nextState: { ...state, mediumStoryBag: nextBag } };
   }
 
-  // In solo mode, exclude group stories #35 (s35) and #36 (s36)
+  // In solo mode, exclude group stories #35 (s35) and #36 (s36) without losing them from persistent deck
+  const allLargeIds = LARGE_STORIES.map((s) => s.id);
   const allowedLarge =
     playerCount <= 1
       ? LARGE_STORIES.filter((s) => s.effect.kind !== 'all')
       : LARGE_STORIES;
   const allowedIds = allowedLarge.map((s) => s.id);
-  const filteredBag = state.largeStoryBag.filter((id) => allowedIds.includes(id));
 
-  const { id, nextBag } = drawFromBag(filteredBag, allowedIds);
+  const { id, nextBag } = drawFromPersistentDeck(
+    'large',
+    allLargeIds,
+    allowedIds,
+    RECENT_LIMITS.large
+  );
   const story = allowedLarge.find((s) => s.id === id) ?? allowedLarge[0];
   return { story, nextState: { ...state, largeStoryBag: nextBag } };
 }

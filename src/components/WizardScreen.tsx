@@ -6,6 +6,7 @@ import {
   Check,
   Clock,
   HelpCircle,
+  Lock,
   Play,
   Sparkles,
   Trash2,
@@ -48,6 +49,24 @@ const NAME_POOL: readonly string[] = [
   'Luna',
 ];
 
+interface WizardSlot {
+  id: string;
+  name: string;
+  color: AccentColorId | null;
+  cat: CatStyleId | null;
+  isConfigured: boolean;
+}
+
+function createEmptyWizardSlots(count = 8): WizardSlot[] {
+  return Array.from({ length: count }, (_, idx) => ({
+    id: `p-${idx + 1}`,
+    name: '',
+    color: null,
+    cat: null,
+    isConfigured: false,
+  }));
+}
+
 function normalizeName(name: string): string {
   return name.trim().toLowerCase();
 }
@@ -62,31 +81,30 @@ function shuffleNames(pool: readonly string[]): string[] {
 }
 
 /**
- * Picks exactly 2 unique suggestion chips for `targetIndex`, excluding:
- * 1) names currently used by any other active player (normalized),
- * 2) chips already shown to earlier players in this same wizard session.
- * Falls back to names unused by others if fewer than 2 remain.
+ * Picks exactly 2 unique suggestion chips for `targetIndex`, excluding ONLY:
+ * 1) names of other players that are actually confirmed (`isConfigured === true`),
+ * 2) chips already shown to earlier slots in this same wizard session.
  */
 function computeSlotChips(
   shuffledPool: string[],
-  activeProfiles: PlayerProfile[],
+  activeSlots: WizardSlot[],
   targetIndex: number
 ): string[] {
   const shownEarlier = new Set<string>();
 
   for (let slot = 0; slot <= targetIndex; slot += 1) {
-    const usedByOthers = new Set<string>();
-    activeProfiles.forEach((p, idx) => {
-      if (idx !== slot) {
+    const usedByConfiguredOthers = new Set<string>();
+    activeSlots.forEach((p, idx) => {
+      if (idx !== slot && p.isConfigured) {
         const norm = normalizeName(p.name);
-        if (norm) usedByOthers.add(norm);
+        if (norm) usedByConfiguredOthers.add(norm);
       }
     });
 
     const picked: string[] = [];
     for (const candidate of shuffledPool) {
       const norm = normalizeName(candidate);
-      if (!usedByOthers.has(norm) && !shownEarlier.has(norm)) {
+      if (!usedByConfiguredOthers.has(norm) && !shownEarlier.has(norm)) {
         picked.push(candidate);
         if (picked.length === 2) break;
       }
@@ -96,7 +114,7 @@ function computeSlotChips(
       for (const candidate of shuffledPool) {
         const norm = normalizeName(candidate);
         if (
-          !usedByOthers.has(norm) &&
+          !usedByConfiguredOthers.has(norm) &&
           !picked.some((existing) => normalizeName(existing) === norm)
         ) {
           picked.push(candidate);
@@ -112,21 +130,120 @@ function computeSlotChips(
   return shuffledPool.slice(0, 2);
 }
 
+function getUsedCatsByConfiguredOthers(
+  activeSlots: WizardSlot[],
+  slotIndex: number
+): Set<CatStyleId> {
+  const used = new Set<CatStyleId>();
+  activeSlots.forEach((p, idx) => {
+    if (idx !== slotIndex && p.isConfigured && p.cat) {
+      used.add(p.cat);
+    }
+  });
+  return used;
+}
+
+function getUsedColorsByConfiguredOthers(
+  activeSlots: WizardSlot[],
+  slotIndex: number
+): Set<AccentColorId> {
+  const used = new Set<AccentColorId>();
+  activeSlots.forEach((p, idx) => {
+    if (idx !== slotIndex && p.isConfigured && p.color) {
+      used.add(p.color);
+    }
+  });
+  return used;
+}
+
 function getPlayerNameError(
-  activeProfiles: PlayerProfile[],
+  activeSlots: WizardSlot[],
   slotIndex: number
 ): 'empty' | 'duplicate' | null {
-  const norm = normalizeName(activeProfiles[slotIndex]?.name ?? '');
+  const norm = normalizeName(activeSlots[slotIndex]?.name ?? '');
   if (!norm) return 'empty';
-  const isDup = activeProfiles.some(
-    (p, idx) => idx !== slotIndex && normalizeName(p.name) === norm
+  const isDup = activeSlots.some(
+    (p, idx) => idx !== slotIndex && p.isConfigured && normalizeName(p.name) === norm
   );
   return isDup ? 'duplicate' : null;
 }
 
+function getSlotConflicts(activeSlots: WizardSlot[], slotIndex: number) {
+  const target = activeSlots[slotIndex];
+  const nameError = getPlayerNameError(activeSlots, slotIndex);
+  const catDuplicate =
+    target?.cat != null
+      ? activeSlots.some(
+          (p, idx) => idx !== slotIndex && p.isConfigured && p.cat === target.cat
+        )
+      : false;
+  const colorDuplicate =
+    target?.color != null
+      ? activeSlots.some(
+          (p, idx) => idx !== slotIndex && p.isConfigured && p.color === target.color
+        )
+      : false;
+  const catMissing = target?.cat == null;
+  const colorMissing = target?.color == null;
+
+  return {
+    nameError,
+    catDuplicate,
+    colorDuplicate,
+    catMissing,
+    colorMissing,
+    hasAny:
+      nameError !== null ||
+      catDuplicate ||
+      colorDuplicate ||
+      catMissing ||
+      colorMissing,
+  };
+}
+
+/**
+ * Highlights first free avatar & color ONLY for the active slot entering Step 3 / advancing,
+ * leaving all later unconfigured slots completely empty (skeleton state).
+ */
+function ensureActiveSlotHighlight(
+  allSlots: WizardSlot[],
+  count: number,
+  targetIdx: number
+): WizardSlot[] {
+  const active = allSlots.slice(0, count);
+  const target = allSlots[targetIdx];
+  if (!target) return allSlots;
+
+  const usedCats = getUsedCatsByConfiguredOthers(active, targetIdx);
+  const usedColors = getUsedColorsByConfiguredOthers(active, targetIdx);
+
+  let nextCat = target.cat;
+  let nextColor = target.color;
+
+  if (!nextCat || usedCats.has(nextCat)) {
+    nextCat = CAT_STYLES.find((c) => !usedCats.has(c.id))?.id ?? CAT_STYLES[0].id;
+  }
+  if (!nextColor || usedColors.has(nextColor)) {
+    nextColor = ACCENT_ORDER.find((c) => !usedColors.has(c)) ?? ACCENT_ORDER[0];
+  }
+
+  if (nextCat === target.cat && nextColor === target.color) return allSlots;
+  return allSlots.map((p, idx) =>
+    idx === targetIdx ? { ...p, cat: nextCat, color: nextColor } : p
+  );
+}
+
+function finalizeProfiles(slots: WizardSlot[]): PlayerProfile[] {
+  return slots.map((s, idx) => ({
+    id: s.id || `p-${idx + 1}`,
+    name: s.name.trim().slice(0, MAX_NAME_LENGTH),
+    color: s.color ?? ACCENT_ORDER[idx % ACCENT_ORDER.length],
+    cat: s.cat ?? CAT_STYLES[idx % CAT_STYLES.length].id,
+  }));
+}
+
 interface WizardScreenProps {
   initialModeId: GameModeId;
-  initialProfiles: PlayerProfile[];
   initialCount: number;
   savedSquads: SavedSquad[];
   onOpenRules: () => void;
@@ -138,7 +255,6 @@ interface WizardScreenProps {
 
 export function WizardScreen({
   initialModeId,
-  initialProfiles,
   initialCount,
   savedSquads,
   onOpenRules,
@@ -151,7 +267,9 @@ export function WizardScreen({
   const [navDir, setNavDir] = useState<'fwd' | 'back'>('fwd');
   const [modeId, setModeId] = useState<GameModeId>(initialModeId);
   const [playerCount, setPlayerCount] = useState<number>(initialCount);
-  const [profiles, setProfiles] = useState<PlayerProfile[]>(initialProfiles);
+
+  // Fresh new game: ALL slots start unconfigured (name="", avatar=null, color=null, isConfigured=false)
+  const [slots, setSlots] = useState<WizardSlot[]>(() => createEmptyWizardSlots(8));
   const [playerIndex, setPlayerIndex] = useState<number>(0);
 
   // Cat bounce animation trigger
@@ -166,43 +284,58 @@ export function WizardScreen({
 
   const nameInputRef = useRef<HTMLInputElement | null>(null);
 
-  const activeProfiles = profiles.slice(0, playerCount);
-  const activePlayer = profiles[playerIndex];
-  const activePalette = ACCENT_PALETTES[activePlayer.color];
+  const activeSlots = slots.slice(0, playerCount);
+  const activeSlot = slots[playerIndex];
 
-  // Strict uniqueness & non-empty validation across the active group
-  const currentNameError = getPlayerNameError(activeProfiles, playerIndex);
-  const hasAnyGroupConflict = activeProfiles.some(
-    (_, idx) => getPlayerNameError(activeProfiles, idx) !== null
+  // Visual fallback palette for the currently edited slot card only (never reserves in slots state!)
+  const displayedColor: AccentColorId = activeSlot.color ?? ACCENT_ORDER[0];
+  const displayedCat: CatStyleId = activeSlot.cat ?? CAT_STYLES[0].id;
+  const activePalette = ACCENT_PALETTES[displayedColor];
+
+  // Strict uniqueness & non-empty validation against CONFIRMED others (isConfigured === true)
+  const currentConflicts = getSlotConflicts(activeSlots, playerIndex);
+  const currentNameError = currentConflicts.nameError;
+  const usedCatsByOthers = getUsedCatsByConfiguredOthers(activeSlots, playerIndex);
+  const usedColorsByOthers = getUsedColorsByConfiguredOthers(activeSlots, playerIndex);
+
+  const allSlotsReady = activeSlots.every((s, idx) => {
+    if (idx === playerIndex) return !getSlotConflicts(activeSlots, idx).hasAny;
+    return s.isConfigured && !getSlotConflicts(activeSlots, idx).hasAny;
+  });
+
+  const canSaveSquad = activeSlots.every(
+    (s, idx) => s.isConfigured && !getSlotConflicts(activeSlots, idx).hasAny
   );
-  const canProceedCurrentStep =
-    playerIndex < playerCount - 1
-      ? currentNameError === null
-      : currentNameError === null && !hasAnyGroupConflict;
 
-  const updateCurrentPlayer = (patch: Partial<PlayerProfile>) => {
-    setProfiles((prev) =>
+  const canProceedCurrentStep =
+    playerIndex < playerCount - 1 ? !currentConflicts.hasAny : allSlotsReady;
+
+  const updateCurrentSlot = (patch: Partial<WizardSlot>) => {
+    setSlots((prev) =>
       prev.map((p, idx) => (idx === playerIndex ? { ...p, ...patch } : p))
     );
   };
 
-  const nameSuggestions = computeSlotChips(shuffledPool, activeProfiles, playerIndex);
+  const nameSuggestions = computeSlotChips(shuffledPool, activeSlots, playerIndex);
 
   const handleLoadSquad = (squad: SavedSquad, editImmediately: boolean) => {
     playClick();
     const count = Math.min(Math.max(1, squad.players.length), 8);
     setPlayerCount(count);
-    setProfiles((prev) => {
-      const next = [...prev];
+    setSlots(() => {
+      const fresh = createEmptyWizardSlots(8);
       for (let i = 0; i < count; i += 1) {
         if (squad.players[i]) {
-          next[i] = {
-            ...squad.players[i],
+          fresh[i] = {
+            id: squad.players[i].id || `p-${i + 1}`,
             name: squad.players[i].name.slice(0, MAX_NAME_LENGTH),
+            color: squad.players[i].color,
+            cat: squad.players[i].cat,
+            isConfigured: true,
           };
         }
       }
-      return next;
+      return fresh;
     });
     if (editImmediately) {
       setNavDir('fwd');
@@ -214,9 +347,9 @@ export function WizardScreen({
   };
 
   const handleSaveCurrentSquad = () => {
-    if (hasAnyGroupConflict) return;
+    if (!canSaveSquad) return;
     const clean = squadNameDraft.trim() || `Grupa (${playerCount})`;
-    onSaveSquad(clean, profiles.slice(0, playerCount));
+    onSaveSquad(clean, finalizeProfiles(slots.slice(0, playerCount)));
     setSquadNameDraft('');
     setShowSaveSquad(false);
     playCatSelect();
@@ -239,59 +372,88 @@ export function WizardScreen({
   };
 
   const handleCatPick = (cat: CatStyleId) => {
+    if (usedCatsByOthers.has(cat)) return;
     playCatSelect();
     setCatBounceKey((k) => k + 1);
-    updateCurrentPlayer({ cat });
+    updateCurrentSlot({ cat });
   };
 
   const handleColorPick = (color: AccentColorId) => {
+    if (usedColorsByOthers.has(color)) return;
     playClick();
-    updateCurrentPlayer({ color });
+    updateCurrentSlot({ color });
   };
 
   const handleClearName = () => {
     playClick();
-    updateCurrentPlayer({ name: '' });
+    updateCurrentSlot({ name: '' });
     nameInputRef.current?.focus();
   };
 
   const handlePickSuggestion = (suggestion: string) => {
     playClick();
-    updateCurrentPlayer({ name: suggestion.slice(0, MAX_NAME_LENGTH) });
+    updateCurrentSlot({ name: suggestion.slice(0, MAX_NAME_LENGTH) });
+  };
+
+  const handleJumpToSlot = (targetIdx: number) => {
+    if (targetIdx === playerIndex) return;
+    playClick();
+    setNavDir(targetIdx > playerIndex ? 'fwd' : 'back');
+    // Only auto-highlight first free avatar & color for the newly active slot — never reserve later slots!
+    setSlots((prev) => ensureActiveSlotHighlight(prev, playerCount, targetIdx));
+    setPlayerIndex(targetIdx);
   };
 
   const handleFinishPlayerStep = () => {
-    if (currentNameError !== null) return;
+    if (currentConflicts.hasAny) return;
+
+    // Mark current player as confirmed with their chosen name, cat & color
+    const confirmedList = slots.map((s, idx) =>
+      idx === playerIndex
+        ? {
+            ...s,
+            name: s.name.trim().slice(0, MAX_NAME_LENGTH),
+            cat: displayedCat,
+            color: displayedColor,
+            isConfigured: true,
+          }
+        : s
+    );
+
     if (playerIndex < playerCount - 1) {
       playClick();
+      const nextIdx = playerIndex + 1;
+      // Only auto-highlight first free option for the NEXT active player (do NOT touch further slots)
+      setSlots(ensureActiveSlotHighlight(confirmedList, playerCount, nextIdx));
       setNavDir('fwd');
-      setPlayerIndex(playerIndex + 1);
+      setPlayerIndex(nextIdx);
     } else {
-      if (hasAnyGroupConflict) {
-        const firstBadIdx = activeProfiles.findIndex(
-          (_, idx) => getPlayerNameError(activeProfiles, idx) !== null
-        );
-        if (firstBadIdx >= 0) {
-          setNavDir(firstBadIdx > playerIndex ? 'fwd' : 'back');
-          setPlayerIndex(firstBadIdx);
-        }
+      const nextActive = confirmedList.slice(0, playerCount);
+      const firstBadIdx = nextActive.findIndex(
+        (s, idx) => !s.isConfigured || getSlotConflicts(nextActive, idx).hasAny
+      );
+      if (firstBadIdx >= 0) {
+        setSlots(ensureActiveSlotHighlight(confirmedList, playerCount, firstBadIdx));
+        setNavDir(firstBadIdx > playerIndex ? 'fwd' : 'back');
+        setPlayerIndex(firstBadIdx);
         return;
       }
+      setSlots(confirmedList);
       playCatSelect();
-      onCompleteWizard(modeId, profiles.slice(0, playerCount));
+      onCompleteWizard(modeId, finalizeProfiles(nextActive));
     }
   };
 
   return (
     <div className="h-[100dvh] w-full overflow-hidden board-canvas paper-grain flex flex-col">
-      <div className="app-shell flex-1 min-h-0 safe-pt safe-pb flex flex-col gap-2.5 justify-between">
+      <div className="app-shell flex-1 min-h-0 safe-pt safe-pb flex flex-col gap-2 justify-between">
         {/* Clean Top bar: Wróć | Krok X z 3 | ? (no audio icons) */}
-        <header className="shrink-0 h-11 flex items-center justify-between gap-2">
+        <header className="shrink-0 h-10 flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={handleStepBack}
             aria-label="Wróć"
-            className="h-10 px-3 rounded-xl token-btn token-secondary text-sm font-extrabold flex items-center gap-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B5AA6]"
+            className="h-9 px-3 rounded-xl token-btn token-secondary text-sm font-extrabold flex items-center gap-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B5AA6]"
           >
             <ArrowLeft className="w-4 h-4 shrink-0" />
             <span>Wróć</span>
@@ -308,7 +470,7 @@ export function WizardScreen({
               onOpenRules();
             }}
             aria-label="Zasady gry"
-            className="w-10 h-10 rounded-xl token-btn token-secondary flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B5AA6]"
+            className="w-9 h-9 rounded-xl token-btn token-secondary flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B5AA6]"
           >
             <HelpCircle className="w-5 h-5" />
           </button>
@@ -339,7 +501,7 @@ export function WizardScreen({
               </h1>
             </div>
 
-            {/* Unified 1-8 player selector (same calm cream style for all inactive tiles) */}
+            {/* Unified 1-8 player selector */}
             <section className="shrink-0 bg-white rounded-3xl border-2 border-[#D2C9E8] border-b-[5px] border-b-[#B9ACD9] p-3.5 flex flex-col gap-2.5 shadow-[0_8px_22px_-14px_rgba(69,56,112,0.18)] w-full box-border">
               <div className="flex items-center justify-between px-0.5">
                 <span className="text-base font-extrabold text-[#263038]">Liczba graczy</span>
@@ -406,7 +568,7 @@ export function WizardScreen({
               )}
             </section>
 
-            {/* Saved groups — completely hidden empty dashed box when savedSquads.length === 0 */}
+            {/* Saved groups */}
             <section className="flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden w-full">
               {savedSquads.length > 0 && (
                 <div className="flex items-center justify-between px-0.5 shrink-0">
@@ -454,16 +616,16 @@ export function WizardScreen({
                     />
                     <button
                       type="button"
-                      disabled={hasAnyGroupConflict}
+                      disabled={!canSaveSquad}
                       onClick={handleSaveCurrentSquad}
                       className="h-10 px-3.5 rounded-xl token-btn token-primary text-sm font-extrabold whitespace-nowrap cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                     >
                       Zapisz
                     </button>
                   </div>
-                  {hasAnyGroupConflict && (
+                  {!canSaveSquad && (
                     <p className="text-[12px] font-bold text-[#B33F2F] px-1 leading-tight">
-                      Popraw puste lub powtórzone imiona graczy przed zapisem.
+                      Ustaw wszystkich graczy w Kroku 3 przed zapisem grupy.
                     </p>
                   )}
                 </div>
@@ -516,7 +678,7 @@ export function WizardScreen({
                             onDeleteSquad(squad.id);
                           }}
                           aria-label={`Usuń grupę ${squad.name}`}
-                          className="w-9 h-9 rounded-xl bg-[#F5F3F8] text-[#52606A] hover:text-[#BD5360] flex items-center justify-center cursor-pointer"
+                          className="w-9 h-9 rounded-xl bg-[#F5F3F8] text-[#52606A] hover:text-[#B82532] flex items-center justify-center cursor-pointer"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -597,6 +759,8 @@ export function WizardScreen({
               onClick={() => {
                 playClick();
                 setNavDir('fwd');
+                // Highlight first free avatar & color ONLY for Gracz 1; keep 2..N strictly empty skeletons
+                setSlots((prev) => ensureActiveSlotHighlight(prev, playerCount, 0));
                 setPlayerIndex(0);
                 setStep(3);
               }}
@@ -611,60 +775,113 @@ export function WizardScreen({
         {/* STEP 3: Player X of N */}
         {step === 3 && (
           <main
-            className={`flex-1 min-h-0 flex flex-col justify-between gap-2 w-full ${
+            className={`flex-1 min-h-0 flex flex-col justify-between gap-1.5 w-full ${
               navDir === 'fwd' ? 'animate-slide-fade-fwd' : 'animate-slide-fade-back'
             }`}
           >
-            {/* Compact player jump pills */}
-            <div className="shrink-0 flex items-center justify-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 w-full">
-              {profiles.slice(0, playerCount).map((p, idx) => {
-                const pal = ACCENT_PALETTES[p.color];
+            {/* Top player tabs bar: configured players show avatar/name/color; unconfigured show neutral gray skeleton */}
+            <div className="shrink-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 px-0.5 w-full">
+              {slots.slice(0, playerCount).map((p, idx) => {
                 const isCur = idx === playerIndex;
-                const hasSlotError = getPlayerNameError(activeProfiles, idx) !== null;
+                const isSkeleton = !p.isConfigured && !isCur;
+
+                if (isSkeleton) {
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => handleJumpToSlot(idx)}
+                      style={{
+                        backgroundColor: '#F5F6F8',
+                        borderColor: '#D5D9E0',
+                        borderBottomColor: '#C2C7D0',
+                      }}
+                      className="relative shrink-0 h-10 pl-1.5 pr-2.5 rounded-2xl border-2 border-b-[3px] flex items-center gap-1.5 cursor-pointer hover:bg-[#ECEEF2] transition-colors"
+                    >
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          backgroundColor: '#ECEEF2',
+                          borderColor: '#C9CED6',
+                        }}
+                        className="w-6 h-6 rounded-full border border-dashed flex items-center justify-center text-[13px] font-extrabold text-[#8A93A1] shrink-0"
+                      >
+                        ?
+                      </span>
+                      <span className="flex flex-col items-start min-w-0 leading-none">
+                        <span className="text-[12px] font-bold text-[#7A8391] whitespace-nowrap">
+                          Gracz {idx + 1}
+                        </span>
+                        <span className="text-[10px] font-semibold text-[#9AA2AE] tabular-nums mt-0.5">
+                          #{idx + 1}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                }
+
+                const slotColor = p.color ?? ACCENT_ORDER[0];
+                const slotCat = p.cat ?? CAT_STYLES[0].id;
+                const pal = ACCENT_PALETTES[slotColor];
+                const hasSlotError =
+                  p.isConfigured && getSlotConflicts(activeSlots, idx).hasAny;
+                const shortName = p.name.trim() || `Gracz ${idx + 1}`;
+
                 return (
                   <button
                     key={p.id}
                     type="button"
-                    onClick={() => {
-                      playClick();
-                      if (idx !== playerIndex) {
-                        setNavDir(idx > playerIndex ? 'fwd' : 'back');
-                        setPlayerIndex(idx);
-                      }
-                    }}
+                    onClick={() => handleJumpToSlot(idx)}
                     style={{
-                      backgroundColor: isCur ? pal.softStrong : 'rgba(255,255,255,0.9)',
-                      borderColor: hasSlotError ? '#C94A38' : isCur ? pal.accent : '#D6CEE8',
-                      borderBottomColor: hasSlotError ? '#A53828' : isCur ? pal.edge : '#C1B7D8',
+                      backgroundColor: isCur ? pal.softStrong : pal.soft,
+                      borderColor: hasSlotError ? '#B82532' : isCur ? pal.accent : pal.border,
+                      borderBottomColor: hasSlotError ? '#8A1923' : pal.edge,
+                      boxShadow: isCur ? `0 0 0 2px ${pal.accent}38` : undefined,
                     }}
-                    className={`relative shrink-0 h-10 px-2 rounded-xl border-2 border-b-[3px] flex items-center gap-1 transition-all cursor-pointer ${
-                      isCur ? 'scale-105' : 'opacity-85'
+                    className={`relative shrink-0 h-10 pl-1.5 pr-2.5 rounded-2xl border-2 border-b-[3px] flex items-center gap-1.5 transition-all cursor-pointer ${
+                      isCur ? 'scale-[1.03] z-10' : 'opacity-92 hover:opacity-100'
                     }`}
                   >
                     {hasSlotError && (
                       <span
                         aria-hidden="true"
-                        className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#C94A38] ring-2 ring-white"
+                        className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-[#B82532] ring-2 ring-white"
                       />
                     )}
-                    <CatAvatar style={p.cat} color={p.color} className="w-6 h-6" />
-                    <span className="text-sm font-extrabold text-[#263038] tabular-nums">
-                      {idx + 1}
+                    <span
+                      style={{ backgroundColor: pal.swatch }}
+                      className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 p-[1px]"
+                    >
+                      <CatAvatar style={slotCat} color={slotColor} className="w-full h-full" />
+                    </span>
+                    <span className="flex flex-col items-start min-w-0 leading-none">
+                      <span
+                        style={{ color: isCur ? pal.text : '#263038' }}
+                        className="text-[12px] font-extrabold whitespace-nowrap max-w-[68px] truncate"
+                      >
+                        {shortName}
+                      </span>
+                      <span
+                        style={{ color: pal.text }}
+                        className="text-[10px] font-bold opacity-80 tabular-nums mt-0.5"
+                      >
+                        #{idx + 1}
+                      </span>
                     </span>
                   </button>
                 );
               })}
             </div>
 
-            {/* Active player editor card (scrolls safely when mobile keyboard opens) */}
+            {/* Active player editor card — tuned so ALL 8 avatars AND ALL 8 color tiles (4x2) fit without clipping */}
             <section
               key={`player-editor-${playerIndex}`}
               style={{ borderColor: activePalette.border, borderBottomColor: activePalette.edge }}
-              className={`flex-1 min-h-0 overflow-y-auto no-scrollbar bg-white rounded-3xl border-2 border-b-[5px] p-2.5 flex flex-col justify-between gap-2 shadow-[0_10px_24px_-14px_rgba(38,48,56,0.16)] w-full box-border ${
+              className={`flex-1 min-h-0 overflow-y-auto no-scrollbar bg-white rounded-3xl border-2 border-b-[5px] p-2 flex flex-col justify-between gap-1.5 shadow-[0_10px_24px_-14px_rgba(38,48,56,0.16)] w-full box-border ${
                 navDir === 'fwd' ? 'animate-slide-fade-fwd' : 'animate-slide-fade-back'
               }`}
             >
-              {/* Header: avatar + comfortable text input with clear "×" button */}
+              {/* Header: avatar + comfortable text input with clear "×" button + 2 big chips */}
               <div className="shrink-0 flex flex-col gap-1.5">
                 <div className="flex items-center gap-2.5">
                   <div className="relative shrink-0">
@@ -680,18 +897,18 @@ export function WizardScreen({
                       className={catBounceKey > 0 ? 'animate-score-bump' : ''}
                     >
                       <CatAvatar
-                        style={activePlayer.cat}
-                        color={activePlayer.color}
-                        className="w-16 h-16"
+                        style={displayedCat}
+                        color={displayedColor}
+                        className="w-14 h-14 sm:w-16 sm:h-16"
                       />
                     </div>
                   </div>
 
-                  <div className="flex-1 min-w-0 flex flex-col gap-1">
+                  <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                     <div className="flex items-center justify-between">
                       <span
                         style={{ color: activePalette.text }}
-                        className="text-base font-extrabold tabular-nums leading-none"
+                        className="text-sm font-extrabold tabular-nums leading-none"
                       >
                         Gracz {playerIndex + 1} z {playerCount}
                       </span>
@@ -700,7 +917,7 @@ export function WizardScreen({
                       )}
                     </div>
 
-                    <div className="relative flex items-center">
+                    <div className="relative flex items-center mt-0.5">
                       <input
                         ref={nameInputRef}
                         type="text"
@@ -710,9 +927,9 @@ export function WizardScreen({
                         autoCapitalize="words"
                         spellCheck={false}
                         enterKeyHint="done"
-                        value={activePlayer.name}
+                        value={activeSlot.name}
                         onChange={(e) =>
-                          updateCurrentPlayer({ name: e.target.value.slice(0, MAX_NAME_LENGTH) })
+                          updateCurrentSlot({ name: e.target.value.slice(0, MAX_NAME_LENGTH) })
                         }
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
@@ -724,12 +941,12 @@ export function WizardScreen({
                         aria-invalid={currentNameError !== null}
                         style={{
                           backgroundColor: currentNameError ? '#FFF3F1' : activePalette.soft,
-                          borderColor: currentNameError ? '#C94A38' : activePalette.border,
+                          borderColor: currentNameError ? '#B82532' : activePalette.border,
                         }}
-                        className="w-full h-[54px] pl-3.5 pr-11 rounded-2xl border-2 text-[19px] font-extrabold text-[#263038] placeholder:text-[#7D8B94] focus:outline-none focus:ring-2 focus:ring-[#6B5AA6] transition-colors"
+                        className="w-full h-[48px] sm:h-[52px] pl-3.5 pr-11 rounded-2xl border-2 text-[19px] font-extrabold text-[#263038] placeholder:text-[#7D8B94] focus:outline-none focus:ring-2 focus:ring-[#6B5AA6] transition-colors"
                       />
 
-                      {activePlayer.name.length > 0 && (
+                      {activeSlot.name.length > 0 && (
                         <button
                           type="button"
                           onClick={handleClearName}
@@ -741,124 +958,171 @@ export function WizardScreen({
                       )}
                     </div>
 
-                    {/* Hard validation error or short helper */}
                     {currentNameError === 'empty' ? (
-                      <p role="alert" className="text-[13px] font-bold text-[#B33F2F] leading-tight">
+                      <p role="alert" className="text-[12px] font-bold text-[#9E1E2A] leading-tight">
                         Wpisz imię.
                       </p>
                     ) : currentNameError === 'duplicate' ? (
-                      <p role="alert" className="text-[13px] font-bold text-[#B33F2F] leading-tight">
+                      <p role="alert" className="text-[12px] font-bold text-[#9E1E2A] leading-tight">
                         To imię już jest. Wybierz inne.
                       </p>
                     ) : (
-                      <p className="text-[13px] font-semibold text-[#5E6B75] leading-tight">
+                      <p className="text-[12px] font-semibold text-[#5E6B75] leading-tight">
                         Maks. {MAX_NAME_LENGTH} liter
                       </p>
                     )}
                   </div>
                 </div>
 
-                {/* Exactly 2 unique quick-pick suggestion chips */}
-                <div className="flex items-center gap-2 pt-0.5" aria-label="Podpowiedzi imion">
-                  {nameSuggestions.map((suggestion) => {
-                    const isPicked =
-                      normalizeName(activePlayer.name) === normalizeName(suggestion);
-                    return (
-                      <button
-                        key={suggestion}
-                        type="button"
-                        onClick={() => handlePickSuggestion(suggestion)}
-                        style={
-                          isPicked
-                            ? {
-                                backgroundColor: activePalette.softStrong,
-                                borderColor: activePalette.accent,
-                                color: activePalette.text,
-                              }
-                            : undefined
-                        }
-                        className={`min-h-[34px] px-3.5 py-1 rounded-full border-2 text-[14px] font-extrabold leading-none whitespace-nowrap cursor-pointer transition-colors ${
-                          isPicked
-                            ? ''
-                            : 'bg-[#F8F6FC] border-[#DCD6EA] text-[#453870] hover:bg-[#EFEAF8]'
-                        }`}
-                      >
-                        {suggestion}
-                      </button>
-                    );
-                  })}
+                {/* Labeled pair of big 3D-token name suggestion chips */}
+                <div className="flex flex-col gap-1 px-0.5">
+                  <p className="text-[14px] font-bold text-[#453870] leading-none">
+                    Gotowe imię:
+                  </p>
+                  <div className="grid grid-cols-2 gap-2" aria-label="Podpowiedzi imion">
+                    {nameSuggestions.map((suggestion) => {
+                      const isPicked =
+                        normalizeName(activeSlot.name) === normalizeName(suggestion);
+                      return (
+                        <button
+                          key={suggestion}
+                          type="button"
+                          onClick={() => handlePickSuggestion(suggestion)}
+                          style={
+                            isPicked
+                              ? {
+                                  backgroundColor: activePalette.softStrong,
+                                  borderColor: activePalette.accent,
+                                  borderBottomColor: activePalette.edge,
+                                  color: activePalette.text,
+                                }
+                              : undefined
+                          }
+                          className={`min-h-[46px] px-3 rounded-2xl token-btn text-[18px] font-extrabold leading-none whitespace-nowrap cursor-pointer flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B5AA6] ${
+                            isPicked
+                              ? ''
+                              : 'bg-[#F8F6FC] border-[#D2C9E8] border-b-[#B5A8D4] text-[#453870] hover:bg-[#EFEAF8]'
+                          }`}
+                        >
+                          {suggestion}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 
-              {/* 8 Unique Cat Avatars (4x2 grid) */}
+              {/* 8 Unique Cat Avatars (4x2 grid, big label-free illustrations, ONLY confirmed others disabled) */}
               <div className="shrink-0">
-                <p className="text-sm font-extrabold text-[#263038] mb-1 leading-none">
-                  Wybierz kotka
-                </p>
-                <div className="grid grid-cols-4 gap-1.5">
+                <div className="flex items-center justify-between px-0.5 mb-1">
+                  <p className="text-sm font-extrabold text-[#263038] leading-none">
+                    Wybierz kotka
+                  </p>
+                  {currentConflicts.catDuplicate && (
+                    <span role="alert" className="text-[12px] font-bold text-[#9E1E2A] leading-none">
+                      Ten kotek jest zajęty.
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-4 gap-1">
                   {CAT_STYLES.map((cat) => {
-                    const isPicked = activePlayer.cat === cat.id;
+                    const isPicked = activeSlot.cat === cat.id;
+                    const isTaken = usedCatsByOthers.has(cat.id);
                     return (
                       <button
                         key={cat.id}
                         type="button"
+                        disabled={isTaken}
                         onClick={() => handleCatPick(cat.id)}
+                        aria-label={isTaken ? `${cat.label} — zajęty` : cat.label}
+                        aria-pressed={isPicked}
                         style={{
-                          backgroundColor: isPicked ? activePalette.softStrong : '#F8F6FC',
-                          borderColor: isPicked ? activePalette.accent : '#DCD6EA',
-                          borderBottomColor: isPicked ? activePalette.edge : '#C6BEDB',
+                          backgroundColor: isPicked && !isTaken ? activePalette.softStrong : '#F8F6FC',
+                          borderColor: isTaken
+                            ? '#DED9E8'
+                            : isPicked
+                            ? activePalette.accent
+                            : '#DCD6EA',
+                          borderBottomColor: isTaken
+                            ? '#CFC9DB'
+                            : isPicked
+                            ? activePalette.edge
+                            : '#C6BEDB',
                         }}
-                        className="py-1 px-0.5 rounded-2xl border-2 border-b-[3px] flex flex-col items-center justify-center gap-0.5 min-h-[60px] transition-all cursor-pointer active:translate-y-[1px] active:border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B5AA6]"
+                        className={`relative aspect-square h-[clamp(62px,9.2dvh,80px)] w-full p-0.5 rounded-2xl border-2 border-b-[3px] flex items-center justify-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B5AA6] ${
+                          isTaken
+                            ? 'opacity-[0.42] grayscale-[35%] cursor-not-allowed'
+                            : 'cursor-pointer active:translate-y-[1px] active:border-b-2'
+                        }`}
                       >
                         <CatAvatar
                           style={cat.id}
-                          color={activePlayer.color}
-                          className="w-9 h-9"
+                          color={displayedColor}
+                          className="w-full h-full max-w-[74px] max-h-[74px]"
                         />
-                        <span
-                          style={{ color: isPicked ? activePalette.text : '#263038' }}
-                          className="text-[12px] font-bold leading-none truncate max-w-full px-0.5"
-                        >
-                          {cat.label}
-                        </span>
+                        {isTaken && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute top-1 right-1 w-5 h-5 rounded-full bg-white/95 border border-[#B5AEBF] flex items-center justify-center text-[#52606A] shadow-xs"
+                          >
+                            <Lock className="w-3 h-3" />
+                          </span>
+                        )}
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              {/* 8 Balanced Colors (4x2 vertical tiles) */}
+              {/* 8 Distinct High-Contrast Colors (COMPLETE 4x2 grid always visible!) */}
               <div className="shrink-0">
-                <p className="text-sm font-extrabold text-[#263038] mb-1 leading-none">
-                  Kolor
-                </p>
-                <div className="grid grid-cols-4 gap-1.5">
+                <div className="flex items-center justify-between px-0.5 mb-1">
+                  <p className="text-sm font-extrabold text-[#263038] leading-none">
+                    Kolor
+                  </p>
+                  {currentConflicts.colorDuplicate && (
+                    <span role="alert" className="text-[12px] font-bold text-[#9E1E2A] leading-none">
+                      Ten kolor jest zajęty.
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-4 gap-1.5 px-0.5">
                   {ACCENT_ORDER.map((colorId) => {
                     const pal = ACCENT_PALETTES[colorId];
-                    const isPicked = activePlayer.color === colorId;
+                    const isPicked = activeSlot.color === colorId;
+                    const isTaken = usedColorsByOthers.has(colorId);
                     return (
                       <button
                         key={colorId}
                         type="button"
+                        disabled={isTaken}
                         onClick={() => handleColorPick(colorId)}
-                        aria-label={pal.label}
+                        aria-label={isTaken ? `${pal.label} — zajęty` : pal.label}
                         aria-pressed={isPicked}
                         style={{
-                          backgroundColor: pal.soft,
-                          borderColor: isPicked ? pal.accent : '#DCD6EA',
-                          borderBottomColor: isPicked ? pal.edge : '#C6BEDB',
+                          backgroundColor: isPicked && !isTaken ? pal.softStrong : pal.soft,
+                          borderColor: isTaken ? '#DED9E8' : isPicked ? pal.accent : '#DCD6EA',
+                          borderBottomColor: isTaken ? '#CFC9DB' : isPicked ? pal.edge : '#C6BEDB',
                         }}
-                        className="py-1 px-0.5 rounded-xl border-2 border-b-[3px] flex flex-col items-center justify-center gap-1 min-h-[48px] transition-all cursor-pointer active:translate-y-[1px] active:border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B5AA6]"
+                        className={`relative py-1 px-0.5 rounded-xl border-2 border-b-[3px] flex flex-col items-center justify-center gap-0.5 min-h-[46px] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B5AA6] ${
+                          isTaken
+                            ? 'opacity-[0.42] cursor-not-allowed'
+                            : 'cursor-pointer active:translate-y-[1px] active:border-b-2'
+                        }`}
                       >
                         <span
-                          style={{ backgroundColor: pal.swatch }}
+                          style={{ backgroundColor: pal.swatch, color: pal.buttonText }}
                           className="w-5 h-5 rounded-full flex items-center justify-center shrink-0"
                         >
-                          {isPicked && <Check className="w-3.5 h-3.5 text-white stroke-[3]" />}
+                          {isTaken ? (
+                            <Lock className="w-3 h-3 stroke-[2.6]" />
+                          ) : (
+                            isPicked && <Check className="w-3.5 h-3.5 stroke-[3]" />
+                          )}
                         </span>
                         <span
-                          style={{ color: isPicked ? pal.text : '#263038' }}
-                          className="text-[12px] font-bold leading-none truncate max-w-full px-0.5"
+                          style={{ color: isPicked && !isTaken ? pal.text : '#263038' }}
+                          className="text-[11px] font-bold leading-none truncate max-w-full px-0.5"
                         >
                           {pal.shortLabel}
                         </span>
@@ -879,11 +1143,12 @@ export function WizardScreen({
                       backgroundColor: activePalette.accent,
                       borderColor: activePalette.edge,
                       borderBottomColor: activePalette.edge,
+                      color: activePalette.buttonText,
                     }
                   : undefined
               }
-              className={`shrink-0 w-full h-14 rounded-2xl token-btn font-display font-extrabold text-xl flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed disabled:bg-[#DDD8E6] disabled:border-[#C6C0D2] disabled:border-b-[#B5AEBF] disabled:text-[#666173] ${
-                playerIndex < playerCount - 1 ? 'text-white' : 'token-primary'
+              className={`shrink-0 w-full h-13 rounded-2xl token-btn font-display font-extrabold text-xl flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed disabled:bg-[#DDD8E6] disabled:border-[#C6C0D2] disabled:border-b-[#B5AEBF] disabled:text-[#666173] ${
+                playerIndex < playerCount - 1 ? '' : 'token-primary'
               }`}
             >
               {playerIndex < playerCount - 1 ? (

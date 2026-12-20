@@ -211,7 +211,7 @@ export function ChallengeOverlay({
             onClick={onComplete}
             className="w-full h-13 rounded-2xl token-btn token-task font-display font-extrabold text-lg cursor-pointer shadow-xs"
           >
-            Zrobione! Rzucam
+            Zrobione
           </button>
 
           <button
