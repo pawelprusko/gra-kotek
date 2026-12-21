@@ -104,12 +104,27 @@ function shuffleFisherYates<T>(arr: readonly T[]): T[] {
 }
 
 const RECENT_LIMITS = {
-  challenges: 8,
-  small: 8,
-  consolation: 3,
-  medium: 4,
-  large: 2,
+  challenges: 12,
+  small: Math.min(SMALL_STORIES.length - 2, Math.round(SMALL_STORIES.length * 0.35)), // 6 of 16
+  consolation: Math.min(
+    CONSOLATION_STORIES.length - 2,
+    Math.round(CONSOLATION_STORIES.length * 0.35)
+  ), // 2 of 6
+  medium: Math.min(MEDIUM_STORIES.length - 2, Math.round(MEDIUM_STORIES.length * 0.35)), // 3 of 8
+  large: Math.min(LARGE_STORIES.length - 2, Math.round(LARGE_STORIES.length * 0.35)), // 2 of 6
 };
+
+// Balanced pacing & fairness constants
+const BONUS_BASE_CHANCE = 0.24;
+const BONUS_FAIRNESS_CHANCE = 0.55;
+const BONUS_COOLDOWN_TURNS = 1;
+const BONUS_PITY_TURNS = 5; // guaranteed when turnsSinceLastBonus >= 5
+
+const TASK_BASE_CHANCE = 0.24;
+const TASK_FAIRNESS_CHANCE = 0.55;
+const TASK_AHEAD_MULTIPLIER = 0.35;
+const TASK_COOLDOWN_TURNS = 2;
+const TASK_PITY_ELIGIBLE_TURNS = 5; // guaranteed on 6th eligible turn without a task
 
 function buildFreshDeckAvoidingRecent(allIds: string[], recentIds: string[]): string[] {
   const recentSet = new Set(recentIds);
@@ -223,6 +238,12 @@ export function createInitialEventState(): EventBagState {
     challengeLastPlayerId: null,
     challengeGlobalCooldown: false,
     turnsSinceChallenge: 0,
+    turnsSinceLastBonus: 0,
+    turnsSinceLastTask: 0,
+    eligibleTurnsSinceLastTask: 0,
+    hadTaskThisTurn: false,
+    bonusCountByPlayer: {},
+    taskCountByPlayer: {},
     smallStoryBag: [...decks.small.bag],
     mediumStoryBag: [...decks.medium.bag],
     largeStoryBag: [...decks.large.bag],
@@ -230,35 +251,136 @@ export function createInitialEventState(): EventBagState {
   };
 }
 
+function getSafeTaskCounter(state: EventBagState): number {
+  return typeof state.turnsSinceLastTask === 'number'
+    ? state.turnsSinceLastTask
+    : typeof state.turnsSinceChallenge === 'number'
+    ? state.turnsSinceChallenge
+    : 0;
+}
+
+function getSafeEligibleTaskCounter(state: EventBagState): number {
+  return typeof state.eligibleTurnsSinceLastTask === 'number'
+    ? state.eligibleTurnsSinceLastTask
+    : Math.max(0, getSafeTaskCounter(state) - TASK_COOLDOWN_TURNS);
+}
+
+function getSafeBonusCounter(state: EventBagState): number {
+  return typeof state.turnsSinceLastBonus === 'number' ? state.turnsSinceLastBonus : 0;
+}
+
+function getSafeBonusCounts(state: EventBagState): Record<string, number> {
+  return state.bonusCountByPlayer && typeof state.bonusCountByPlayer === 'object'
+    ? state.bonusCountByPlayer
+    : {};
+}
+
+function getSafeTaskCounts(state: EventBagState): Record<string, number> {
+  return state.taskCountByPlayer && typeof state.taskCountByPlayer === 'object'
+    ? state.taskCountByPlayer
+    : {};
+}
+
 export function maybeDrawChallenge(
   state: EventBagState,
   playerId: string,
-  playerCount: number
+  playerCount: number,
+  opts?: {
+    isSpecialRoundStart?: boolean;
+    currentRound?: number;
+    totalRounds?: number;
+    playerCompletedTurns?: number;
+    allPlayerIds?: string[];
+  }
 ): { challenge: ChallengeCard | null; nextState: EventBagState } {
-  const blockedByGlobal = state.challengeGlobalCooldown;
-  const blockedByPlayer = playerCount > 1 && state.challengeLastPlayerId === playerId;
+  const turnsSinceLastTask = getSafeTaskCounter(state);
+  const eligibleTurnsSinceLastTask = getSafeEligibleTaskCounter(state);
+  const taskCounts = getSafeTaskCounts(state);
+  const bonusCounts = getSafeBonusCounts(state);
+  const turnsSinceLastBonus = getSafeBonusCounter(state);
 
-  if (blockedByGlobal || blockedByPlayer) {
+  // Skip task on Turn 1 of a Special Round so two major modals never stack back-to-back
+  if (opts?.isSpecialRoundStart) {
+    const nextTurns = turnsSinceLastTask + 1;
     return {
       challenge: null,
       nextState: {
         ...state,
-        challengeGlobalCooldown: false,
-        turnsSinceChallenge: state.turnsSinceChallenge + 1,
+        turnsSinceLastTask: nextTurns,
+        turnsSinceChallenge: nextTurns,
+        eligibleTurnsSinceLastTask,
+        hadTaskThisTurn: false,
+        taskCountByPlayer: taskCounts,
+        challengeGlobalCooldown: nextTurns < TASK_COOLDOWN_TURNS,
       },
     };
   }
 
-  const forcePity = state.turnsSinceChallenge >= 5;
-  const shouldTrigger = forcePity || Math.random() < 0.28;
+  const isFinalRound =
+    typeof opts?.currentRound === 'number' &&
+    typeof opts?.totalRounds === 'number' &&
+    opts.currentRound === opts.totalRounds;
+  const playerBonusCount = bonusCounts[playerId] ?? 0;
 
-  if (!shouldTrigger) {
+  // Give priority to a rescue Koci bonus in the final round if this player still has 0 bonuses
+  const bonusUrgent =
+    isFinalRound && playerBonusCount === 0 && turnsSinceLastBonus >= BONUS_COOLDOWN_TURNS;
+
+  const blockedByCooldown = turnsSinceLastTask < TASK_COOLDOWN_TURNS;
+  const blockedBySamePlayer = playerCount > 1 && state.challengeLastPlayerId === playerId;
+
+  if (blockedByCooldown || blockedBySamePlayer || bonusUrgent) {
+    const nextTurns = turnsSinceLastTask + 1;
     return {
       challenge: null,
       nextState: {
         ...state,
+        turnsSinceLastTask: nextTurns,
+        turnsSinceChallenge: nextTurns,
+        eligibleTurnsSinceLastTask,
+        hadTaskThisTurn: false,
+        taskCountByPlayer: taskCounts,
+        challengeGlobalCooldown: nextTurns < TASK_COOLDOWN_TURNS,
+      },
+    };
+  }
+
+  const playerTaskCount = taskCounts[playerId] ?? 0;
+  const totalTasksAtTable = Object.values(taskCounts).reduce((sum, n) => sum + n, 0);
+  const minTasksAtTable =
+    opts?.allPlayerIds && opts.allPlayerIds.length > 0
+      ? Math.min(...opts.allPlayerIds.map((id) => taskCounts[id] ?? 0))
+      : 0;
+
+  const forceEndgameTask = isFinalRound && playerTaskCount === 0;
+  const forcePity = eligibleTurnsSinceLastTask >= TASK_PITY_ELIGIBLE_TURNS;
+
+  const getsTaskFairnessBoost =
+    playerTaskCount === 0 &&
+    (opts?.playerCompletedTurns ?? 0) >= 2 &&
+    totalTasksAtTable >= 1;
+  const isAheadOnTasks = playerTaskCount > minTasksAtTable;
+
+  const triggerChance = getsTaskFairnessBoost
+    ? TASK_FAIRNESS_CHANCE
+    : isAheadOnTasks
+    ? TASK_BASE_CHANCE * TASK_AHEAD_MULTIPLIER
+    : TASK_BASE_CHANCE;
+
+  const shouldTrigger = forceEndgameTask || forcePity || Math.random() < triggerChance;
+
+  if (!shouldTrigger) {
+    const nextTurns = turnsSinceLastTask + 1;
+    return {
+      challenge: null,
+      nextState: {
+        ...state,
+        turnsSinceLastTask: nextTurns,
+        turnsSinceChallenge: nextTurns,
+        eligibleTurnsSinceLastTask: eligibleTurnsSinceLastTask + 1,
+        hadTaskThisTurn: false,
+        taskCountByPlayer: taskCounts,
         challengeGlobalCooldown: false,
-        turnsSinceChallenge: state.turnsSinceChallenge + 1,
       },
     };
   }
@@ -271,6 +393,10 @@ export function maybeDrawChallenge(
     RECENT_LIMITS.challenges
   );
   const challenge = CHALLENGES.find((c) => c.id === id) ?? CHALLENGES[0];
+  const nextTaskCounts: Record<string, number> = {
+    ...taskCounts,
+    [playerId]: playerTaskCount + 1,
+  };
 
   return {
     challenge,
@@ -280,27 +406,99 @@ export function maybeDrawChallenge(
       challengeLastPlayerId: playerId,
       challengeGlobalCooldown: true,
       turnsSinceChallenge: 0,
+      turnsSinceLastTask: 0,
+      eligibleTurnsSinceLastTask: 0,
+      hadTaskThisTurn: true,
+      taskCountByPlayer: nextTaskCounts,
     },
   };
 }
 
 export function maybeDrawSurprise(
   state: EventBagState,
-  isMiss: boolean,
-  hadChallengeThisTurn: boolean,
-  playerCount: number
+  opts: {
+    isMiss: boolean;
+    isQuad: boolean;
+    playerId: string;
+    playerCompletedTurns: number;
+    playerCount: number;
+    hadTaskThisTurn?: boolean;
+    currentRound?: number;
+    totalRounds?: number;
+  }
 ): { story: SurpriseStory | null; nextState: EventBagState } {
-  // Max 1 special card per turn (if a calm task appeared before the roll, skip bonus card)
-  if (hadChallengeThisTurn) {
-    return { story: null, nextState: state };
+  const turnsSinceLastBonus = getSafeBonusCounter(state);
+  const bonusCounts = getSafeBonusCounts(state);
+  const hadTask = Boolean(opts.hadTaskThisTurn || state.hadTaskThisTurn);
+
+  // Hard rule: never trigger both Zadanie and Koci bonus in the same turn (still advance pity counter!)
+  if (hadTask) {
+    return {
+      story: null,
+      nextState: {
+        ...state,
+        turnsSinceLastBonus: turnsSinceLastBonus + 1,
+        bonusCountByPlayer: bonusCounts,
+      },
+    };
   }
 
-  const triggerChance = isMiss ? 0.15 : 0.24;
-  if (Math.random() >= triggerChance) {
-    return { story: null, nextState: state };
+  // Quad already grants its automatic +2 pkt jackpot bonus — skip extra modal & advance pity counter
+  if (opts.isQuad) {
+    return {
+      story: null,
+      nextState: {
+        ...state,
+        turnsSinceLastBonus: turnsSinceLastBonus + 1,
+        bonusCountByPlayer: bonusCounts,
+      },
+    };
   }
 
-  if (isMiss) {
+  // Enforce at least 1 turn cooldown between consecutive bonuses at the table
+  if (turnsSinceLastBonus < BONUS_COOLDOWN_TURNS) {
+    return {
+      story: null,
+      nextState: {
+        ...state,
+        turnsSinceLastBonus: turnsSinceLastBonus + 1,
+        bonusCountByPlayer: bonusCounts,
+      },
+    };
+  }
+
+  const playerBonusCount = bonusCounts[opts.playerId] ?? 0;
+  const totalBonusesAtTable = Object.values(bonusCounts).reduce((sum, n) => sum + n, 0);
+  const getsFairnessBoost =
+    playerBonusCount === 0 && opts.playerCompletedTurns >= 2 && totalBonusesAtTable >= 1;
+
+  const isEndgameRescueWindow =
+    typeof opts.currentRound === 'number' &&
+    typeof opts.totalRounds === 'number' &&
+    opts.currentRound >= Math.max(4, opts.totalRounds - 1);
+  const forceEndgameBonus =
+    isEndgameRescueWindow && playerBonusCount === 0 && opts.playerCompletedTurns >= 2;
+
+  const triggerChance = getsFairnessBoost ? BONUS_FAIRNESS_CHANCE : BONUS_BASE_CHANCE;
+  const forcePity = turnsSinceLastBonus >= BONUS_PITY_TURNS;
+
+  if (!forceEndgameBonus && !forcePity && Math.random() >= triggerChance) {
+    return {
+      story: null,
+      nextState: {
+        ...state,
+        turnsSinceLastBonus: turnsSinceLastBonus + 1,
+        bonusCountByPlayer: bonusCounts,
+      },
+    };
+  }
+
+  const nextBonusCounts: Record<string, number> = {
+    ...bonusCounts,
+    [opts.playerId]: playerBonusCount + 1,
+  };
+
+  if (opts.isMiss) {
     const allIds = CONSOLATION_STORIES.map((s) => s.id);
     const { id, nextBag } = drawFromPersistentDeck(
       'consolation',
@@ -311,12 +509,17 @@ export function maybeDrawSurprise(
     const story = CONSOLATION_STORIES.find((s) => s.id === id) ?? CONSOLATION_STORIES[0];
     return {
       story,
-      nextState: { ...state, consolationStoryBag: nextBag },
+      nextState: {
+        ...state,
+        consolationStoryBag: nextBag,
+        turnsSinceLastBonus: 0,
+        bonusCountByPlayer: nextBonusCounts,
+      },
     };
   }
 
   const roll = Math.random();
-  if (roll < 0.7) {
+  if (roll < 0.65) {
     const allIds = SMALL_STORIES.map((s) => s.id);
     const { id, nextBag } = drawFromPersistentDeck(
       'small',
@@ -325,10 +528,18 @@ export function maybeDrawSurprise(
       RECENT_LIMITS.small
     );
     const story = SMALL_STORIES.find((s) => s.id === id) ?? SMALL_STORIES[0];
-    return { story, nextState: { ...state, smallStoryBag: nextBag } };
+    return {
+      story,
+      nextState: {
+        ...state,
+        smallStoryBag: nextBag,
+        turnsSinceLastBonus: 0,
+        bonusCountByPlayer: nextBonusCounts,
+      },
+    };
   }
 
-  if (roll < 0.92) {
+  if (roll < 0.9) {
     const allIds = MEDIUM_STORIES.map((s) => s.id);
     const { id, nextBag } = drawFromPersistentDeck(
       'medium',
@@ -337,13 +548,21 @@ export function maybeDrawSurprise(
       RECENT_LIMITS.medium
     );
     const story = MEDIUM_STORIES.find((s) => s.id === id) ?? MEDIUM_STORIES[0];
-    return { story, nextState: { ...state, mediumStoryBag: nextBag } };
+    return {
+      story,
+      nextState: {
+        ...state,
+        mediumStoryBag: nextBag,
+        turnsSinceLastBonus: 0,
+        bonusCountByPlayer: nextBonusCounts,
+      },
+    };
   }
 
   // In solo mode, exclude group stories #35 (s35) and #36 (s36) without losing them from persistent deck
   const allLargeIds = LARGE_STORIES.map((s) => s.id);
   const allowedLarge =
-    playerCount <= 1
+    opts.playerCount <= 1
       ? LARGE_STORIES.filter((s) => s.effect.kind !== 'all')
       : LARGE_STORIES;
   const allowedIds = allowedLarge.map((s) => s.id);
@@ -355,5 +574,13 @@ export function maybeDrawSurprise(
     RECENT_LIMITS.large
   );
   const story = allowedLarge.find((s) => s.id === id) ?? allowedLarge[0];
-  return { story, nextState: { ...state, largeStoryBag: nextBag } };
+  return {
+    story,
+    nextState: {
+      ...state,
+      largeStoryBag: nextBag,
+      turnsSinceLastBonus: 0,
+      bonusCountByPlayer: nextBonusCounts,
+    },
+  };
 }

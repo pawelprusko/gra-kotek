@@ -6,6 +6,7 @@ import {
   Pause,
   RotateCcw,
   Sparkles,
+  Star,
 } from 'lucide-react';
 import { CatAvatar } from './CatAvatar';
 import { DieFace, MiniDiceCluster } from './DieFace';
@@ -42,6 +43,11 @@ import {
   setFinalRoundIntensity,
   setModalMusicMode,
 } from '../game/audioEngine';
+import {
+  isRoundVoiceActiveOrPending,
+  playRoundAnnouncement,
+  stopLongSpeech,
+} from '../audio/mascotVoiceEngine';
 
 interface GameScreenProps {
   players: Player[];
@@ -52,11 +58,13 @@ interface GameScreenProps {
   canUndo: boolean;
   musicEnabled: boolean;
   sfxEnabled: boolean;
+  voiceEnabled: boolean;
   pendingChallenge: ChallengeCard | null;
   pendingSurprise: SurpriseStory | null;
   pendingSurpriseBasePoints: number;
   onToggleMusic: () => void;
   onToggleSfx: () => void;
+  onToggleVoice: () => void;
   onOpenRules: () => void;
   onResolveChallenge: (completed: boolean) => void;
   onSubmitTurn: (combo: ComboType, fromTwoPairs: boolean) => {
@@ -71,6 +79,7 @@ interface GameScreenProps {
   onFinishGame: () => void;
   isRevealed?: boolean;
   isTurnTransitioning?: boolean;
+  isRoundTransition?: boolean;
   activeRoundEvent?: ActiveRoundEvent | null;
   specialRoundPending?: { event: ActiveRoundEvent; stage: 'intro' | 'modal' } | null;
   specialRoundScoreFlashKey?: number;
@@ -381,11 +390,13 @@ export function GameScreen({
   canUndo,
   musicEnabled,
   sfxEnabled,
+  voiceEnabled,
   pendingChallenge,
   pendingSurprise,
   pendingSurpriseBasePoints,
   onToggleMusic,
   onToggleSfx,
+  onToggleVoice,
   onOpenRules,
   onResolveChallenge,
   onSubmitTurn,
@@ -395,6 +406,7 @@ export function GameScreen({
   onFinishGame,
   isRevealed = true,
   isTurnTransitioning = false,
+  isRoundTransition = false,
   activeRoundEvent = null,
   specialRoundPending = null,
   specialRoundScoreFlashKey = 0,
@@ -444,8 +456,12 @@ export function GameScreen({
     roundNum: number;
     exiting: boolean;
   } | null>(null);
-  // Light non-blocking horizontal ribbon on start of normal rounds (> 1, non-special, non-final)
-  const [normalRibbon, setNormalRibbon] = useState<{ roundNum: number; key: number } | null>(null);
+  // Light non-blocking horizontal ribbon on start of normal rounds (2100ms, synced with voice up to 3200ms)
+  const [normalRibbon, setNormalRibbon] = useState<{
+    roundNum: number;
+    key: number;
+    exiting: boolean;
+  } | null>(null);
   const [headerHopKey, setHeaderHopKey] = useState(0);
   const [specialHeaderPulseKey, setSpecialHeaderPulseKey] = useState(0);
   const [pinnedBadgeKey, setPinnedBadgeKey] = useState(0);
@@ -458,6 +474,7 @@ export function GameScreen({
   const bannerHoldTimerRef = useRef<number | null>(null);
   const bannerExitTimerRef = useRef<number | null>(null);
   const ribbonTimerRef = useRef<number | null>(null);
+  const ribbonExitTimerRef = useRef<number | null>(null);
   const multiFlashTimerRef = useRef<number | null>(null);
   const submitLockRef = useRef(false);
 
@@ -493,6 +510,10 @@ export function GameScreen({
       window.clearTimeout(ribbonTimerRef.current);
       ribbonTimerRef.current = null;
     }
+    if (ribbonExitTimerRef.current !== null) {
+      window.clearTimeout(ribbonExitTimerRef.current);
+      ribbonExitTimerRef.current = null;
+    }
   };
 
   const onFinalBannerStateChangeRef = useRef(onFinalBannerStateChange);
@@ -509,13 +530,17 @@ export function GameScreen({
       bannerExitTimerRef.current = null;
       setFinalBanner(null);
       onFinalBannerStateChangeRef.current?.(false);
-    }, 260);
+    }, 300);
   };
 
   const dismissNormalRibbon = () => {
     if (ribbonTimerRef.current !== null) {
       window.clearTimeout(ribbonTimerRef.current);
       ribbonTimerRef.current = null;
+    }
+    if (ribbonExitTimerRef.current !== null) {
+      window.clearTimeout(ribbonExitTimerRef.current);
+      ribbonExitTimerRef.current = null;
     }
     setNormalRibbon(null);
     onNormalRibbonStateChangeRef.current?.(false);
@@ -577,21 +602,41 @@ export function GameScreen({
   }, [specialRoundScoreFlashKey, activeRoundEvent, players]);
 
   const triggerRoundRibbon = (roundNum: number) => {
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const durationMs = prefersReduced ? 580 : 920;
+    const startTs = Date.now();
+    const minHoldMs = 1800; // 250ms enter + 1550ms hold (+ 300ms exit = 2100ms)
+    const maxHoldMs = 2900; // hard cap (+ 300ms exit = 3200ms)
 
     setHeaderHopKey((k) => k + 1);
     playNormalRoundTick();
+    if (!(specialRoundPending || (activeRoundEvent && activeRoundEvent.round === roundNum))) {
+      playRoundAnnouncement(roundNum, totalRounds);
+    }
     onNormalRibbonStateChangeRef.current?.(true);
-    setNormalRibbon({ roundNum, key: Date.now() });
+    setNormalRibbon({ roundNum, key: startTs, exiting: false });
+
     if (ribbonTimerRef.current !== null) window.clearTimeout(ribbonTimerRef.current);
-    ribbonTimerRef.current = window.setTimeout(() => {
+    if (ribbonExitTimerRef.current !== null) window.clearTimeout(ribbonExitTimerRef.current);
+
+    const startExit = () => {
       ribbonTimerRef.current = null;
-      setNormalRibbon(null);
-      onNormalRibbonStateChangeRef.current?.(false);
-    }, durationMs);
+      setNormalRibbon((cur) => (cur && cur.key === startTs ? { ...cur, exiting: true } : cur));
+      ribbonExitTimerRef.current = window.setTimeout(() => {
+        ribbonExitTimerRef.current = null;
+        setNormalRibbon(null);
+        onNormalRibbonStateChangeRef.current?.(false);
+      }, 300);
+    };
+
+    const checkFinish = () => {
+      const elapsed = Date.now() - startTs;
+      if (elapsed < maxHoldMs && isRoundVoiceActiveOrPending()) {
+        ribbonTimerRef.current = window.setTimeout(checkFinish, 90);
+        return;
+      }
+      startExit();
+    };
+
+    ribbonTimerRef.current = window.setTimeout(checkFinish, minHoldMs);
   };
 
   // Trigger light "Runda 1 / Y" ribbon AFTER the paw curtain finishes revealing a brand-new game (NOT on Resume!)
@@ -619,12 +664,21 @@ export function GameScreen({
     triggerRoundRibbon(round);
   }, [isRevealed, round, currentPlayerIndex, finalStage, specialRoundPending, activeRoundEvent]);
 
-  // Trigger large animated toast + alert fanfare ONCE at the start of each final round
+  // Trigger large animated toast + alert fanfare ONCE at the start of each final round (~2700ms, voice-synced up to 3600ms)
   useEffect(() => {
     if (!isRevealed) return;
     if (finalStage === 0) return;
     if (currentPlayerIndex !== 0) return;
     if (lastAnnouncedRoundRef.current === round) return;
+    // Skip final toast & round_left_* voice when a Special Round falls on one of the final 3 rounds
+    if (specialRoundPending || (activeRoundEvent && activeRoundEvent.round === round)) {
+      lastAnnouncedRoundRef.current = round;
+      return;
+    }
+
+    const startTs = Date.now();
+    const minHoldMs = 2400; // + 300ms exit = 2700ms
+    const maxHoldMs = 3300; // + 300ms exit = 3600ms
 
     lastAnnouncedRoundRef.current = round;
     clearBannerTimers();
@@ -632,16 +686,28 @@ export function GameScreen({
     onFinalBannerStateChangeRef.current?.(true);
     setFinalBanner({ stage: finalStage, roundNum: round, exiting: false });
     playFinalRoundChime(finalStage);
+    playRoundAnnouncement(round, totalRounds);
 
-    bannerHoldTimerRef.current = window.setTimeout(() => {
+    const startExit = () => {
       bannerHoldTimerRef.current = null;
       setFinalBanner((cur) => (cur && cur.roundNum === round ? { ...cur, exiting: true } : cur));
       bannerExitTimerRef.current = window.setTimeout(() => {
         bannerExitTimerRef.current = null;
         setFinalBanner(null);
         onFinalBannerStateChangeRef.current?.(false);
-      }, 260);
-    }, 2450);
+      }, 300);
+    };
+
+    const checkFinish = () => {
+      const elapsed = Date.now() - startTs;
+      if (elapsed < maxHoldMs && isRoundVoiceActiveOrPending()) {
+        bannerHoldTimerRef.current = window.setTimeout(checkFinish, 90);
+        return;
+      }
+      startExit();
+    };
+
+    bannerHoldTimerRef.current = window.setTimeout(checkFinish, minHoldMs);
   }, [isRevealed, finalStage, round, currentPlayerIndex]);
 
   // Measure crown anchor coords after layout so we always have accurate launch/landing coordinates
@@ -777,6 +843,7 @@ export function GameScreen({
       isRevealed &&
       !showRound1Ribbon &&
       !isTurnTransitioning &&
+      !isRoundTransition &&
       !finalBanner &&
       !normalRibbon &&
       !specialRoundPending &&
@@ -866,12 +933,16 @@ export function GameScreen({
       specialRoundPending ||
       previewingRoundEvent ||
       showPauseModal ||
-      isTurnTransitioning
+      isTurnTransitioning ||
+      isRoundTransition
     ) {
       return;
     }
 
     submitLockRef.current = true;
+    if (normalRibbon) dismissNormalRibbon();
+    if (finalBanner) dismissFinalBanner();
+    stopLongSpeech();
     const result = onSubmitTurn(combo, fromTwoPairs);
 
     if (combo === 'none') {
@@ -1079,14 +1150,15 @@ export function GameScreen({
         </div>
       )}
 
-      {/* Light non-blocking horizontal ribbon for normal rounds (~920ms, NO dim, NO modal) */}
+      {/* Light non-blocking horizontal ribbon for normal rounds (2100ms, voice-synced up to 3200ms, pointer-events: none) */}
       {normalRibbon && (
-        <button
+        <div
           key={`ribbon-${normalRibbon.key}`}
-          type="button"
-          onClick={dismissNormalRibbon}
+          role="status"
           aria-live="polite"
-          className="fixed top-[calc(max(12px,env(safe-area-inset-top))+58px)] left-1/2 z-[55] max-w-[calc(100vw-24px)] px-5 py-2.5 rounded-2xl bg-[#FCF9FF]/95 border-2 border-[#D2C9E8] border-b-[4px] border-b-[#B5A8DF] shadow-[0_14px_28px_-10px_rgba(69,56,112,0.3)] flex items-center gap-2.5 cursor-pointer animate-round-ribbon"
+          className={`fixed top-[calc(max(12px,env(safe-area-inset-top))+58px)] left-1/2 z-[55] max-w-[calc(100vw-24px)] px-5 py-2.5 rounded-2xl bg-[#FCF9FF]/95 border-2 border-[#D2C9E8] border-b-[4px] border-b-[#B5A8DF] shadow-[0_14px_28px_-10px_rgba(69,56,112,0.3)] flex items-center gap-2.5 pointer-events-none select-none ${
+            normalRibbon.exiting ? 'animate-round-ribbon-exit' : 'animate-round-ribbon-enter'
+          }`}
         >
           <DieFace
             value={Math.max(1, Math.min(6, normalRibbon.roundNum))}
@@ -1099,23 +1171,22 @@ export function GameScreen({
           <span className="font-display font-extrabold text-[28px] text-[#352B52] leading-none tabular-nums whitespace-nowrap">
             Runda {normalRibbon.roundNum} / {totalRounds}
           </span>
-        </button>
+        </div>
       )}
 
-      {/* Large animated final-rounds toast with custom stage SVG (tap to dismiss early) */}
+      {/* Large animated final-rounds toast with custom stage SVG (~2700ms, voice-synced, non-blocking) */}
       {finalBanner && finalBannerConfig && (
-        <button
-          type="button"
-          onClick={dismissFinalBanner}
+        <div
           style={{
             backgroundColor: finalBannerConfig.bg,
             borderColor: finalBannerConfig.border,
             borderBottomColor: finalBannerConfig.bottom,
             color: finalBannerConfig.color,
           }}
-          className={`fixed top-[calc(max(12px,env(safe-area-inset-top))+64px)] left-1/2 z-[60] w-[calc(100%-32px)] max-w-[348px] px-5 py-4 rounded-3xl border-2 border-b-[5px] shadow-[0_22px_44px_-12px_rgba(140,94,12,0.42)] flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer ${
+          className={`fixed top-[calc(max(12px,env(safe-area-inset-top))+64px)] left-1/2 z-[60] w-[calc(100%-32px)] max-w-[348px] px-5 py-4 rounded-3xl border-2 border-b-[5px] shadow-[0_22px_44px_-12px_rgba(140,94,12,0.42)] flex flex-col items-center justify-center gap-1.5 text-center pointer-events-none select-none ${
             finalBanner.exiting ? 'animate-final-banner-exit' : 'animate-final-banner-enter'
           }`}
+          role="status"
           aria-live="polite"
         >
           <FinalRoundToastArtwork stage={finalBanner.stage} />
@@ -1128,7 +1199,7 @@ export function GameScreen({
           >
             {finalBannerConfig.subtitle}
           </span>
-        </button>
+        </div>
       )}
 
       <ConfettiCanvas activeKey={confettiKey} />
@@ -1165,59 +1236,68 @@ export function GameScreen({
               Runda {round}/{totalRounds}
             </span>
 
-            {finalStage === 1 && (
-              <span className="px-2 py-0.5 rounded-full bg-[#FFF6DC] border border-[#EED07A] text-[14px] font-extrabold text-[#734D00] leading-none whitespace-nowrap">
-                3 do końca
-              </span>
-            )}
-            {finalStage === 2 && (
-              <span className="px-2 py-0.5 rounded-full bg-[#FFEFBE] border-[1.5px] border-[#E2B547] text-[14px] font-extrabold text-[#664100] leading-none whitespace-nowrap animate-final-pill-breathe">
-                2 do końca
-              </span>
-            )}
-            {finalStage === 3 && (
-              <span className="px-2 py-0.5 rounded-full bg-[#FFE8A3] border-[1.5px] border-[#D99B26] text-[14px] font-extrabold text-[#5C3900] leading-none whitespace-nowrap inline-flex items-center gap-1 animate-final-pill-glow">
-                <Sparkles className="w-3.5 h-3.5 text-[#A86F08] shrink-0" aria-hidden="true" />
-                <span>Ostatnia runda!</span>
-              </span>
-            )}
-
-            {/* Compact animated clickable "Specjalna" badge stacked cleanly under Runda X/Y */}
-            {finalStage === 0 &&
-              activeRoundEvent &&
-              activeRoundEvent.round === round &&
-              !specialRoundPending && (
-                <button
-                  key={`sr-pin-${pinnedBadgeKey}-${activeRoundEvent.card.id}`}
-                  type="button"
-                  onClick={() => {
-                    playClick();
-                    setPreviewingRoundEvent(true);
-                  }}
-                  aria-label="Runda specjalna — kliknij, aby zobaczyć opis wydarzenia"
-                  className={`w-fit px-2.5 py-[3px] rounded-full border border-b-[2.5px] text-[12px] sm:text-[13px] font-extrabold leading-none whitespace-nowrap inline-flex items-center gap-1 cursor-pointer active:scale-95 transition-transform animate-sr-pin-hop ${
-                    activeRoundEvent.card.tone === 'negative'
-                      ? 'bg-[#3A2F58] border-[#9B89CE] border-b-[#6E5BA8] text-[#FAF7FF]'
-                      : 'bg-[#EFE8FA] border-[#6B5AA6] border-b-[#4F4085] text-[#4B3C82]'
-                  }`}
-                >
-                  {activeRoundEvent.card.tone === 'negative' ? (
-                    <svg
-                      viewBox="0 0 24 12"
-                      className="w-4 h-2.5 shrink-0"
-                      aria-hidden="true"
-                    >
-                      <ellipse cx="7" cy="6" rx="4.6" ry="4" fill="#FFE79E" stroke="#1E1733" strokeWidth="1" />
-                      <ellipse cx="7.3" cy="6" rx="1.6" ry="3" fill="#1E1733" />
-                      <ellipse cx="17" cy="6" rx="4.6" ry="4" fill="#FFE79E" stroke="#1E1733" strokeWidth="1" />
-                      <ellipse cx="16.7" cy="6" rx="1.6" ry="3" fill="#1E1733" />
-                    </svg>
-                  ) : (
-                    <Sparkles className="w-3.5 h-3.5 text-[#6B5AA6] shrink-0" aria-hidden="true" />
-                  )}
-                  <span>Specjalna</span>
-                </button>
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+              {finalStage === 1 && (
+                <span className="px-2 py-0.5 rounded-full bg-[#FFF6DC] border border-[#EED07A] text-[13px] sm:text-[14px] font-extrabold text-[#734D00] leading-none whitespace-nowrap">
+                  3 do końca
+                </span>
               )}
+              {finalStage === 2 && (
+                <span className="px-2 py-0.5 rounded-full bg-[#FFEFBE] border-[1.5px] border-[#E2B547] text-[13px] sm:text-[14px] font-extrabold text-[#664100] leading-none whitespace-nowrap animate-final-pill-breathe">
+                  2 do końca
+                </span>
+              )}
+              {finalStage === 3 && (
+                <span className="px-2 py-0.5 rounded-full bg-[#FFE8A3] border-[1.5px] border-[#D99B26] text-[13px] sm:text-[14px] font-extrabold text-[#5C3900] leading-none whitespace-nowrap inline-flex items-center gap-1 animate-final-pill-glow">
+                  <Sparkles className="w-3.5 h-3.5 text-[#A86F08] shrink-0" aria-hidden="true" />
+                  <span>Ostatnia runda!</span>
+                </span>
+              )}
+
+              {/* High-contrast clickable "Specjalna" badge stacked cleanly under Runda X/Y */}
+              {activeRoundEvent &&
+                activeRoundEvent.round === round &&
+                !specialRoundPending && (
+                  <button
+                    key={`sr-pin-${pinnedBadgeKey}-${activeRoundEvent.card.id}`}
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      setPreviewingRoundEvent(true);
+                    }}
+                    aria-label="Runda specjalna — kliknij, aby zobaczyć opis wydarzenia"
+                    style={
+                      activeRoundEvent.card.tone === 'negative'
+                        ? {
+                            backgroundImage: 'linear-gradient(135deg, #4338CA 0%, #6D28D9 100%)',
+                            borderColor: '#FDE68A',
+                            borderBottomColor: '#312E81',
+                          }
+                        : {
+                            backgroundImage: 'linear-gradient(135deg, #5B21B6 0%, #7C3AED 100%)',
+                            borderColor: '#DDD6FE',
+                            borderBottomColor: '#3B0764',
+                          }
+                    }
+                    className="w-fit px-2.5 py-[4px] rounded-full border border-b-[2.5px] text-[12px] sm:text-[13px] font-extrabold text-white leading-none whitespace-nowrap inline-flex items-center gap-[6px] shadow-[0_3px_8px_-3px_rgba(49,46,129,0.5)] cursor-pointer active:scale-95 transition-transform animate-sr-pin-hop"
+                  >
+                    {activeRoundEvent.card.tone === 'negative' ? (
+                      <Star
+                        className="w-[14px] h-[14px] text-[#FDE047] fill-[#FDE047] shrink-0"
+                        strokeWidth={2.2}
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Sparkles
+                        className="w-[14px] h-[14px] text-[#FDE047] fill-[#FDE047] shrink-0"
+                        strokeWidth={2.2}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>Specjalna</span>
+                  </button>
+                )}
+            </div>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
@@ -1268,7 +1348,7 @@ export function GameScreen({
                 const isLeader = leaderIds.includes(player.id) && player.score > 0;
                 const isExiting = exitingIds.includes(player.id) && !isLeader;
                 const isFlyingIntoThis = crownFlight?.toId === player.id;
-                const isCurrent = player.id === currentPlayer.id;
+                const isCurrent = !isRoundTransition && player.id === currentPlayer.id;
                 const isFlashing = scoreFlash?.playerId === player.id;
 
                 return (
@@ -1283,7 +1363,7 @@ export function GameScreen({
                       borderColor: isCurrent ? pPal.accent : '#DCD7CE',
                       borderBottomColor: isCurrent ? pPal.edge : '#C6C0B5',
                     }}
-                    className="relative shrink-0 min-w-[108px] snap-center rounded-2xl border-2 border-b-[3px] px-2 py-1.5 flex items-center gap-1.5 transition-colors duration-300 ease-out"
+                    className="relative shrink-0 min-w-[108px] snap-center rounded-2xl border-2 border-b-[3px] px-2 py-1.5 flex items-center gap-1.5 transition-colors duration-[250ms] ease-out"
                   >
                     {isLeader && !isFlyingIntoThis && (
                       <span
@@ -1376,7 +1456,7 @@ export function GameScreen({
                 const isLeader = leaderIds.includes(player.id) && player.score > 0;
                 const isExiting = exitingIds.includes(player.id) && !isLeader;
                 const isFlyingIntoThis = crownFlight?.toId === player.id;
-                const isCurrent = player.id === currentPlayer.id;
+                const isCurrent = !isRoundTransition && player.id === currentPlayer.id;
                 const isFlashing = scoreFlash?.playerId === player.id;
                 const isThree = players.length === 3;
 
@@ -1392,7 +1472,7 @@ export function GameScreen({
                       borderColor: isCurrent ? pPal.accent : '#DCD7CE',
                       borderBottomColor: isCurrent ? pPal.edge : '#C6C0B5',
                     }}
-                    className={`relative rounded-2xl border-2 border-b-[3px] transition-colors duration-300 ease-out flex items-center ${
+                    className={`relative rounded-2xl border-2 border-b-[3px] transition-colors duration-[250ms] ease-out flex items-center ${
                       isThree
                         ? 'flex-col justify-center px-1.5 py-1.5 text-center gap-0.5'
                         : 'justify-between px-2 py-1.5 gap-1.5'
@@ -1490,58 +1570,92 @@ export function GameScreen({
           )}
         </section>
 
-        {/* Active Turn Board */}
+        {/* Active Turn Board (switches to calm neutral stone palette during round transitions) */}
         <main
           key={undoSlideKey > 0 ? `board-undo-${undoSlideKey}` : 'board-main'}
-          style={{ borderColor: palette.border, borderBottomColor: palette.edge }}
-          className={`flex-1 min-h-0 bg-white rounded-3xl border-2 border-b-[5px] p-2.5 flex flex-col gap-2 shadow-[0_12px_26px_-14px_rgba(38,48,56,0.16)] ${
+          style={{
+            backgroundColor: isRoundTransition ? '#FAF9F6' : '#FFFFFF',
+            borderColor: isRoundTransition ? '#C9C3BB' : palette.border,
+            borderBottomColor: isRoundTransition ? '#B5AEA5' : palette.edge,
+          }}
+          className={`flex-1 min-h-0 rounded-3xl border-2 border-b-[5px] p-2.5 flex flex-col gap-2 shadow-[0_12px_26px_-14px_rgba(38,48,56,0.16)] transition-colors duration-[250ms] ease-out ${
             undoSlideKey > 0 ? 'animate-slide-fade-back' : ''
           }`}
         >
-          {/* Active Turn Banner */}
-          <div
-            key={`turn-${currentPlayer.id}-${round}`}
-            style={{ backgroundColor: palette.soft, borderColor: palette.border }}
-            className="shrink-0 rounded-2xl border-2 px-3 py-1.5 flex items-center gap-2.5 overflow-visible animate-banner-slide"
-          >
-            <CatAvatar
-              style={currentPlayer.cat}
-              color={currentPlayer.color}
-              className="w-11 h-11 shrink-0"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="font-display font-extrabold text-xl text-[#263038] leading-tight truncate">
-                Kolej: {currentPlayer.name}
-              </p>
-              {players.length > 1 && (
-                <p
-                  style={{ color: palette.text }}
-                  className="text-sm font-extrabold leading-tight truncate"
-                >
-                  Potem: {nextPlayer.name}
-                </p>
-              )}
-            </div>
-
-            {/* Small animated ivory die signaling "it's this player's turn to roll!" */}
+          {/* Active Turn Banner (neutral "Przygotujcie kości…" during round transitions) */}
+          {isRoundTransition ? (
             <div
-              aria-hidden="true"
-              className="pointer-events-none shrink-0 pr-0.5 flex items-center justify-center overflow-visible"
+              key={`turn-neutral-${round}`}
+              style={{ backgroundColor: '#F5F3EF', borderColor: '#C9C3BB' }}
+              className="shrink-0 h-[60px] rounded-2xl border-2 px-3.5 py-1.5 flex items-center justify-center gap-2.5 transition-colors duration-[250ms] ease-out"
             >
-              <div className="animate-turn-die-idle overflow-visible">
-                <div className="animate-turn-die-enter overflow-visible">
-                  <DieFace
-                    value={turnDieValue}
-                    className="w-9 h-9 drop-shadow-[0_3px_5px_rgba(43,51,60,0.14)]"
-                    bgColor="#FFFDF7"
-                    borderColor="#2B333C"
-                    pipColor="#2B333C"
-                    edgeColor="#ADA28E"
-                  />
+              {specialRoundPending ||
+              (activeRoundEvent && activeRoundEvent.round === round) ? (
+                <span
+                  aria-hidden="true"
+                  className="w-9 h-9 rounded-full bg-white border-2 border-[#C9C3BB] flex items-center justify-center text-[#6D655C] shrink-0"
+                >
+                  <Star className="w-[18px] h-[18px] fill-[#E8E2D8]" strokeWidth={2.2} />
+                </span>
+              ) : (
+                <DieFace
+                  value={Math.max(1, Math.min(6, round))}
+                  className="w-9 h-9 shrink-0"
+                  bgColor="#FFFDF7"
+                  borderColor="#6D655C"
+                  pipColor="#6D655C"
+                  edgeColor="#C9C3BB"
+                />
+              )}
+              <p className="font-display font-extrabold text-[20px] sm:text-xl text-[#3D3A36] leading-tight whitespace-nowrap">
+                Przygotujcie kości…
+              </p>
+            </div>
+          ) : (
+            <div
+              key={`turn-${currentPlayer.id}-${round}`}
+              style={{ backgroundColor: palette.soft, borderColor: palette.border }}
+              className="shrink-0 rounded-2xl border-2 px-3 py-1.5 flex items-center gap-2.5 overflow-visible animate-banner-slide transition-colors duration-[250ms] ease-out"
+            >
+              <CatAvatar
+                style={currentPlayer.cat}
+                color={currentPlayer.color}
+                className="w-11 h-11 shrink-0"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="font-display font-extrabold text-xl text-[#263038] leading-tight truncate">
+                  Kolej: {currentPlayer.name}
+                </p>
+                {players.length > 1 && (
+                  <p
+                    style={{ color: palette.text }}
+                    className="text-sm font-extrabold leading-tight truncate"
+                  >
+                    Potem: {nextPlayer.name}
+                  </p>
+                )}
+              </div>
+
+              {/* Small animated ivory die signaling "it's this player's turn to roll!" */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none shrink-0 pr-0.5 flex items-center justify-center overflow-visible"
+              >
+                <div className="animate-turn-die-idle overflow-visible">
+                  <div className="animate-turn-die-enter overflow-visible">
+                    <DieFace
+                      value={turnDieValue}
+                      className="w-9 h-9 drop-shadow-[0_3px_5px_rgba(43,51,60,0.14)]"
+                      bgColor="#FFFDF7"
+                      borderColor="#2B333C"
+                      pipColor="#2B333C"
+                      edgeColor="#ADA28E"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
+          )}
 
           {feedback ? (
             /* Quick joyful feedback state */
@@ -1589,37 +1703,41 @@ export function GameScreen({
               </p>
             </div>
           ) : (
-            /* Equal-height 2x2 Grid + centered embossed "2 PARY" medallion */
-            <div className="relative flex-1 min-h-0">
+            /* Equal-height 2x2 Grid + enlarged centered embossed "2 PARY" medallion */
+            <div className={`relative flex-1 min-h-0 ${isRoundTransition ? 'pointer-events-none' : ''}`}>
               <div className="w-full h-full grid grid-cols-2 grid-rows-2 gap-2.5">
                 {/* Top-Left: PARA */}
                 <button
                   type="button"
+                  disabled={isRoundTransition}
                   onClick={() => handleComboChoice('pair', false)}
                   style={{
-                    backgroundColor: palette.soft,
-                    borderColor: palette.border,
-                    borderBottomColor: palette.edge,
+                    backgroundColor: isRoundTransition ? '#F5F3EF' : palette.soft,
+                    borderColor: isRoundTransition ? '#C9C3BB' : palette.border,
+                    borderBottomColor: isRoundTransition ? '#B5AEA5' : palette.edge,
                   }}
-                  className="h-full min-h-[168px] box-border rounded-tl-2xl rounded-tr-2xl rounded-bl-2xl rounded-br-[52px] token-btn px-2 pt-2 pb-6 flex flex-col items-center justify-center gap-1.5 cursor-pointer hover:brightness-[0.98]"
+                  className="h-full min-h-[164px] box-border rounded-tl-2xl rounded-tr-2xl rounded-bl-2xl rounded-br-[60px] token-btn px-2 pt-2 pb-[52px] flex flex-col items-center justify-center gap-1.5 cursor-pointer hover:brightness-[0.98] disabled:hover:brightness-100 transition-[transform,border-bottom-width,background-color,border-color,color] duration-[250ms] ease-out"
                 >
                   <MiniDiceCluster
                     count={2}
                     value={COMBO_META.pair.sampleDie}
                     sizeClass="w-8 h-8"
                   />
-                  <p className="font-display font-extrabold text-[23px] text-[#263038] leading-none">
+                  <p
+                    style={{ color: isRoundTransition ? '#3D3A36' : '#263038' }}
+                    className="font-display font-extrabold text-[23px] leading-none transition-colors duration-[250ms] ease-out"
+                  >
                     Para
                   </p>
                   <p
-                    style={{ color: palette.text }}
-                    className="text-sm font-bold leading-none text-center"
+                    style={{ color: isRoundTransition ? '#57534E' : palette.text }}
+                    className="text-sm font-bold leading-none text-center transition-colors duration-[250ms] ease-out"
                   >
                     2 takie same
                   </p>
                   <p
-                    style={{ color: palette.text }}
-                    className="text-base font-extrabold leading-none tabular-nums"
+                    style={{ color: isRoundTransition ? '#57534E' : palette.text }}
+                    className="text-base font-extrabold leading-none tabular-nums transition-colors duration-[250ms] ease-out"
                   >
                     +2 pkt
                   </p>
@@ -1628,31 +1746,35 @@ export function GameScreen({
                 {/* Top-Right: TRÓJKA */}
                 <button
                   type="button"
+                  disabled={isRoundTransition}
                   onClick={() => handleComboChoice('triple', false)}
                   style={{
-                    backgroundColor: palette.soft,
-                    borderColor: palette.border,
-                    borderBottomColor: palette.edge,
+                    backgroundColor: isRoundTransition ? '#F5F3EF' : palette.soft,
+                    borderColor: isRoundTransition ? '#C9C3BB' : palette.border,
+                    borderBottomColor: isRoundTransition ? '#B5AEA5' : palette.edge,
                   }}
-                  className="h-full min-h-[168px] box-border rounded-tr-2xl rounded-tl-2xl rounded-br-2xl rounded-bl-[52px] token-btn px-2 pt-2 pb-6 flex flex-col items-center justify-center gap-1.5 cursor-pointer hover:brightness-[0.98]"
+                  className="h-full min-h-[164px] box-border rounded-tr-2xl rounded-tl-2xl rounded-br-2xl rounded-bl-[60px] token-btn px-2 pt-2 pb-[52px] flex flex-col items-center justify-center gap-1.5 cursor-pointer hover:brightness-[0.98] disabled:hover:brightness-100 transition-[transform,border-bottom-width,background-color,border-color,color] duration-[250ms] ease-out"
                 >
                   <MiniDiceCluster
                     count={3}
                     value={COMBO_META.triple.sampleDie}
                     sizeClass="w-7 h-7"
                   />
-                  <p className="font-display font-extrabold text-[23px] text-[#263038] leading-none">
+                  <p
+                    style={{ color: isRoundTransition ? '#3D3A36' : '#263038' }}
+                    className="font-display font-extrabold text-[23px] leading-none transition-colors duration-[250ms] ease-out"
+                  >
                     Trójka
                   </p>
                   <p
-                    style={{ color: palette.text }}
-                    className="text-sm font-bold leading-none text-center"
+                    style={{ color: isRoundTransition ? '#57534E' : palette.text }}
+                    className="text-sm font-bold leading-none text-center transition-colors duration-[250ms] ease-out"
                   >
                     3 takie same
                   </p>
                   <p
-                    style={{ color: palette.text }}
-                    className="text-base font-extrabold leading-none tabular-nums"
+                    style={{ color: isRoundTransition ? '#57534E' : palette.text }}
+                    className="text-base font-extrabold leading-none tabular-nums transition-colors duration-[250ms] ease-out"
                   >
                     +3 pkt
                   </p>
@@ -1661,13 +1783,14 @@ export function GameScreen({
                 {/* Bottom-Left: CZWÓRKA */}
                 <button
                   type="button"
+                  disabled={isRoundTransition}
                   onClick={() => handleComboChoice('quad', false)}
                   style={{
-                    backgroundColor: palette.soft,
-                    borderColor: palette.border,
-                    borderBottomColor: palette.edge,
+                    backgroundColor: isRoundTransition ? '#F5F3EF' : palette.soft,
+                    borderColor: isRoundTransition ? '#C9C3BB' : palette.border,
+                    borderBottomColor: isRoundTransition ? '#B5AEA5' : palette.edge,
                   }}
-                  className="h-full min-h-[168px] box-border rounded-bl-2xl rounded-tl-2xl rounded-br-2xl rounded-tr-[52px] token-btn px-1.5 pt-5 pb-2 flex flex-col items-center justify-center gap-1 cursor-pointer hover:brightness-[0.98]"
+                  className="h-full min-h-[164px] box-border rounded-bl-2xl rounded-tl-2xl rounded-br-2xl rounded-tr-[60px] token-btn px-1.5 pt-[52px] pb-2 flex flex-col items-center justify-center gap-1 cursor-pointer hover:brightness-[0.98] disabled:hover:brightness-100 transition-[transform,border-bottom-width,background-color,border-color,color] duration-[250ms] ease-out"
                 >
                   <MiniDiceCluster
                     count={4}
@@ -1675,23 +1798,37 @@ export function GameScreen({
                     grid2x2
                     sizeClass="w-7 h-7"
                   />
-                  <p className="font-display font-extrabold text-[23px] text-[#263038] leading-none">
+                  <p
+                    style={{ color: isRoundTransition ? '#3D3A36' : '#263038' }}
+                    className="font-display font-extrabold text-[23px] leading-none transition-colors duration-[250ms] ease-out"
+                  >
                     Czwórka
                   </p>
                   <p
-                    style={{ color: palette.text }}
-                    className="text-sm font-bold leading-none text-center"
+                    style={{ color: isRoundTransition ? '#57534E' : palette.text }}
+                    className="text-sm font-bold leading-none text-center transition-colors duration-[250ms] ease-out"
                   >
                     4 takie same
                   </p>
                   <div className="inline-flex items-center gap-1.5 leading-none whitespace-nowrap">
                     <span
-                      style={{ color: palette.text }}
-                      className="text-base font-extrabold tabular-nums"
+                      style={{ color: isRoundTransition ? '#57534E' : palette.text }}
+                      className="text-base font-extrabold tabular-nums transition-colors duration-[250ms] ease-out"
                     >
                       +4 pkt
                     </span>
-                    <span className="px-2 py-0.5 rounded-full bg-[#FFF3C9] border border-[#E6BD5A] text-[13px] font-extrabold text-[#6E4500] leading-none tabular-nums">
+                    <span
+                      style={
+                        isRoundTransition
+                          ? {
+                              backgroundColor: '#ECE8E1',
+                              borderColor: '#C9C3BB',
+                              color: '#57534E',
+                            }
+                          : undefined
+                      }
+                      className="px-2 py-0.5 rounded-full bg-[#FFF3C9] border border-[#E6BD5A] text-[13px] font-extrabold text-[#6E4500] leading-none tabular-nums transition-colors duration-[250ms] ease-out"
+                    >
                       +{JACKPOT_BONUS}
                     </span>
                   </div>
@@ -1700,8 +1837,9 @@ export function GameScreen({
                 {/* Bottom-Right: BRAK PARY */}
                 <button
                   type="button"
+                  disabled={isRoundTransition}
                   onClick={() => handleComboChoice('none', false)}
-                  className="h-full min-h-[168px] box-border rounded-br-2xl rounded-bl-2xl rounded-tr-2xl rounded-tl-[52px] token-btn border-[#D9D4CB] border-b-[#C2BBB0] bg-[#F5F3EF] hover:bg-[#ECE8E0] px-2 pt-5 pb-2 flex flex-col items-center justify-center gap-1.5 cursor-pointer"
+                  className="h-full min-h-[164px] box-border rounded-br-2xl rounded-bl-2xl rounded-tr-2xl rounded-tl-[60px] token-btn border-[#C9C3BB] border-b-[#B5AEA5] bg-[#F5F3EF] hover:bg-[#ECE8E0] disabled:hover:bg-[#F5F3EF] px-2 pt-[52px] pb-2 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-[transform,border-bottom-width,background-color,border-color] duration-[250ms] ease-out"
                 >
                   <span className="w-10 h-10 rounded-full bg-white border-2 border-[#CEC8BD] flex items-center justify-center text-[#52606A]">
                     <CircleSlash className="w-5 h-5" />
@@ -1715,22 +1853,33 @@ export function GameScreen({
                 </button>
               </div>
 
-              {/* Centered embossed double-ring "2 PARY" gold token */}
+              {/* Centered embossed double-ring "2 PARY" gold token (+20–25% responsive medallion) */}
               <button
                 type="button"
+                disabled={isRoundTransition}
                 onClick={() => {
+                  if (isRoundTransition) return;
+                  if (normalRibbon) dismissNormalRibbon();
+                  if (finalBanner) dismissFinalBanner();
+                  stopLongSpeech();
                   playClick();
                   setShowTwoPairs(true);
                 }}
                 aria-label="2 PARY — szansa"
-                className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-[90px] h-[90px] rounded-full bg-gradient-to-br from-[#FFF4C9] via-[#F5C74F] to-[#E8A828] border-[4px] border-white ring-2 ring-[#C99B2E] flex flex-col items-center justify-center text-[#6E4500] animate-gold-pulse active:scale-90 transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#6B5AA6]"
+                className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-[clamp(104px,28vw,118px)] h-[clamp(104px,28vw,118px)] rounded-full bg-gradient-to-br from-[#FFF4C9] via-[#F5C74F] to-[#E8A828] border-[4px] border-white ring-2 flex flex-col items-center justify-center active:scale-90 transition-[transform,opacity,filter] duration-[250ms] ease-out cursor-pointer focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#6B5AA6] ${
+                  isRoundTransition
+                    ? 'opacity-80 saturate-[0.3] ring-[#B5AEA5] text-[#4E4842] shadow-sm'
+                    : 'ring-[#C99B2E] text-[#6E4500] animate-gold-pulse'
+                }`}
               >
-                <span className="w-[74px] h-[74px] rounded-full border-2 border-[#D4A024]/70 flex flex-col items-center justify-center">
-                  <Sparkles className="w-4 h-4 text-[#6E4500] mb-0.5" aria-hidden="true" />
-                  <span className="font-display font-extrabold text-[19px] leading-none tracking-tight">
+                <span className={`w-[calc(100%-16px)] h-[calc(100%-16px)] rounded-full border-2 flex flex-col items-center justify-center gap-0.5 ${
+                  isRoundTransition ? 'border-[#A8A095]/55' : 'border-[#D4A024]/70'
+                }`}>
+                  <Sparkles className="w-5 h-5" aria-hidden="true" />
+                  <span className="font-display font-extrabold text-[22px] leading-none tracking-tight">
                     2 PARY
                   </span>
-                  <span className="text-[12px] font-extrabold text-[#6E4500] leading-none mt-0.5">
+                  <span className="text-[13px] font-extrabold leading-none">
                     Szansa
                   </span>
                 </span>
@@ -1771,8 +1920,10 @@ export function GameScreen({
         <PauseModal
           musicEnabled={musicEnabled}
           sfxEnabled={sfxEnabled}
+          voiceEnabled={voiceEnabled}
           onToggleMusic={onToggleMusic}
           onToggleSfx={onToggleSfx}
+          onToggleVoice={onToggleVoice}
           onResume={() => setShowPauseModal(false)}
           onGoHome={onGoHome}
           onConfirmFinish={onFinishGame}

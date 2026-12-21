@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -29,6 +29,11 @@ import {
   type SavedSquad,
 } from '../game/types';
 import { playCatSelect, playClick } from '../game/audioEngine';
+import {
+  playRandomWizardNext,
+  playWizardStep,
+  stopLongSpeech,
+} from '../audio/mascotVoiceEngine';
 
 const NAME_POOL: readonly string[] = [
   'Gules',
@@ -283,6 +288,23 @@ export function WizardScreen({
   const [shuffledPool] = useState<string[]>(() => shuffleNames(NAME_POOL));
 
   const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const lastVoiceTriggerKeyRef = useRef<string>('');
+
+  useEffect(() => {
+    const triggerKey = step === 3 ? `3-${playerIndex}` : `${step}`;
+    if (lastVoiceTriggerKeyRef.current === triggerKey) return;
+    lastVoiceTriggerKeyRef.current = triggerKey;
+
+    if (step === 1) {
+      playWizardStep('wizard_players');
+    } else if (step === 2) {
+      playWizardStep('wizard_length');
+    } else if (step === 3 && playerIndex === 0) {
+      playWizardStep('wizard_first_player');
+    } else if (step === 3 && playerIndex >= 1) {
+      playRandomWizardNext();
+    }
+  }, [step, playerIndex]);
 
   const activeSlots = slots.slice(0, playerCount);
   const activeSlot = slots[playerIndex];
@@ -342,6 +364,7 @@ export function WizardScreen({
       setPlayerIndex(0);
       setStep(3);
     } else {
+      stopLongSpeech();
       onCompleteWizard(modeId, squad.players.slice(0, count));
     }
   };
@@ -359,6 +382,7 @@ export function WizardScreen({
     playClick();
     setNavDir('back');
     if (step === 1) {
+      stopLongSpeech();
       onCancelToHome();
     } else if (step === 2) {
       setStep(1);
@@ -440,6 +464,7 @@ export function WizardScreen({
       }
       setSlots(confirmedList);
       playCatSelect();
+      stopLongSpeech();
       onCompleteWizard(modeId, finalizeProfiles(nextActive));
     }
   };

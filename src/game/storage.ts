@@ -94,6 +94,7 @@ function normalizeProfiles(profiles: PlayerProfile[]): PlayerProfile[] {
 export interface AudioPrefs {
   musicEnabled: boolean;
   sfxEnabled: boolean;
+  voiceEnabled: boolean;
 }
 
 export interface LastSquadData {
@@ -109,12 +110,13 @@ export function loadAudioPrefs(): AudioPrefs {
       return {
         musicEnabled: typeof parsed.musicEnabled === 'boolean' ? parsed.musicEnabled : true,
         sfxEnabled: typeof parsed.sfxEnabled === 'boolean' ? parsed.sfxEnabled : true,
+        voiceEnabled: typeof parsed.voiceEnabled === 'boolean' ? parsed.voiceEnabled : true,
       };
     }
   } catch {
     // Ignore storage read errors
   }
-  return { musicEnabled: true, sfxEnabled: true };
+  return { musicEnabled: true, sfxEnabled: true, voiceEnabled: true };
 }
 
 export function saveAudioPrefs(prefs: AudioPrefs) {
@@ -144,9 +146,38 @@ export function loadActiveMatch(): ActiveMatchState | null {
           cat: CAT_MAP[p.cat] ?? CAT_STYLES[idx % CAT_STYLES.length].id,
         }))
       );
+      const normalizeEventState = (es: ActiveMatchState['eventState']) => {
+        const turnsSinceLastTask =
+          typeof es?.turnsSinceLastTask === 'number'
+            ? es.turnsSinceLastTask
+            : typeof es?.turnsSinceChallenge === 'number'
+            ? es.turnsSinceChallenge
+            : 0;
+        return {
+          ...es,
+          turnsSinceLastBonus:
+            typeof es?.turnsSinceLastBonus === 'number' ? es.turnsSinceLastBonus : 0,
+          turnsSinceLastTask,
+          eligibleTurnsSinceLastTask:
+            typeof es?.eligibleTurnsSinceLastTask === 'number'
+              ? es.eligibleTurnsSinceLastTask
+              : Math.max(0, turnsSinceLastTask - 2),
+          hadTaskThisTurn: Boolean(es?.hadTaskThisTurn),
+          bonusCountByPlayer:
+            es?.bonusCountByPlayer && typeof es.bonusCountByPlayer === 'object'
+              ? es.bonusCountByPlayer
+              : {},
+          taskCountByPlayer:
+            es?.taskCountByPlayer && typeof es.taskCountByPlayer === 'object'
+              ? es.taskCountByPlayer
+              : {},
+        };
+      };
+
       return {
         ...parsed,
         players: migratedPlayers,
+        eventState: normalizeEventState(parsed.eventState),
         triggeredSpecialRounds: Array.isArray(parsed.triggeredSpecialRounds)
           ? parsed.triggeredSpecialRounds.filter((n): n is number => typeof n === 'number')
           : [],
@@ -155,6 +186,7 @@ export function loadActiveMatch(): ActiveMatchState | null {
         history: Array.isArray(parsed.history)
           ? parsed.history.map((snap) => ({
               ...snap,
+              previousEventState: normalizeEventState(snap.previousEventState),
               previousPlayers: Array.isArray(snap.previousPlayers)
                 ? migrateUniqueColors(
                     snap.previousPlayers.map((p, idx) => ({

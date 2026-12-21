@@ -259,9 +259,12 @@ let musicBusFilter: BiquadFilterNode | null = null;
 let musicMasterGain: GainNode | null = null;
 let musicPopupDuckGain: GainNode | null = null;
 let musicDuckGain: GainNode | null = null;
+let musicVoiceDuckGain: GainNode | null = null;
 
 let modalBusFilter: BiquadFilterNode | null = null;
 let modalMasterGain: GainNode | null = null;
+let modalVoiceDuckGain: GainNode | null = null;
+let isVoiceDucked = false;
 
 let sfxBusFilter: BiquadFilterNode | null = null;
 let noiseBuffer: AudioBuffer | null = null;
@@ -357,7 +360,7 @@ function ensureMusicGraph(ac: AudioContext): {
   popupDuck: GainNode;
   duck: GainNode;
 } {
-  if (!musicBusFilter || !musicMasterGain || !musicPopupDuckGain || !musicDuckGain) {
+  if (!musicBusFilter || !musicMasterGain || !musicPopupDuckGain || !musicDuckGain || !musicVoiceDuckGain) {
     const filter = ac.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.setValueAtTime(1450, ac.currentTime);
@@ -366,20 +369,24 @@ function ensureMusicGraph(ac: AudioContext): {
     const master = ac.createGain();
     const popupDuck = ac.createGain();
     const duck = ac.createGain();
+    const voiceDuck = ac.createGain();
     // Moderate cozy tabletop level so conversation stays effortless
     master.gain.setValueAtTime(musicEnabled ? 0.72 : 0.0001, ac.currentTime);
     popupDuck.gain.setValueAtTime(modalMode === 'none' ? 1.0 : 0.0001, ac.currentTime);
     duck.gain.setValueAtTime(1.0, ac.currentTime);
+    voiceDuck.gain.setValueAtTime(isVoiceDucked ? 0.31 : 1.0, ac.currentTime);
 
     filter.connect(master);
     master.connect(popupDuck);
     popupDuck.connect(duck);
-    duck.connect(ac.destination);
+    duck.connect(voiceDuck);
+    voiceDuck.connect(ac.destination);
 
     musicBusFilter = filter;
     musicMasterGain = master;
     musicPopupDuckGain = popupDuck;
     musicDuckGain = duck;
+    musicVoiceDuckGain = voiceDuck;
   }
   return {
     bus: musicBusFilter,
@@ -393,20 +400,24 @@ function ensureModalGraph(ac: AudioContext): {
   bus: BiquadFilterNode;
   master: GainNode;
 } {
-  if (!modalBusFilter || !modalMasterGain) {
+  if (!modalBusFilter || !modalMasterGain || !modalVoiceDuckGain) {
     const filter = ac.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.setValueAtTime(2100, ac.currentTime);
     filter.Q.setValueAtTime(0.55, ac.currentTime);
 
     const master = ac.createGain();
+    const voiceDuck = ac.createGain();
     master.gain.setValueAtTime(0.0001, ac.currentTime);
+    voiceDuck.gain.setValueAtTime(isVoiceDucked ? 0.31 : 1.0, ac.currentTime);
 
     filter.connect(master);
-    master.connect(ac.destination);
+    master.connect(voiceDuck);
+    voiceDuck.connect(ac.destination);
 
     modalBusFilter = filter;
     modalMasterGain = master;
+    modalVoiceDuckGain = voiceDuck;
   }
   return { bus: modalBusFilter, master: modalMasterGain };
 }
@@ -441,6 +452,25 @@ export function setAudioPreferences(nextMusic: boolean, nextSfx: boolean) {
     modalMasterGain.gain.cancelScheduledValues(now);
     modalMasterGain.gain.setValueAtTime(Math.max(0.0001, modalMasterGain.gain.value), now);
     modalMasterGain.gain.exponentialRampToValueAtTime(target, now + 0.2);
+  }
+}
+
+/** Smoothly ducks both main and modal music down to ~31% (~120ms) while the mascot speaks, restoring over ~260ms. */
+export function setVoiceDucking(ducked: boolean) {
+  isVoiceDucked = ducked;
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const target = ducked ? 0.31 : 1.0;
+  const rampSec = ducked ? 0.12 : 0.26;
+  if (musicVoiceDuckGain) {
+    musicVoiceDuckGain.gain.cancelScheduledValues(now);
+    musicVoiceDuckGain.gain.setValueAtTime(Math.max(0.0001, musicVoiceDuckGain.gain.value), now);
+    musicVoiceDuckGain.gain.exponentialRampToValueAtTime(target, now + rampSec);
+  }
+  if (modalVoiceDuckGain) {
+    modalVoiceDuckGain.gain.cancelScheduledValues(now);
+    modalVoiceDuckGain.gain.setValueAtTime(Math.max(0.0001, modalVoiceDuckGain.gain.value), now);
+    modalVoiceDuckGain.gain.exponentialRampToValueAtTime(target, now + rampSec);
   }
 }
 
@@ -1165,7 +1195,7 @@ function startModalLoopScheduler(ac: AudioContext, initialDelaySec = 0.05) {
  */
 export function setModalMusicMode(
   nextMode: ModalMusicMode,
-  opts?: { skipStingLead?: boolean }
+  opts?: { skipStingLead?: boolean; fadeInSec?: number }
 ) {
   if (modalMode === nextMode) return;
   const prevLoop = activeModalLoop;
@@ -1235,9 +1265,10 @@ export function setModalMusicMode(
     mMaster.gain.cancelScheduledValues(now);
     mMaster.gain.setValueAtTime(Math.max(0.0001, mMaster.gain.value), now);
     if (musicEnabled && !document.hidden) {
+      const rampSec = opts?.fadeInSec ?? 0.16;
       mMaster.gain.exponentialRampToValueAtTime(
         nextMode === 'bonus' ? 0.9 : nextMode === 'special_positive' ? 0.9 : 0.88,
-        now + 0.16
+        now + rampSec
       );
     }
   } else {
@@ -1291,6 +1322,15 @@ function resumeAudioForForeground() {
 
     duck.gain.cancelScheduledValues(now);
     duck.gain.setValueAtTime(1.0, now);
+
+    if (musicVoiceDuckGain) {
+      musicVoiceDuckGain.gain.cancelScheduledValues(now);
+      musicVoiceDuckGain.gain.setValueAtTime(isVoiceDucked ? 0.31 : 1.0, now);
+    }
+    if (modalVoiceDuckGain) {
+      modalVoiceDuckGain.gain.cancelScheduledValues(now);
+      modalVoiceDuckGain.gain.setValueAtTime(isVoiceDucked ? 0.31 : 1.0, now);
+    }
 
     popupDuck.gain.cancelScheduledValues(now);
     popupDuck.gain.setValueAtTime(modalMode === 'none' ? 1.0 : 0.0001, now);
@@ -1677,21 +1717,23 @@ export function playSpecialRoundIntro(tone: 'positive' | 'negative') {
   const now = ac.currentTime;
 
   if (tone === 'positive') {
-    // Ceremonial warm "new chapter" bell-chord signal in F major flowing into the 3/4 waltz
+    // Ceremonial warm "new chapter" bell-chord signal in F major bridging smoothly across 2s into the 3/4 waltz
     ['F3', 'A3', 'C4'].forEach((n, idx) => {
       if (NOTE_FREQ[n]) {
-        scheduleStoryOrganTone(ac, dest, NOTE_FREQ[n], now + idx * 0.03, 0.92, 0.048, 0.055);
+        scheduleStoryOrganTone(ac, dest, NOTE_FREQ[n], now + idx * 0.03, 1.85, 0.044, 0.06);
       }
     });
-    scheduleCelestaBell(ac, dest, NOTE_FREQ.F4, now + 0.02, 0.44, 0.058, false);
-    scheduleCelestaBell(ac, dest, NOTE_FREQ.A4, now + 0.14, 0.48, 0.06, false);
-    scheduleCelestaBell(ac, dest, NOTE_FREQ.C5, now + 0.26, 0.56, 0.066, true);
-    scheduleCelestaBell(ac, dest, NOTE_FREQ.F5, now + 0.4, 0.72, 0.062, true);
+    scheduleCelestaBell(ac, dest, NOTE_FREQ.F4, now + 0.02, 0.56, 0.056, false);
+    scheduleCelestaBell(ac, dest, NOTE_FREQ.A4, now + 0.16, 0.62, 0.058, false);
+    scheduleCelestaBell(ac, dest, NOTE_FREQ.C5, now + 0.3, 0.72, 0.062, true);
+    scheduleCelestaBell(ac, dest, NOTE_FREQ.F5, now + 0.46, 0.9, 0.058, true);
+    scheduleCelestaBell(ac, dest, NOTE_FREQ.C5, now + 0.88, 0.72, 0.036, false);
   } else {
-    // Playful comic downward slide ("uuuups!") leading straight into the boing mischief loop
-    warmTone(466.16, 0, 0.24, 0.08, 'triangle', 233.08, 0.012);
-    warmTone(349.23, 0.17, 0.34, 0.075, 'triangle', 174.61, 0.012);
-    scheduleBoingBass(ac, dest, NOTE_FREQ.G2, now + 0.36, 0.3, 0.085, -3.5);
+    // Playful comic downward slide ("uuuups!") with mischievous bounce bridging smoothly into the boing loop
+    warmTone(466.16, 0, 0.26, 0.078, 'triangle', 233.08, 0.012);
+    warmTone(349.23, 0.18, 0.38, 0.072, 'triangle', 174.61, 0.012);
+    scheduleBoingBass(ac, dest, NOTE_FREQ.G2, now + 0.4, 0.38, 0.082, -3.5);
+    scheduleBoingBass(ac, dest, NOTE_FREQ.D2, now + 0.86, 0.42, 0.064, -2.0);
   }
 }
 

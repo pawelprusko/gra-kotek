@@ -1,0 +1,802 @@
+{
+  "bonus_s01": {
+    "hash": "524e38432ceb1035e0e12e614c22e9262160000762a3aabab6297e833761e4c0",
+    "filename": "bonus_s01.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 284720,
+    "updatedAt": "2026-12-21T12:53:31.303Z"
+  },
+  "bonus_s02": {
+    "hash": "fd4c9062336f90ffac04ace4c9cea850e303b3aa85b873536dc95390d64a3fbc",
+    "filename": "bonus_s02.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 306320,
+    "updatedAt": "2026-12-21T12:53:41.065Z"
+  },
+  "bonus_s03": {
+    "hash": "68ae26911b9a954195674ed69b232607fe5552bb4678fd0e8ab2b3f2a7d6a4d4",
+    "filename": "bonus_s03.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 274640,
+    "updatedAt": "2026-12-21T12:53:51.181Z"
+  },
+  "bonus_s04": {
+    "hash": "2e009714e1e8c58f7387c57b7f1fea269cbd2d874d44080c57ecc612d8df79c5",
+    "filename": "bonus_s04.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 262160,
+    "updatedAt": "2026-12-21T12:54:01.151Z"
+  },
+  "bonus_s05": {
+    "hash": "112ff115baad244d5ebe33677696cb6af70b3626fa1d1cf30569c681313630c9",
+    "filename": "bonus_s05.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 313520,
+    "updatedAt": "2026-12-21T12:54:11.665Z"
+  },
+  "bonus_s06": {
+    "hash": "891bb0a612fc387d5728aa504696f4f5efc5aebba4533b74746ecacf8d229dee",
+    "filename": "bonus_s06.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 301520,
+    "updatedAt": "2026-12-21T12:54:21.942Z"
+  },
+  "bonus_s07": {
+    "hash": "1311822f32666330c9de764b65e9da956faf75ea70c120191a4e6d9a804f809f",
+    "filename": "bonus_s07.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 316400,
+    "updatedAt": "2026-12-21T12:54:32.317Z"
+  },
+  "bonus_s08": {
+    "hash": "5ccd6e4ccc2174e36d040ab2ff36b80c5627b84bec6a4dec3f39f7082e172007",
+    "filename": "bonus_s08.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 292400,
+    "updatedAt": "2026-12-21T12:54:42.576Z"
+  },
+  "bonus_s09": {
+    "hash": "8b32f2699f8f175e3b5094b914de6c76c854032109edee7b70ff9ba947d99585",
+    "filename": "bonus_s09.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 305840,
+    "updatedAt": "2026-12-21T12:54:52.881Z"
+  },
+  "bonus_s10": {
+    "hash": "23f4a8bcd26b12789f1d3b51a136beddf8e91abc12ba09b0a60bdfba720d64c1",
+    "filename": "bonus_s10.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 266480,
+    "updatedAt": "2026-12-21T12:55:03.000Z"
+  },
+  "bonus_s11": {
+    "hash": "37cfd534f82a3360efbb0a2070dfbb38a5ec94179bcfe1529c8a27ff619f929b",
+    "filename": "bonus_s11.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 333680,
+    "updatedAt": "2026-12-21T12:55:13.205Z"
+  },
+  "bonus_s12": {
+    "hash": "a7492e3c746e179ff9bd0c08e20cea45674519f5329d48e92b2aead48cef5db1",
+    "filename": "bonus_s12.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 279440,
+    "updatedAt": "2026-12-21T12:55:23.339Z"
+  },
+  "bonus_s13": {
+    "hash": "cdba62f8234fd34dee382e11661d48a6643f99c6ad625e46fdd45f5e756b8d10",
+    "filename": "bonus_s13.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 290480,
+    "updatedAt": "2026-12-21T12:55:33.669Z"
+  },
+  "bonus_s14": {
+    "hash": "bed976791849e25ff8b4c7752ed6682483e797c44d00c90f0ddf4184af9bf6e4",
+    "filename": "bonus_s14.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 260720,
+    "updatedAt": "2026-12-21T12:55:43.734Z"
+  },
+  "bonus_s15": {
+    "hash": "de7cd32023f4e5b68dd7a592fd22d7ff1f5e6e9ec45395a0b1eda159c26762f5",
+    "filename": "bonus_s15.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 270800,
+    "updatedAt": "2026-12-21T12:55:53.807Z"
+  },
+  "bonus_s16": {
+    "hash": "be62e1cdd923b4728c25335ccb572b2da36353158b6fc3321c8ebf653003638b",
+    "filename": "bonus_s16.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 323600,
+    "updatedAt": "2026-12-21T12:56:04.205Z"
+  },
+  "bonus_s17": {
+    "hash": "8736b0d3f6ff6887f40bc03648aa441d2b91b680cecc947b503eb27a52b1a974",
+    "filename": "bonus_s17.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 333200,
+    "updatedAt": "2026-12-21T12:56:14.543Z"
+  },
+  "bonus_s18": {
+    "hash": "f50246a45010f50f12eddf492df7119a585f93386a0227369cd20ca7b1572eb7",
+    "filename": "bonus_s18.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 293840,
+    "updatedAt": "2026-12-21T12:56:24.740Z"
+  },
+  "bonus_s19": {
+    "hash": "34118bdd0f905bad6f7598eb9bfad3743fcd56284f3e146f6fe8fbe9f4841be3",
+    "filename": "bonus_s19.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 305360,
+    "updatedAt": "2026-12-21T12:56:46.832Z"
+  },
+  "bonus_s20": {
+    "hash": "df1b3db17ce53b706cbdf4eff442c780718e2eeb64bae1d44b7c19d312549ccc",
+    "filename": "bonus_s20.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 288560,
+    "updatedAt": "2026-12-21T12:56:57.011Z"
+  },
+  "bonus_s21": {
+    "hash": "2c20374565ad4992424d08a1d31ae87d6631cffe2c9eef2f6780243f53a50656",
+    "filename": "bonus_s21.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 308240,
+    "updatedAt": "2026-12-21T12:57:07.243Z"
+  },
+  "bonus_s22": {
+    "hash": "69ffcf4e8b0f112779b16c43c3c52defb3e42f6c38080b07525a742b0900ca4f",
+    "filename": "bonus_s22.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 282320,
+    "updatedAt": "2026-12-21T12:57:17.543Z"
+  },
+  "bonus_s23": {
+    "hash": "472d33f49ea63f4e57234cb913958c31d6835723a7938612b6e71337ff6f1eca",
+    "filename": "bonus_s23.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 245840,
+    "updatedAt": "2026-12-21T12:57:27.601Z"
+  },
+  "bonus_s24": {
+    "hash": "175cf8ac913218a214d5bf19de6af05b38175ba037899a9112984b6baa54a82c",
+    "filename": "bonus_s24.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 253520,
+    "updatedAt": "2026-12-21T12:57:37.644Z"
+  },
+  "bonus_s25": {
+    "hash": "f96f3ba3d9b2f8af779af75897c1d417365ac8bbde9cdf5030592856cf420dbd",
+    "filename": "bonus_s25.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 253520,
+    "updatedAt": "2026-12-21T12:57:47.916Z"
+  },
+  "bonus_s26": {
+    "hash": "e4d541299a8dd561a8736bca764d9390879fad9333b8e82aacca62c12eda74e3",
+    "filename": "bonus_s26.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 307280,
+    "updatedAt": "2026-12-21T12:57:57.851Z"
+  },
+  "bonus_s27": {
+    "hash": "10b46659b3dae1e61ab82eb4a1a211f7dc9e87de7b17a94777ba83910c5d3eec",
+    "filename": "bonus_s27.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 299120,
+    "updatedAt": "2026-12-21T12:58:08.290Z"
+  },
+  "bonus_s28": {
+    "hash": "557c2395bd42a8fd21ad04339bccd7f170d010c1d57698d5ffcf965d238d4308",
+    "filename": "bonus_s28.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 247280,
+    "updatedAt": "2026-12-21T12:58:18.451Z"
+  },
+  "bonus_s29": {
+    "hash": "e379ffbc90d78bba1cb73b91be4b33f68ccddb1578b2150d8f0338171564f66a",
+    "filename": "bonus_s29.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 337520,
+    "updatedAt": "2026-12-21T12:58:28.911Z"
+  },
+  "bonus_s30": {
+    "hash": "a30a2dbae03b47a4ca2fbcc68ca0f2220d05531012791fab72f9bbd7df3b5f8b",
+    "filename": "bonus_s30.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 254960,
+    "updatedAt": "2026-12-21T12:58:39.113Z"
+  },
+  "bonus_s31": {
+    "hash": "2579ff22e57de317276f2923c0de754c53484449b2e2fff9f7f92458463c9051",
+    "filename": "bonus_s31.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 298160,
+    "updatedAt": "2026-12-21T12:58:49.416Z"
+  },
+  "bonus_s32": {
+    "hash": "8b49e75ed4e9c43b6bf323c6d3c06c8fef689038db50813604a1f9be721d0330",
+    "filename": "bonus_s32.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 301040,
+    "updatedAt": "2026-12-21T12:58:59.408Z"
+  },
+  "bonus_s33": {
+    "hash": "704858b2c3fda59b98e364a2f8986c4df1f19f5831fdf15863ff8da82ac3ae78",
+    "filename": "bonus_s33.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 323120,
+    "updatedAt": "2026-12-21T12:59:09.849Z"
+  },
+  "bonus_s34": {
+    "hash": "a6549cbc67c477be4222da55aee43b9034d08af4e653e7f8196807a6ea5d4ba7",
+    "filename": "bonus_s34.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 211760,
+    "updatedAt": "2026-12-21T12:59:19.409Z"
+  },
+  "bonus_s35": {
+    "hash": "1a63eea34670001f43373aaea7f5b162dc937ab1350d2fa21c208382340f89f9",
+    "filename": "bonus_s35.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 310160,
+    "updatedAt": "2026-12-21T12:59:29.969Z"
+  },
+  "bonus_s36": {
+    "hash": "06d9791816bb7883d3262e825518d0d1a5e54dceffbaaec7e77e447f465342ad",
+    "filename": "bonus_s36.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 312080,
+    "updatedAt": "2026-12-21T12:59:40.321Z"
+  },
+  "cat_01": {
+    "hash": "566e16b60872ee4540ab66a4eeb0fbd68a5a2876f7d88361f070d95670756151",
+    "filename": "cat_01.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 39920,
+    "updatedAt": "2026-12-20T22:36:54.707Z"
+  },
+  "cat_02": {
+    "hash": "ceaf383bfadf923721f7505471e2cac21f4a854a385e334bb8e86c1ccbc5d4ce",
+    "filename": "cat_02.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 47120,
+    "updatedAt": "2026-12-21T08:51:57.139Z"
+  },
+  "cat_03": {
+    "hash": "28be3f3f8723c7a7d3a181a5492902d6cdae2c6bffa777316749b870c06d5e93",
+    "filename": "cat_03.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 78800,
+    "updatedAt": "2026-12-21T08:52:00.793Z"
+  },
+  "cat_04": {
+    "hash": "9a2ecee1b2cd0c5868b495773eaaa2582c54ef4275a43ad15611bdc5e1dfb7e1",
+    "filename": "cat_04.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 89840,
+    "updatedAt": "2026-12-21T08:52:04.398Z"
+  },
+  "cat_05": {
+    "hash": "c3a49f9eddb6b8c8352cae02757d3f6be8b609d0502e55612cd485c458d8e795",
+    "filename": "cat_05.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 33200,
+    "updatedAt": "2026-12-21T08:52:07.800Z"
+  },
+  "cat_06": {
+    "hash": "69a2877df71777a3702a0c4d0e65a84488114a8183663d2eff09ebc789717f0b",
+    "filename": "cat_06.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 91280,
+    "updatedAt": "2026-12-21T08:53:26.062Z"
+  },
+  "cat_07": {
+    "hash": "f462cf29b93ff8b10df0e680ad1e7f8c09a744ad045a266e44a98b002dfc368d",
+    "filename": "cat_07.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 75920,
+    "updatedAt": "2026-12-21T08:53:48.722Z"
+  },
+  "cat_08": {
+    "hash": "eb48795098152623868edfe57a5cd60f3557cff8a3871a33cd853c703a201526",
+    "filename": "cat_08.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 71120,
+    "updatedAt": "2026-12-21T08:54:11.528Z"
+  },
+  "cat_09": {
+    "hash": "0be4b2cfd3ab9e95dfbb3309081a9d15a19c52f0b10663c66c50394265e39c7c",
+    "filename": "cat_09.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 81680,
+    "updatedAt": "2026-12-21T08:54:33.928Z"
+  },
+  "cat_10": {
+    "hash": "eab7728d14a6fa7c508d9c45aa04169a9e5ddc9769614ca48f32c882ef6d1968",
+    "filename": "cat_10.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 50000,
+    "updatedAt": "2026-12-21T08:54:56.112Z"
+  },
+  "cat_11": {
+    "hash": "bc21bec1a907b19ff85231c52d182821d21b03c1f7326136aea1231ffb331043",
+    "filename": "cat_11.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 67280,
+    "updatedAt": "2026-12-21T08:55:18.357Z"
+  },
+  "cat_12": {
+    "hash": "fec6fd67a286680a1d1082adddd6054e99f529249ddbfe578ef606a8a514b004",
+    "filename": "cat_12.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 109520,
+    "updatedAt": "2026-12-21T08:55:56.647Z"
+  },
+  "round_01": {
+    "hash": "745db8a2bde4098ddff22ec9e8da4b6f43d9a32e2da494fc7aa3af67b9082ff7",
+    "filename": "round_01.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 117680,
+    "updatedAt": "2026-12-21T12:30:40.773Z"
+  },
+  "round_02": {
+    "hash": "dd3831b7a04702a8f79743f028804ad413447e28f13c02ab53ea624759478a4f",
+    "filename": "round_02.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 59120,
+    "updatedAt": "2026-12-21T12:30:49.674Z"
+  },
+  "round_03": {
+    "hash": "8491a15913b8e6f68ab21383534d2e83bb93975f405a4eb8cf7fe0cc56267fda",
+    "filename": "round_03.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 115280,
+    "updatedAt": "2026-12-21T12:30:58.633Z"
+  },
+  "round_04": {
+    "hash": "e09018fb30a6ea513876f6e8c470d90e038efba6f9b5d59f8c3bb350b976f110",
+    "filename": "round_04.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 61520,
+    "updatedAt": "2026-12-21T12:31:07.397Z"
+  },
+  "round_05": {
+    "hash": "4ace019af14cf2bf51317edf1ef540e6ceb1589191f1c692e77b461ca7368930",
+    "filename": "round_05.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 94160,
+    "updatedAt": "2026-12-21T12:31:16.159Z"
+  },
+  "round_06": {
+    "hash": "d20722f2ea9771714f728d859c3c784404f701ce0e8ae125ffa8982f909276af",
+    "filename": "round_06.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 64880,
+    "updatedAt": "2026-12-21T12:31:24.781Z"
+  },
+  "round_07": {
+    "hash": "85a8281d899d3cddf800b559f4e430199c370c713f6843a0e133fe4cd78db73c",
+    "filename": "round_07.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 126800,
+    "updatedAt": "2026-12-21T12:32:33.168Z"
+  },
+  "round_08": {
+    "hash": "a3187e2a382eea9862e1d94a11fb5573be118bc29cf036ba20ebb0a0ab57c5a7",
+    "filename": "round_08.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 60560,
+    "updatedAt": "2026-12-21T12:32:41.899Z"
+  },
+  "round_09": {
+    "hash": "c5a462055598543027b647540274c48b15ccda40a63fcb88b6ded94b618d5571",
+    "filename": "round_09.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 129680,
+    "updatedAt": "2026-12-21T12:32:50.885Z"
+  },
+  "round_10": {
+    "hash": "7fed3c6fb44d1ad28e0117318c60ffb31f68376e448527e96f32802ae8071713",
+    "filename": "round_10.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 89840,
+    "updatedAt": "2026-12-21T12:32:59.702Z"
+  },
+  "round_11": {
+    "hash": "0c0699eca4d2489c21d388d3ada5fe115cd4b75e66717e1606d09dcab8f62611",
+    "filename": "round_11.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 146000,
+    "updatedAt": "2026-12-21T12:33:08.897Z"
+  },
+  "round_12": {
+    "hash": "ae21056b879bc625e952e3f5949ab5c72191b62f3d6d1405e80636ef968006e0",
+    "filename": "round_12.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 64880,
+    "updatedAt": "2026-12-21T12:33:17.595Z"
+  },
+  "round_13": {
+    "hash": "ed95a56fc91c2ab085821a78a08521bc9ece985d5dea6d6d134ad0eab01de9a0",
+    "filename": "round_13.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 138800,
+    "updatedAt": "2026-12-21T12:33:26.836Z"
+  },
+  "round_14": {
+    "hash": "6c6a45e3fbf7cdcdaaa8f78f94f48eee3b57c31bf57e5342b29fa1e98493bc56",
+    "filename": "round_14.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 90800,
+    "updatedAt": "2026-12-21T12:33:35.636Z"
+  },
+  "round_15": {
+    "hash": "67b271d190c86b37594972820de7949260568861634a1e250b6b05584c338f27",
+    "filename": "round_15.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 98960,
+    "updatedAt": "2026-12-21T12:33:44.604Z"
+  },
+  "round_16": {
+    "hash": "fe0af45019c57ef0287763de5ad3a339f05f4071c3253d457e02383be4b8b395",
+    "filename": "round_16.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 58640,
+    "updatedAt": "2026-12-21T12:33:53.460Z"
+  },
+  "round_17": {
+    "hash": "8baaffd29151777302024cddafa7749d0f116c4e56dafce28be7472e3c8a0c3b",
+    "filename": "round_17.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 146480,
+    "updatedAt": "2026-12-21T12:34:02.580Z"
+  },
+  "round_18": {
+    "hash": "917cd01313894738f226428c458a73ae02e0080eb348709754609b3b6c81a7a7",
+    "filename": "round_18.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 74960,
+    "updatedAt": "2026-12-21T12:34:11.398Z"
+  },
+  "round_19": {
+    "hash": "bb54b846bb07f95c47dbc79e580d3bd8487f0d3249a6f0ddef7c4aeffff653d1",
+    "filename": "round_19.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 190640,
+    "updatedAt": "2026-12-21T12:34:20.746Z"
+  },
+  "round_20": {
+    "hash": "43b4d1cc000868de500ffd42a0b66a0b5074944e5e26bb90308dabcb1f2e6f10",
+    "filename": "round_20.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 85040,
+    "updatedAt": "2026-12-21T12:34:29.474Z"
+  },
+  "round_21": {
+    "hash": "cf68b2dcfefa2ee7536b9c8071400af6e9fb3014944e4f42079fc7ad501b62d1",
+    "filename": "round_21.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 157520,
+    "updatedAt": "2026-12-21T12:34:38.566Z"
+  },
+  "round_22": {
+    "hash": "61a00c2d8bab8871665cd46272650ef8faa4d04ff1d6edb84bb175966e907a63",
+    "filename": "round_22.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 92720,
+    "updatedAt": "2026-12-21T12:34:47.488Z"
+  },
+  "round_23": {
+    "hash": "f3500e03f65b532dd472ec58e2cfde0cd995e40728764f40f6ea48ad3df04bec",
+    "filename": "round_23.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 140240,
+    "updatedAt": "2026-12-21T12:34:56.487Z"
+  },
+  "round_24": {
+    "hash": "0acc88d19deb9c82056ad2cf517ba1eeb17a8aa7f39dedcbd202b2cde15a3f41",
+    "filename": "round_24.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 89360,
+    "updatedAt": "2026-12-21T12:35:05.441Z"
+  },
+  "round_25": {
+    "hash": "7c38009a78563f5db76daf19866225a4680df0b7218649d0a187bd909af43b79",
+    "filename": "round_25.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 151280,
+    "updatedAt": "2026-12-21T12:35:14.567Z"
+  },
+  "round_26": {
+    "hash": "5f153296c298ec57b33a6ab05bc96008d186dd23006d7b9d90d00c9137469988",
+    "filename": "round_26.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 85040,
+    "updatedAt": "2026-12-21T12:35:23.367Z"
+  },
+  "round_27": {
+    "hash": "76ebdd1d90c391c4602a8f6015f24905d83da7bf24ca4ed0aa7fc23b3942abf2",
+    "filename": "round_27.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 109520,
+    "updatedAt": "2026-12-21T12:35:32.086Z"
+  },
+  "round_28": {
+    "hash": "7daf017cb8d33aaab0344909e585ba7d955b94ee6d74495ecb56d318b7b40a57",
+    "filename": "round_28.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 92240,
+    "updatedAt": "2026-12-21T12:35:40.816Z"
+  },
+  "round_29": {
+    "hash": "352a6f739f16abe3681dba8dd47ab46bd167ba58edaa6e822c0dc6a857afaccf",
+    "filename": "round_29.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 134000,
+    "updatedAt": "2026-12-21T12:35:49.559Z"
+  },
+  "round_30": {
+    "hash": "5105ddbd658473b30826762c1b29cb5454c98b5de9d427b46f5e42fe11648898",
+    "filename": "round_30.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 62000,
+    "updatedAt": "2026-12-21T12:35:58.337Z"
+  },
+  "round_31": {
+    "hash": "0c97c915a017959782dc3e8491e2c09f0b0908a42034caab83ef9a1332497d38",
+    "filename": "round_31.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 155120,
+    "updatedAt": "2026-12-21T12:36:07.500Z"
+  },
+  "round_32": {
+    "hash": "7d15df6bb6d7f18a0508688116b07540b0527dc3023a698bf4330da44c7b457b",
+    "filename": "round_32.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 86480,
+    "updatedAt": "2026-12-21T12:36:16.086Z"
+  },
+  "round_33": {
+    "hash": "6ef834f23cb346a60d37ebe84566fc974f15343722623fc372e04ae8d7779bb6",
+    "filename": "round_33.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 174800,
+    "updatedAt": "2026-12-21T12:36:25.510Z"
+  },
+  "round_left_1_a": {
+    "hash": "953ac19d4102bd82d3749b018445c8cdc65b4ad4af5c82c41e6a99e2d521270e",
+    "filename": "round_left_1_a.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 135440,
+    "updatedAt": "2026-12-21T12:32:10.041Z"
+  },
+  "round_left_1_b": {
+    "hash": "5d34cd85329eaff2589ccf7301823b7b968b8af32f08117326d059dc1097e519",
+    "filename": "round_left_1_b.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 118160,
+    "updatedAt": "2026-12-21T12:32:19.055Z"
+  },
+  "round_left_2_a": {
+    "hash": "04f6fdb884090a308656f65cb5083004c2daf395fe659fd83ac9df3eb062bc9c",
+    "filename": "round_left_2_a.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 153200,
+    "updatedAt": "2026-12-21T12:31:52.029Z"
+  },
+  "round_left_2_b": {
+    "hash": "8a4b9311eb6e03a523153511aa64463a946a16d9d2d52cba25ecd4dfd968cd85",
+    "filename": "round_left_2_b.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 148400,
+    "updatedAt": "2026-12-21T12:32:00.932Z"
+  },
+  "round_left_3_a": {
+    "hash": "fd34db832fcd6ffd72db17baf9f661bab41e388293aca22dca8f13c864b55112",
+    "filename": "round_left_3_a.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 157040,
+    "updatedAt": "2026-12-21T12:31:33.884Z"
+  },
+  "round_left_3_b": {
+    "hash": "d4a57aaf20c48fa297a4d587fd5b4d39011980aac13950bd22e3fed3fd82d657",
+    "filename": "round_left_3_b.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 149840,
+    "updatedAt": "2026-12-21T12:31:43.065Z"
+  },
+  "start_game_1": {
+    "hash": "b0e6de791e0fd2c476402732b3e62088095b92e729c9cf1ca84cd59879efb151",
+    "filename": "start_game_1.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 55280,
+    "updatedAt": "2026-12-21T12:30:14.538Z"
+  },
+  "start_game_2": {
+    "hash": "b8b2e0cb62dcbc5af2cd295c05a4ccd273ec416bcd6b7f080c2928443bba71f0",
+    "filename": "start_game_2.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 79280,
+    "updatedAt": "2026-12-21T12:30:23.249Z"
+  },
+  "start_game_3": {
+    "hash": "56f932f4532714767b3a41b2a6de694b267ed30f0e4ec2b6c7d9411a3f686c5e",
+    "filename": "start_game_3.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 50960,
+    "updatedAt": "2026-12-21T12:30:31.837Z"
+  },
+  "welcome_1": {
+    "hash": "92ed14ca0a4f72f006b228f460838075cc039388d34effc70b8589c7951ea21d",
+    "filename": "welcome_1.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 183920,
+    "updatedAt": "2026-12-20T22:34:51.044Z"
+  },
+  "welcome_2": {
+    "hash": "97b35d12590082197e76b6e942e27ce0b7ab71faadbfb669aecce4fc45733e63",
+    "filename": "welcome_2.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 165680,
+    "updatedAt": "2026-12-20T22:34:55.015Z"
+  },
+  "welcome_3": {
+    "hash": "37c4db136e8b3678ba78b3627b1414f44f4d46470025b971300c792000d28809",
+    "filename": "welcome_3.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 165680,
+    "updatedAt": "2026-12-20T22:34:59.023Z"
+  },
+  "wizard_first_player": {
+    "hash": "619c94389bfb18f08287359e50e26dba7343db75f9d54378e3163ff7d84046a2",
+    "filename": "wizard_first_player.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 219440,
+    "updatedAt": "2026-12-20T22:35:51.072Z"
+  },
+  "wizard_length": {
+    "hash": "09c9ab6850c17fb39c931a881d67c08d91619f21c77649a7c356e266c8b2a931",
+    "filename": "wizard_length.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 115760,
+    "updatedAt": "2026-12-20T22:35:30.845Z"
+  },
+  "wizard_next_1": {
+    "hash": "3d43dfd4a893f0225e35fc771a56ee041098cc45b4747f9a118373e3ebcb75f2",
+    "filename": "wizard_next_1.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 110960,
+    "updatedAt": "2026-12-20T22:35:54.409Z"
+  },
+  "wizard_next_2": {
+    "hash": "9abf202483de184404dd4e1ddfb391130d0b3bc62c06ef29d42aacbcf04fef45",
+    "filename": "wizard_next_2.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 122000,
+    "updatedAt": "2026-12-20T22:35:58.183Z"
+  },
+  "wizard_next_3": {
+    "hash": "2416f1bfc3e4e13317ea79315a96043d6b032f4821c934d772b9f10b4d41d2c0",
+    "filename": "wizard_next_3.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 73040,
+    "updatedAt": "2026-12-20T22:36:01.801Z"
+  },
+  "wizard_next_4": {
+    "hash": "3734a96fd5a11675e86f439dd8a4314ff5388e5533cb14e6ab64aa8253d09b7f",
+    "filename": "wizard_next_4.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 167600,
+    "updatedAt": "2026-12-20T22:36:05.463Z"
+  },
+  "wizard_players": {
+    "hash": "ee59fb13fd8b33b172f101f396e629c50dc3af4d85f2aef8e9e9e8f969419d8f",
+    "filename": "wizard_players.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 105680,
+    "updatedAt": "2026-12-20T22:35:02.786Z"
+  }
+}

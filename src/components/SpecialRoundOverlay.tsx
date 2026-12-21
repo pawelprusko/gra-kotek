@@ -209,18 +209,28 @@ export function SpecialRoundOverlay({
         }}
       />
 
-      {/* STAGE 1: Dramatic opening emblem (~900ms) */}
+      {/* STAGE 1: Dramatic opening emblem (~2000ms: 250ms in / 1450ms hold / 300ms out) */}
       {stage === 'intro' && (
         <div className="relative z-10 flex flex-col items-center justify-center gap-4 text-center px-4 animate-sr-emblem-pop">
           {isNegative ? (
-            <div className="relative w-32 h-32 rounded-full bg-[#2B2245] border-[4px] border-[#9F8CD4] shadow-[0_18px_40px_-8px_rgba(12,8,24,0.65)] flex items-center justify-center animate-sr-eyes-wiggle">
-              <BlinkingCatEyes size="lg" />
+            <div className="relative w-32 h-32 flex items-center justify-center">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -inset-4 rounded-full bg-[#9F8CD4]/30 blur-xl animate-sr-glow-pulse"
+              />
+              <div className="relative w-32 h-32 rounded-full bg-[#2B2245] border-[4px] border-[#9F8CD4] shadow-[0_18px_40px_-8px_rgba(12,8,24,0.65)] flex items-center justify-center animate-sr-eyes-wiggle">
+                <BlinkingCatEyes size="lg" />
+              </div>
             </div>
           ) : (
             <div className="relative w-32 h-32 flex items-center justify-center">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -inset-4 rounded-full bg-[#FFE694]/45 blur-xl animate-sr-glow-pulse"
+              />
               {INTRO_SPARKLES.map((sp, i) => (
                 <span
-                  key={i}
+                  key={`a-${i}`}
                   aria-hidden="true"
                   style={
                     {
@@ -228,9 +238,26 @@ export function SpecialRoundOverlay({
                       height: sp.size,
                       '--sr-dx': sp.dx,
                       '--sr-dy': sp.dy,
+                      animationDelay: '60ms',
                     } as React.CSSProperties
                   }
                   className="absolute rounded-full bg-[#FFE694] border border-[#E8A828] animate-sr-star-burst"
+                />
+              ))}
+              {INTRO_SPARKLES.map((sp, i) => (
+                <span
+                  key={`b-${i}`}
+                  aria-hidden="true"
+                  style={
+                    {
+                      width: Math.max(6, sp.size - 2),
+                      height: Math.max(6, sp.size - 2),
+                      '--sr-dx': sp.dx,
+                      '--sr-dy': sp.dy,
+                      animationDelay: '780ms',
+                    } as React.CSSProperties
+                  }
+                  className="absolute rounded-full bg-[#FFF7D6] border border-[#F5C74F] animate-sr-star-burst"
                 />
               ))}
               <div className="relative w-28 h-28 rounded-full bg-gradient-to-br from-[#FFF9E6] via-[#EFE6FF] to-[#D4C5F5] border-[4px] border-white shadow-[0_18px_40px_-8px_rgba(56,42,98,0.55)] flex items-center justify-center">

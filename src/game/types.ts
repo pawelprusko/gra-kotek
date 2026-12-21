@@ -268,6 +268,12 @@ export interface EventBagState {
   challengeLastPlayerId: string | null;
   challengeGlobalCooldown: boolean;
   turnsSinceChallenge: number;
+  turnsSinceLastBonus: number;
+  turnsSinceLastTask: number;
+  eligibleTurnsSinceLastTask: number;
+  hadTaskThisTurn: boolean;
+  bonusCountByPlayer: Record<string, number>;
+  taskCountByPlayer: Record<string, number>;
   smallStoryBag: string[];
   mediumStoryBag: string[];
   largeStoryBag: string[];

@@ -1,0 +1,694 @@
+import {
+  CONSOLATION_STORIES,
+  LARGE_STORIES,
+  MEDIUM_STORIES,
+  SMALL_STORIES,
+} from '../game/events';
+import type { SurpriseStory } from '../game/types';
+
+export type VoiceCategory = 'core' | 'rounds' | 'bonuses' | 'tasks' | 'events';
+
+export interface VoicePart {
+  text: string;
+  style: string;
+}
+
+export interface VoiceClipEntry {
+  /** Immutable ID — never renumber existing clips after removing an entry */
+  id: string;
+  category: VoiceCategory;
+  filename: string;
+  parts: VoicePart[];
+}
+
+/** Base literal manifest entries (core + rounds). Bonus/task/event entries derive from single-source-of-truth game data below. */
+const BASE_VOICE_MANIFEST: readonly VoiceClipEntry[] = [
+  // A) Splashscreen welcomes (triggered synchronously on "Zaczynamy!")
+  {
+    id: 'welcome_1',
+    category: 'core',
+    filename: 'welcome_1.wav',
+    parts: [
+      {
+        text: 'Miau! Cześć! Zagrajmy w Kocie Oczka!',
+        style: 'warm, cheerful, smiling greeting',
+      },
+    ],
+  },
+  {
+    id: 'welcome_2',
+    category: 'core',
+    filename: 'welcome_2.wav',
+    parts: [
+      {
+        text: 'Hej, hej! Miau! Gotowi na kocią grę?',
+        style: 'bright, playful, excited welcome',
+      },
+    ],
+  },
+  {
+    id: 'welcome_3',
+    category: 'core',
+    filename: 'welcome_3.wav',
+    parts: [
+      {
+        text: 'Cześć drużyno! Miau! Zaczynamy przygodę!',
+        style: 'friendly, energetic, smiling invitation',
+      },
+    ],
+  },
+
+  // B) Wizard step instructions
+  {
+    id: 'wizard_players',
+    category: 'core',
+    filename: 'wizard_players.wav',
+    parts: [
+      {
+        text: 'Wybierzcie, ile osób dzisiaj gra!',
+        style: 'friendly, upbeat, clear guide',
+      },
+    ],
+  },
+  {
+    id: 'wizard_length',
+    category: 'core',
+    filename: 'wizard_length.wav',
+    parts: [
+      {
+        text: 'A teraz wybierzcie długość rozgrywki!',
+        style: 'cheerful, clear, encouraging guide',
+      },
+    ],
+  },
+  {
+    id: 'wizard_first_player',
+    category: 'core',
+    filename: 'wizard_first_player.wav',
+    parts: [
+      {
+        text: 'Wybierz swojego kotka, kolor i wpisz imię!',
+        style: 'warm, playful, clear instruction',
+      },
+    ],
+  },
+  {
+    id: 'wizard_next_1',
+    category: 'core',
+    filename: 'wizard_next_1.wav',
+    parts: [
+      {
+        text: 'Czas na następnego kotka!',
+        style: 'playful, upbeat, smiling',
+      },
+    ],
+  },
+  {
+    id: 'wizard_next_2',
+    category: 'core',
+    filename: 'wizard_next_2.wav',
+    parts: [
+      {
+        text: 'Kto gra dalej? Wybierz kotka!',
+        style: 'curious, cheerful, friendly',
+      },
+    ],
+  },
+  {
+    id: 'wizard_next_3',
+    category: 'core',
+    filename: 'wizard_next_3.wav',
+    parts: [
+      {
+        text: 'Teraz kolejna osoba!',
+        style: 'warm, encouraging, upbeat',
+      },
+    ],
+  },
+  {
+    id: 'wizard_next_4',
+    category: 'core',
+    filename: 'wizard_next_4.wav',
+    parts: [
+      {
+        text: 'Miau! Jeszcze jeden kotek!',
+        style: 'playful, smiling, lighthearted',
+      },
+    ],
+  },
+
+  // C) 12 short non-interruptible cat sounds at start of a player turn
+  {
+    id: 'cat_01',
+    category: 'core',
+    filename: 'cat_01.wav',
+    parts: [
+      {
+        text: 'Miau!',
+        style: 'bright, cheerful, quick friendly greeting',
+      },
+    ],
+  },
+  {
+    id: 'cat_02',
+    category: 'core',
+    filename: 'cat_02.wav',
+    parts: [
+      {
+        text: 'Miau?',
+        style: 'curious, rising playful question',
+      },
+    ],
+  },
+  {
+    id: 'cat_03',
+    category: 'core',
+    filename: 'cat_03.wav',
+    parts: [
+      {
+        text: 'Mrrruu…',
+        style: 'cozy, happy gentle purr-hum',
+      },
+    ],
+  },
+  {
+    id: 'cat_04',
+    category: 'core',
+    filename: 'cat_04.wav',
+    parts: [
+      {
+        text: 'Prrr-miau!',
+        style: 'bouncy, excited trill into short meow',
+      },
+    ],
+  },
+  {
+    id: 'cat_05',
+    category: 'core',
+    filename: 'cat_05.wav',
+    parts: [
+      {
+        text: 'Miau-miau!',
+        style: 'double upbeat playful chirp',
+      },
+    ],
+  },
+  {
+    id: 'cat_06',
+    category: 'core',
+    filename: 'cat_06.wav',
+    parts: [
+      {
+        text: 'Miiiauuu!',
+        style: 'dramatic, cheeky fairy-tale meow',
+      },
+    ],
+  },
+  {
+    id: 'cat_07',
+    category: 'core',
+    filename: 'cat_07.wav',
+    parts: [
+      {
+        text: 'Mrrr-prrr!',
+        style: 'soft rhythmic delighted purr-chirp',
+      },
+    ],
+  },
+  {
+    id: 'cat_08',
+    category: 'core',
+    filename: 'cat_08.wav',
+    parts: [
+      {
+        text: 'Psst… miau!',
+        style: 'mischievous, quiet whisper-meow',
+      },
+    ],
+  },
+  {
+    id: 'cat_09',
+    category: 'core',
+    filename: 'cat_09.wav',
+    parts: [
+      {
+        text: 'Miau! Hej!',
+        style: 'warm, energetic ready-to-play meow',
+      },
+    ],
+  },
+  {
+    id: 'cat_10',
+    category: 'core',
+    filename: 'cat_10.wav',
+    parts: [
+      {
+        text: 'Mrr…!',
+        style: 'short amused chuckle-purr',
+      },
+    ],
+  },
+  {
+    id: 'cat_11',
+    category: 'core',
+    filename: 'cat_11.wav',
+    parts: [
+      {
+        text: 'Hopp, miau!',
+        style: 'bouncy energetic jump chirp',
+      },
+    ],
+  },
+  {
+    id: 'cat_12',
+    category: 'core',
+    filename: 'cat_12.wav',
+    parts: [
+      {
+        text: 'Miau, miau, mrrru!',
+        style: 'happy melodic trio chirp',
+      },
+    ],
+  },
+
+  // --- CATEGORY: rounds (maxRounds = 36 -> round_01..round_33 + 3 start_game + 6 countdown = 42 clips) ---
+  // A) Ultra-short game start shouts (played during paw wipe when starting a new match)
+  {
+    id: 'start_game_1',
+    category: 'rounds',
+    filename: 'start_game_1.wav',
+    parts: [
+      {
+        text: 'Zaczynamy!',
+        style: 'bright, energetic, crisp joyful kickoff',
+      },
+    ],
+  },
+  {
+    id: 'start_game_2',
+    category: 'rounds',
+    filename: 'start_game_2.wav',
+    parts: [
+      {
+        text: 'No to gramy!',
+        style: 'playful, upbeat, quick smiling start',
+      },
+    ],
+  },
+  {
+    id: 'start_game_3',
+    category: 'rounds',
+    filename: 'start_game_3.wav',
+    parts: [
+      {
+        text: 'Startujemy!',
+        style: 'cheerful, snappy, excited launch',
+      },
+    ],
+  },
+
+  // B) Numbered rounds 1..33 (maxRounds - 3 for the 36-round Długa mode)
+  {
+    id: 'round_01',
+    category: 'rounds',
+    filename: 'round_01.wav',
+    parts: [{ text: 'Miau! Runda pierwsza!', style: 'bright, cheerful, warm kickoff' }],
+  },
+  {
+    id: 'round_02',
+    category: 'rounds',
+    filename: 'round_02.wav',
+    parts: [{ text: 'Runda druga!', style: 'upbeat, clear, lively' }],
+  },
+  {
+    id: 'round_03',
+    category: 'rounds',
+    filename: 'round_03.wav',
+    parts: [{ text: 'Mrr! Runda trzecia!', style: 'playful, cozy, smiling' }],
+  },
+  {
+    id: 'round_04',
+    category: 'rounds',
+    filename: 'round_04.wav',
+    parts: [{ text: 'Runda czwarta!', style: 'cheerful, bouncy, clear' }],
+  },
+  {
+    id: 'round_05',
+    category: 'rounds',
+    filename: 'round_05.wav',
+    parts: [{ text: 'Hop! Runda piąta!', style: 'energetic, lighthearted, playful' }],
+  },
+  {
+    id: 'round_06',
+    category: 'rounds',
+    filename: 'round_06.wav',
+    parts: [{ text: 'Runda szósta!', style: 'warm, bright, clear' }],
+  },
+  {
+    id: 'round_07',
+    category: 'rounds',
+    filename: 'round_07.wav',
+    parts: [{ text: 'Miau! Runda siódma!', style: 'cheerful, curious, smiling' }],
+  },
+  {
+    id: 'round_08',
+    category: 'rounds',
+    filename: 'round_08.wav',
+    parts: [{ text: 'Runda ósma!', style: 'lively, crisp, upbeat' }],
+  },
+  {
+    id: 'round_09',
+    category: 'rounds',
+    filename: 'round_09.wav',
+    parts: [{ text: 'Mrr, runda dziewiąta!', style: 'playful, warm, gentle purr start' }],
+  },
+  {
+    id: 'round_10',
+    category: 'rounds',
+    filename: 'round_10.wav',
+    parts: [{ text: 'Runda dziesiąta!', style: 'bright, encouraging, clear' }],
+  },
+  {
+    id: 'round_11',
+    category: 'rounds',
+    filename: 'round_11.wav',
+    parts: [{ text: 'No proszę, runda jedenasta!', style: 'amused, warm, upbeat' }],
+  },
+  {
+    id: 'round_12',
+    category: 'rounds',
+    filename: 'round_12.wav',
+    parts: [{ text: 'Runda dwunasta!', style: 'lively, proud, clear' }],
+  },
+  {
+    id: 'round_13',
+    category: 'rounds',
+    filename: 'round_13.wav',
+    parts: [{ text: 'Miau! Runda trzynasta!', style: 'playful, bright, curious' }],
+  },
+  {
+    id: 'round_14',
+    category: 'rounds',
+    filename: 'round_14.wav',
+    parts: [{ text: 'Runda czternasta!', style: 'clear, upbeat, cheerful' }],
+  },
+  {
+    id: 'round_15',
+    category: 'rounds',
+    filename: 'round_15.wav',
+    parts: [{ text: 'Hop! Runda piętnasta!', style: 'energetic, bouncy, smiling' }],
+  },
+  {
+    id: 'round_16',
+    category: 'rounds',
+    filename: 'round_16.wav',
+    parts: [{ text: 'Runda szesnasta!', style: 'warm, lively, crisp' }],
+  },
+  {
+    id: 'round_17',
+    category: 'rounds',
+    filename: 'round_17.wav',
+    parts: [{ text: 'Mrr! Runda siedemnasta!', style: 'cozy, playful, gentle purr' }],
+  },
+  {
+    id: 'round_18',
+    category: 'rounds',
+    filename: 'round_18.wav',
+    parts: [{ text: 'Runda osiemnasta!', style: 'cheerful, clear, bright' }],
+  },
+  {
+    id: 'round_19',
+    category: 'rounds',
+    filename: 'round_19.wav',
+    parts: [{ text: 'Prr-miau! Runda dziewiętnasta!', style: 'spirited, smiling, playful' }],
+  },
+  {
+    id: 'round_20',
+    category: 'rounds',
+    filename: 'round_20.wav',
+    parts: [{ text: 'Runda dwudziesta!', style: 'proud, upbeat, lively' }],
+  },
+  {
+    id: 'round_21',
+    category: 'rounds',
+    filename: 'round_21.wav',
+    parts: [{ text: 'Miau! Runda dwudziesta pierwsza!', style: 'bright, cheerful, warm' }],
+  },
+  {
+    id: 'round_22',
+    category: 'rounds',
+    filename: 'round_22.wav',
+    parts: [{ text: 'Runda dwudziesta druga!', style: 'clear, bouncy, upbeat' }],
+  },
+  {
+    id: 'round_23',
+    category: 'rounds',
+    filename: 'round_23.wav',
+    parts: [{ text: 'Mrr, runda dwudziesta trzecia!', style: 'playful, cozy, smiling' }],
+  },
+  {
+    id: 'round_24',
+    category: 'rounds',
+    filename: 'round_24.wav',
+    parts: [{ text: 'Runda dwudziesta czwarta!', style: 'lively, crisp, cheerful' }],
+  },
+  {
+    id: 'round_25',
+    category: 'rounds',
+    filename: 'round_25.wav',
+    parts: [{ text: 'No proszę, runda dwudziesta piąta!', style: 'amused, warm, encouraging' }],
+  },
+  {
+    id: 'round_26',
+    category: 'rounds',
+    filename: 'round_26.wav',
+    parts: [{ text: 'Runda dwudziesta szósta!', style: 'bright, clear, friendly' }],
+  },
+  {
+    id: 'round_27',
+    category: 'rounds',
+    filename: 'round_27.wav',
+    parts: [{ text: 'Hop! Runda dwudziesta siódma!', style: 'energetic, lighthearted, upbeat' }],
+  },
+  {
+    id: 'round_28',
+    category: 'rounds',
+    filename: 'round_28.wav',
+    parts: [{ text: 'Runda dwudziesta ósma!', style: 'warm, lively, clear' }],
+  },
+  {
+    id: 'round_29',
+    category: 'rounds',
+    filename: 'round_29.wav',
+    parts: [{ text: 'Miau! Runda dwudziesta dziewiąta!', style: 'cheerful, curious, smiling' }],
+  },
+  {
+    id: 'round_30',
+    category: 'rounds',
+    filename: 'round_30.wav',
+    parts: [{ text: 'Runda trzydziesta!', style: 'proud, bright, clear' }],
+  },
+  {
+    id: 'round_31',
+    category: 'rounds',
+    filename: 'round_31.wav',
+    parts: [{ text: 'Mrr! Runda trzydziesta pierwsza!', style: 'playful, eager, cozy' }],
+  },
+  {
+    id: 'round_32',
+    category: 'rounds',
+    filename: 'round_32.wav',
+    parts: [{ text: 'Runda trzydziesta druga!', style: 'upbeat, crisp, cheerful' }],
+  },
+  {
+    id: 'round_33',
+    category: 'rounds',
+    filename: 'round_33.wav',
+    parts: [{ text: 'Prr-miau! Runda trzydziesta trzecia!', style: 'excited, joyful, smiling' }],
+  },
+
+  // C) Final 3 rounds countdown announcements (2 variants each)
+  {
+    id: 'round_left_3_a',
+    category: 'rounds',
+    filename: 'round_left_3_a.wav',
+    parts: [{ text: 'Mrr! Zostały trzy rundy do końca!', style: 'excited, playful, rising anticipation' }],
+  },
+  {
+    id: 'round_left_3_b',
+    category: 'rounds',
+    filename: 'round_left_3_b.wav',
+    parts: [{ text: 'Uwaga, ostatnie trzy rundy!', style: 'bright, dramatic yet warm, fun suspense' }],
+  },
+  {
+    id: 'round_left_2_a',
+    category: 'rounds',
+    filename: 'round_left_2_a.wav',
+    parts: [{ text: 'Miau! Zostały już tylko dwie rundy!', style: 'eager, upbeat, joyful tension' }],
+  },
+  {
+    id: 'round_left_2_b',
+    category: 'rounds',
+    filename: 'round_left_2_b.wav',
+    parts: [{ text: 'Coraz bliżej mety! Dwie rundy do końca!', style: 'energetic, encouraging, smiling' }],
+  },
+  {
+    id: 'round_left_1_a',
+    category: 'rounds',
+    filename: 'round_left_1_a.wav',
+    parts: [{ text: 'Mrr! To już ostatnia runda!', style: 'thrilling, celebratory, warm finale' }],
+  },
+  {
+    id: 'round_left_1_b',
+    category: 'rounds',
+    filename: 'round_left_1_b.wav',
+    parts: [{ text: 'Ostatnia runda! Łapki w górę!', style: 'joyful, energetic, exciting grand finale' }],
+  },
+];
+
+export function getBonusClipId(storyId: string): string {
+  return `bonus_${storyId}`;
+}
+
+function polishPointsPhrase(points: number): string {
+  const n = Math.abs(Math.round(points));
+  const wordNum: Record<number, string> = {
+    1: 'jeden',
+    2: 'dwa',
+    3: 'trzy',
+    4: 'cztery',
+    5: 'pięć',
+    6: 'sześć',
+    7: 'siedem',
+    8: 'osiem',
+    9: 'dziewięć',
+    10: 'dziesięć',
+  };
+  const numWord = wordNum[n] ?? String(n);
+  if (n === 1) return `${numWord} punkt`;
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+    return `${numWord} punkty`;
+  }
+  return `${numWord} punktów`;
+}
+
+function sanitizePolishSpeech(text: string): string {
+  return text
+    .replace(/×\s*2/g, 'razy dwa')
+    .replace(/×\s*(\d+)/g, 'razy $1')
+    .replace(/\+\s*(\d+)/g, 'plus $1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function buildBonusSpokenText(story: SurpriseStory): string {
+  const cleanStory = sanitizePolishSpeech(story.text);
+  const withEnd = /[.!?]$/.test(cleanStory) ? cleanStory : `${cleanStory}.`;
+  const eff = story.effect;
+
+  if (eff.kind === 'flat') {
+    return `${withEnd} Plus ${polishPointsPhrase(eff.points)}!`;
+  }
+  if (eff.kind === 'all') {
+    return `${withEnd} Plus ${polishPointsPhrase(eff.pointsEach)} dla wszystkich!`;
+  }
+  if (/razy dwa/i.test(cleanStory)) {
+    return withEnd;
+  }
+  return `${withEnd} Twój rzut liczy się razy dwa!`;
+}
+
+const ALL_SURPRISE_STORIES: readonly SurpriseStory[] = [
+  ...SMALL_STORIES,
+  ...CONSOLATION_STORIES,
+  ...MEDIUM_STORIES,
+  ...LARGE_STORIES,
+];
+
+const BONUS_VOICE_MANIFEST: readonly VoiceClipEntry[] = ALL_SURPRISE_STORIES.map((story) => {
+  const id = getBonusClipId(story.id);
+  return {
+    id,
+    category: 'bonuses',
+    filename: `${id}.wav`,
+    parts: [
+      {
+        text: 'Koci bonus!',
+        style: 'excited, joyful, sparkling announcement',
+      },
+      {
+        text: buildBonusSpokenText(story),
+        style: 'warm, delighted, smiling storytelling',
+      },
+    ],
+  };
+});
+
+/**
+ * Central static manifest of pre-generated mascot WAV clips in public/audio/voice/.
+ * All categories share immutable IDs — never renumber existing clips after removing an entry.
+ */
+export const VOICE_MANIFEST: readonly VoiceClipEntry[] = [
+  ...BASE_VOICE_MANIFEST,
+  ...BONUS_VOICE_MANIFEST,
+];
+
+export const BONUS_CLIP_IDS: readonly string[] = BONUS_VOICE_MANIFEST.map((c) => c.id);
+
+export const WELCOME_CLIP_IDS: readonly string[] = [
+  'welcome_1',
+  'welcome_2',
+  'welcome_3',
+];
+
+export const WIZARD_NEXT_CLIP_IDS: readonly string[] = [
+  'wizard_next_1',
+  'wizard_next_2',
+  'wizard_next_3',
+  'wizard_next_4',
+];
+
+export const CAT_SOUND_CLIP_IDS: readonly string[] = [
+  'cat_01',
+  'cat_02',
+  'cat_03',
+  'cat_04',
+  'cat_05',
+  'cat_06',
+  'cat_07',
+  'cat_08',
+  'cat_09',
+  'cat_10',
+  'cat_11',
+  'cat_12',
+];
+
+export const START_GAME_CLIP_IDS: readonly string[] = [
+  'start_game_1',
+  'start_game_2',
+  'start_game_3',
+];
+
+export const ROUND_LEFT_CLIP_IDS: Record<1 | 2 | 3, readonly string[]> = {
+  3: ['round_left_3_a', 'round_left_3_b'],
+  2: ['round_left_2_a', 'round_left_2_b'],
+  1: ['round_left_1_a', 'round_left_1_b'],
+};
+
+export function getRoundNumberClipId(roundNum: number): string {
+  return `round_${String(roundNum).padStart(2, '0')}`;
+}
+
+const VOICE_MAP = new Map<string, VoiceClipEntry>(
+  VOICE_MANIFEST.map((entry) => [entry.id, entry])
+);
+
+export function getVoiceClip(id: string): VoiceClipEntry | undefined {
+  return VOICE_MAP.get(id);
+}
+
+export function getVoiceClipsByCategory(category: VoiceCategory): VoiceClipEntry[] {
+  return VOICE_MANIFEST.filter((entry) => entry.category === category);
+}

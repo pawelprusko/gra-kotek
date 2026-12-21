@@ -58,6 +58,14 @@ import {
   startMusicFromGesture,
   unlockAudio,
 } from './game/audioEngine';
+import {
+  maybePlayTurnCatSound,
+  playRandomStartGame,
+  playRandomWelcome,
+  preloadCoreVoices,
+  setVoiceEnabled,
+  stopLongSpeech,
+} from './audio/mascotVoiceEngine';
 import { useWakeLock } from './hooks/useWakeLock';
 
 function computeLeaderIds(players: Player[]): string[] {
@@ -90,6 +98,7 @@ export default function App() {
 
   const [musicEnabled, setMusicEnabled] = useState(initialPrefs.musicEnabled);
   const [sfxEnabled, setSfxEnabled] = useState(initialPrefs.sfxEnabled);
+  const [voiceEnabled, setVoiceEnabledState] = useState(initialPrefs.voiceEnabled);
 
   const [activeMatch, setActiveMatch] = useState<ActiveMatchState | null>(initialMatch);
   const [lastSquad, setLastSquad] = useState<LastSquadData | null>(initialLast);
@@ -114,17 +123,25 @@ export default function App() {
   } | null>(null);
   const [specialRoundScoreFlashKey, setSpecialRoundScoreFlashKey] = useState(0);
   const [showRound1Ribbon, setShowRound1Ribbon] = useState(false);
+  const [isRoundTransition, setIsRoundTransition] = useState(false);
 
   const turnAdvanceTimerRef = useRef<number | null>(null);
   const turnOverlayTimerRef = useRef<number | null>(null);
+  const catSoundTimerRef = useRef<number | null>(null);
   const specialIntroTimerRef = useRef<number | null>(null);
+  const specialMusicBridgeTimerRef = useRef<number | null>(null);
   const specialPostCloseTimerRef = useRef<number | null>(null);
+  const roundTransitionKindRef = useRef<'none' | 'round1' | 'normal' | 'final' | 'special'>('none');
   const queuedTurnOverlayPlayerRef = useRef<Player | null>(null);
   const specialRoundPendingRef = useRef<{
     event: ActiveRoundEvent;
     stage: 'intro' | 'modal';
   } | null>(null);
   specialRoundPendingRef.current = specialRoundPending;
+  const pendingChallengeRef = useRef<ChallengeCard | null>(null);
+  pendingChallengeRef.current = pendingChallenge;
+  const screenRef = useRef<AppScreen>(screen);
+  screenRef.current = screen;
   const surpriseAcceptedRef = useRef(false);
   const lastAdvancedHistoryLenRef = useRef(-1);
 
@@ -139,6 +156,10 @@ export default function App() {
       window.clearTimeout(specialIntroTimerRef.current);
       specialIntroTimerRef.current = null;
     }
+    if (specialMusicBridgeTimerRef.current !== null) {
+      window.clearTimeout(specialMusicBridgeTimerRef.current);
+      specialMusicBridgeTimerRef.current = null;
+    }
     if (specialPostCloseTimerRef.current !== null) {
       window.clearTimeout(specialPostCloseTimerRef.current);
       specialPostCloseTimerRef.current = null;
@@ -150,15 +171,23 @@ export default function App() {
       window.clearTimeout(turnOverlayTimerRef.current);
       turnOverlayTimerRef.current = null;
     }
+    if (catSoundTimerRef.current !== null) {
+      window.clearTimeout(catSoundTimerRef.current);
+      catSoundTimerRef.current = null;
+    }
     queuedTurnOverlayPlayerRef.current = null;
     setTurnOverlay(null);
   }, []);
 
   const runTurnTransition = useCallback(
-    (nextPlayer: Player) => {
+    (nextPlayer: Player, opts?: { suppressCatSound?: boolean }) => {
       if (turnOverlayTimerRef.current !== null) {
         window.clearTimeout(turnOverlayTimerRef.current);
         turnOverlayTimerRef.current = null;
+      }
+      if (catSoundTimerRef.current !== null) {
+        window.clearTimeout(catSoundTimerRef.current);
+        catSoundTimerRef.current = null;
       }
       queuedTurnOverlayPlayerRef.current = null;
       const prefersReduced =
@@ -176,6 +205,18 @@ export default function App() {
       turnOverlayTimerRef.current = window.setTimeout(() => {
         turnOverlayTimerRef.current = null;
         setTurnOverlay(null);
+        if (!opts?.suppressCatSound) {
+          catSoundTimerRef.current = window.setTimeout(() => {
+            catSoundTimerRef.current = null;
+            if (
+              screenRef.current === 'PLAYING' &&
+              !pendingChallengeRef.current &&
+              !specialRoundPendingRef.current
+            ) {
+              maybePlayTurnCatSound();
+            }
+          }, 300);
+        }
       }, durationMs);
     },
     []
@@ -184,8 +225,9 @@ export default function App() {
   // Sync audio prefs & persist
   useEffect(() => {
     setAudioPreferences(musicEnabled, sfxEnabled);
-    saveAudioPrefs({ musicEnabled, sfxEnabled });
-  }, [musicEnabled, sfxEnabled]);
+    setVoiceEnabled(voiceEnabled);
+    saveAudioPrefs({ musicEnabled, sfxEnabled, voiceEnabled });
+  }, [musicEnabled, sfxEnabled, voiceEnabled]);
 
   // Update music mood smoothly without interrupting melody
   useEffect(() => {
@@ -209,6 +251,9 @@ export default function App() {
       if (turnOverlayTimerRef.current !== null) {
         window.clearTimeout(turnOverlayTimerRef.current);
       }
+      if (catSoundTimerRef.current !== null) {
+        window.clearTimeout(catSoundTimerRef.current);
+      }
       clearSpecialRoundTimers();
     };
   }, [clearSpecialRoundTimers]);
@@ -225,6 +270,8 @@ export default function App() {
     setHasEnteredApp(true);
     playPawWhoosh();
     startMusicFromGesture();
+    preloadCoreVoices();
+    playRandomWelcome();
     void requestWakeLock();
     setSplashStage('exiting');
   }, [requestWakeLock]);
@@ -243,15 +290,25 @@ export default function App() {
     setSfxEnabled((prev) => !prev);
   };
 
-  const clearPendingTurnOverlays = () => {
+  const handleToggleVoice = () => {
+    unlockAudio();
+    setVoiceEnabledState((prev) => !prev);
+  };
+
+  const clearPendingTurnOverlays = (opts?: { keepLongSpeech?: boolean }) => {
     if (turnAdvanceTimerRef.current !== null) {
       window.clearTimeout(turnAdvanceTimerRef.current);
       turnAdvanceTimerRef.current = null;
+    }
+    if (!opts?.keepLongSpeech) {
+      stopLongSpeech();
     }
     clearTurnOverlay();
     clearSpecialRoundTimers();
     surpriseAcceptedRef.current = false;
     lastAdvancedHistoryLenRef.current = -1;
+    roundTransitionKindRef.current = 'none';
+    setIsRoundTransition(false);
     setSpecialRoundPending(null);
     setShowRound1Ribbon(false);
     setModalMusicMode('none');
@@ -299,11 +356,27 @@ export default function App() {
       return;
     }
 
+    const nextRoundsLeft = match.totalRounds - nextRound + 1;
+    const triggeredSpecials = match.triggeredSpecialRounds ?? [];
+    const startsSpecialRound =
+      isWrapping &&
+      isSpecialRound(nextRound, match.totalRounds) &&
+      !triggeredSpecials.includes(nextRound);
+    const startsFinalRound =
+      match.totalRounds >= 4 && isWrapping && nextRoundsLeft >= 1 && nextRoundsLeft <= 3;
+
     const nextPlayer = match.players[nextIdx];
     const { challenge, nextState } = maybeDrawChallenge(
       match.eventState,
       nextPlayer.id,
-      match.players.length
+      match.players.length,
+      {
+        isSpecialRoundStart: startsSpecialRound,
+        currentRound: nextRound,
+        totalRounds: match.totalRounds,
+        playerCompletedTurns: nextPlayer.turnsPlayed,
+        allPlayerIds: match.players.map((p) => p.id),
+      }
     );
 
     const updatedMatch: ActiveMatchState = {
@@ -313,15 +386,6 @@ export default function App() {
       eventState: nextState,
       updatedAt: Date.now(),
     };
-
-    const nextRoundsLeft = match.totalRounds - nextRound + 1;
-    const triggeredSpecials = match.triggeredSpecialRounds ?? [];
-    const startsSpecialRound =
-      isWrapping &&
-      isSpecialRound(nextRound, match.totalRounds) &&
-      !triggeredSpecials.includes(nextRound);
-    const startsFinalRound =
-      match.totalRounds >= 4 && isWrapping && nextRoundsLeft >= 1 && nextRoundsLeft <= 3;
     const startsNormalRound = isWrapping && !startsSpecialRound && !startsFinalRound;
 
     if (startsSpecialRound) {
@@ -346,15 +410,24 @@ export default function App() {
       };
 
       clearSpecialRoundTimers();
+      roundTransitionKindRef.current = 'special';
+      setIsRoundTransition(true);
       setModalMusicMode('hold');
       playSpecialRoundIntro(card.tone);
       setSpecialRoundPending({ event, stage: 'intro' });
 
-      const prefersReduced =
-        typeof window !== 'undefined' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const introMs = prefersReduced ? 450 : 900;
+      // Smoothly crossfade from Stage 1 sting into the card soundtrack halfway through the 2s intro
+      const modalModeForTone =
+        card.tone === 'positive' ? 'special_positive' : 'special_negative';
+      specialMusicBridgeTimerRef.current = window.setTimeout(() => {
+        specialMusicBridgeTimerRef.current = null;
+        if (specialRoundPendingRef.current?.event.round === nextRound) {
+          setModalMusicMode(modalModeForTone, { skipStingLead: true, fadeInSec: 0.95 });
+        }
+      }, 1000);
 
+      // Hold Stage 1 clearly for ~2000ms (both normal and prefers-reduced-motion)
+      const introMs = 2000;
       specialIntroTimerRef.current = window.setTimeout(() => {
         specialIntroTimerRef.current = null;
         setSpecialRoundPending((cur) =>
@@ -363,7 +436,7 @@ export default function App() {
       }, introMs);
 
       if (match.players.length > 1) {
-        // Sequence: Special Round Intro -> Modal -> Score pops -> Turn Transition -> Zadanie
+        // Sequence: Neutral board + Special Round Intro (2s) -> Modal -> Score pops -> Turn Transition -> Player 1 theme
         queuedTurnOverlayPlayerRef.current = nextPlayer;
       }
 
@@ -377,18 +450,23 @@ export default function App() {
       ? { ...updatedMatch, activeRoundEvent: null }
       : updatedMatch;
 
-    if (match.players.length > 1) {
-      if (startsFinalRound || startsNormalRound) {
-        // Sequence: Round-start toast/ribbon FIRST -> Turn Transition -> Zadanie (if any)
+    if (startsFinalRound || startsNormalRound) {
+      // Enter calm neutral board theme during round announcement (multiplayer & solo)
+      roundTransitionKindRef.current = startsFinalRound ? 'final' : 'normal';
+      setIsRoundTransition(true);
+      if (match.players.length > 1) {
+        // Sequence: Neutral board + Round-start toast/ribbon FIRST -> Turn Transition (switches theme) -> Zadanie (if any)
         queuedTurnOverlayPlayerRef.current = nextPlayer;
-      } else {
-        // Keep main music silent between Bonus -> Turn Transition -> Zadanie (no blip!)
-        if (opts?.fromBonus) {
-          setModalMusicMode('hold');
-        }
-        runTurnTransition(nextPlayer);
       }
-    } else if (opts?.fromBonus && !startsNormalRound && !startsFinalRound) {
+    } else if (match.players.length > 1) {
+      // Within the same round: direct player-to-player transition unchanged
+      roundTransitionKindRef.current = 'none';
+      setIsRoundTransition(false);
+      if (opts?.fromBonus) {
+        setModalMusicMode('hold');
+      }
+      runTurnTransition(nextPlayer);
+    } else if (opts?.fromBonus) {
       setModalMusicMode(challenge ? 'challenge' : 'none');
     }
 
@@ -411,32 +489,34 @@ export default function App() {
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const popDelayMs = prefersReduced ? 420 : 920;
 
-    if (queuedTurnOverlayPlayerRef.current) {
-      specialPostCloseTimerRef.current = window.setTimeout(() => {
-        specialPostCloseTimerRef.current = null;
-        if (queuedTurnOverlayPlayerRef.current) {
-          const queued = queuedTurnOverlayPlayerRef.current;
-          queuedTurnOverlayPlayerRef.current = null;
-          runTurnTransition(queued);
-        }
-      }, popDelayMs);
-    }
+    specialPostCloseTimerRef.current = window.setTimeout(() => {
+      specialPostCloseTimerRef.current = null;
+      roundTransitionKindRef.current = 'none';
+      setIsRoundTransition(false);
+      if (queuedTurnOverlayPlayerRef.current) {
+        const queued = queuedTurnOverlayPlayerRef.current;
+        queuedTurnOverlayPlayerRef.current = null;
+        runTurnTransition(queued);
+      }
+    }, popDelayMs);
   };
 
   const startNewMatch = (modeId: GameModeId, profiles: PlayerProfile[]) => {
     unlockAudio();
+    playRandomStartGame();
 
     const modeMeta = GAME_MODES.find((m) => m.id === modeId) ?? GAME_MODES[1];
     const players = profilesToPlayers(profiles);
-    const eventState = createInitialEventState();
+    const baseEventState = createInitialEventState();
+    // Initial task cooldown starts at 2 (no artificial block on Turn 2), +1 for skipped Round 1 Player 1 turn
+    const eventState = {
+      ...baseEventState,
+      turnsSinceLastTask: 2 + 1,
+      turnsSinceChallenge: 2 + 1,
+      challengeGlobalCooldown: false,
+    };
 
-    // Optional challenge on very first turn (28% chance)
-    const { challenge, nextState } = maybeDrawChallenge(
-      eventState,
-      players[0].id,
-      players.length
-    );
-
+    // Hard opening rule: Player 1 in Round 1 never gets a Zadanie (starts from Player 2 in Round 1, or Round 2 in solo mode)
     const newMatch: ActiveMatchState = {
       modeId: modeMeta.id,
       totalRounds: modeMeta.rounds,
@@ -444,7 +524,7 @@ export default function App() {
       currentPlayerIndex: 0,
       round: 1,
       history: [],
-      eventState: nextState,
+      eventState,
       leaderIds: [],
       triggeredSpecialRounds: [],
       activeRoundEvent: null,
@@ -455,15 +535,20 @@ export default function App() {
     const savedLast: LastSquadData = { players: profiles, modeId: modeMeta.id };
 
     runPawTransition(() => {
-      clearPendingTurnOverlays();
+      clearPendingTurnOverlays({ keepLongSpeech: true });
+      roundTransitionKindRef.current = 'round1';
+      setIsRoundTransition(true);
+      if (players.length > 1) {
+        queuedTurnOverlayPlayerRef.current = players[0];
+      }
       setShowRound1Ribbon(true);
       setHomeSlideBack(false);
       setLastSquad(savedLast);
       saveLastSquad(savedLast);
       setActiveMatch(newMatch);
       saveActiveMatch(newMatch);
-      setHadChallengeThisTurn(Boolean(challenge));
-      setPendingChallenge(challenge);
+      setHadChallengeThisTurn(false);
+      setPendingChallenge(null);
       setScreen('PLAYING');
     });
   };
@@ -528,13 +613,17 @@ export default function App() {
     const jackpotPoints = combo === 'quad' ? JACKPOT_BONUS : 0;
     const totalEarned = basePoints + jackpotPoints;
 
-    // Max 1 special card per turn: skip Koci bonus if a calm task appeared before this roll
-    const { story, nextState } = maybeDrawSurprise(
-      activeMatch.eventState,
-      combo === 'none',
-      hadChallengeThisTurn,
-      activeMatch.players.length
-    );
+    // Balanced Koci bonus draw (hard rule: never alongside Zadanie in the same turn!)
+    const { story, nextState } = maybeDrawSurprise(activeMatch.eventState, {
+      isMiss: combo === 'none',
+      isQuad: combo === 'quad',
+      playerId: curPlayer.id,
+      playerCompletedTurns: curPlayer.turnsPlayed + 1,
+      playerCount: activeMatch.players.length,
+      hadTaskThisTurn: Boolean(hadChallengeThisTurn || activeMatch.eventState.hadTaskThisTurn),
+      currentRound: activeMatch.round,
+      totalRounds: activeMatch.totalRounds,
+    });
 
     const updatedPlayers = activeMatch.players.map((p, idx) => {
       if (idx !== curIdx) return p;
@@ -682,6 +771,7 @@ export default function App() {
     clearPendingTurnOverlays();
 
     const last = activeMatch.history[activeMatch.history.length - 1];
+    setHadChallengeThisTurn(Boolean(last.previousEventState.hadTaskThisTurn));
     setActiveMatch({
       ...activeMatch,
       players: last.previousPlayers,
@@ -738,6 +828,7 @@ export default function App() {
               unlockAudio();
               runPawTransition(() => {
                 clearPendingTurnOverlays();
+                setHadChallengeThisTurn(Boolean(activeMatch?.eventState.hadTaskThisTurn));
                 setHomeSlideBack(false);
                 setScreen('PLAYING');
               });
@@ -787,11 +878,13 @@ export default function App() {
             canUndo={activeMatch.history.length > 0}
             musicEnabled={musicEnabled}
             sfxEnabled={sfxEnabled}
+            voiceEnabled={voiceEnabled}
             pendingChallenge={pendingChallenge}
             pendingSurprise={pendingSurprise}
             pendingSurpriseBasePoints={pendingSurpriseBasePoints}
             isRevealed={!isTransitioning}
             isTurnTransitioning={Boolean(turnOverlay)}
+            isRoundTransition={isRoundTransition}
             activeRoundEvent={activeMatch.activeRoundEvent ?? null}
             specialRoundPending={specialRoundPending}
             specialRoundScoreFlashKey={specialRoundScoreFlashKey}
@@ -799,21 +892,35 @@ export default function App() {
             showRound1Ribbon={showRound1Ribbon}
             onRound1RibbonConsumed={() => setShowRound1Ribbon(false)}
             onFinalBannerStateChange={(active) => {
-              if (!active && !specialRoundPendingRef.current && queuedTurnOverlayPlayerRef.current) {
-                const queued = queuedTurnOverlayPlayerRef.current;
-                queuedTurnOverlayPlayerRef.current = null;
-                runTurnTransition(queued);
+              if (!active && roundTransitionKindRef.current === 'final') {
+                roundTransitionKindRef.current = 'none';
+                setIsRoundTransition(false);
+                if (!specialRoundPendingRef.current && queuedTurnOverlayPlayerRef.current) {
+                  const queued = queuedTurnOverlayPlayerRef.current;
+                  queuedTurnOverlayPlayerRef.current = null;
+                  runTurnTransition(queued);
+                }
               }
             }}
             onNormalRibbonStateChange={(active) => {
-              if (!active && !specialRoundPendingRef.current && queuedTurnOverlayPlayerRef.current) {
-                const queued = queuedTurnOverlayPlayerRef.current;
-                queuedTurnOverlayPlayerRef.current = null;
-                runTurnTransition(queued);
+              if (
+                !active &&
+                (roundTransitionKindRef.current === 'normal' ||
+                  roundTransitionKindRef.current === 'round1')
+              ) {
+                const isRound1 = roundTransitionKindRef.current === 'round1';
+                roundTransitionKindRef.current = 'none';
+                setIsRoundTransition(false);
+                if (!specialRoundPendingRef.current && queuedTurnOverlayPlayerRef.current) {
+                  const queued = queuedTurnOverlayPlayerRef.current;
+                  queuedTurnOverlayPlayerRef.current = null;
+                  runTurnTransition(queued, isRound1 ? { suppressCatSound: true } : undefined);
+                }
               }
             }}
             onToggleMusic={handleToggleMusic}
             onToggleSfx={handleToggleSfx}
+            onToggleVoice={handleToggleVoice}
             onOpenRules={() => setShowRules(true)}
             onResolveChallenge={handleResolveChallenge}
             onSubmitTurn={handleSubmitTurn}
@@ -852,8 +959,10 @@ export default function App() {
           <RulesModal
             musicEnabled={musicEnabled}
             sfxEnabled={sfxEnabled}
+            voiceEnabled={voiceEnabled}
             onToggleMusic={handleToggleMusic}
             onToggleSfx={handleToggleSfx}
+            onToggleVoice={handleToggleVoice}
             onClose={() => setShowRules(false)}
           />
         )}

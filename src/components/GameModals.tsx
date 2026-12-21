@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Flag,
@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { CatAvatar } from './CatAvatar';
 import { AudioToggleRow } from './AudioToggleRow';
+import { VoiceReplayButton } from './VoiceReplayButton';
 import {
   ACCENT_PALETTES,
   JACKPOT_BONUS,
@@ -18,6 +19,8 @@ import {
   type SurpriseStory,
 } from '../game/types';
 import { playClick, playPawTick } from '../game/audioEngine';
+import { playVoiceClip, stopLongSpeech } from '../audio/mascotVoiceEngine';
+import { getBonusClipId } from '../data/voiceManifest';
 
 /* 1. 2 PARY Reroll Modal */
 interface TwoPairsModalProps {
@@ -241,6 +244,15 @@ export function SurpriseModal({
   resolvedBadge,
   onAccept,
 }: SurpriseModalProps) {
+  const clipId = getBonusClipId(story.id);
+  const lastPlayedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (lastPlayedRef.current === clipId) return;
+    lastPlayedRef.current = clipId;
+    playVoiceClip(clipId);
+  }, [clipId]);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#263038]/40 backdrop-blur-[2px]"
@@ -248,6 +260,14 @@ export function SurpriseModal({
       aria-modal="true"
     >
       <div className="relative w-full max-w-[360px] rounded-3xl border-2 border-[#A9D8C1] border-b-[5px] border-b-[#77B899] bg-[#EDF7F2] p-5 shadow-[0_24px_48px_-14px_rgba(30,90,64,0.3)] flex flex-col items-center text-center gap-3 animate-surprise-pop">
+        <VoiceReplayButton
+          clipId={clipId}
+          variant="sage"
+          size="sm"
+          label="Odsłuchaj Koci bonus jeszcze raz"
+          className="absolute top-3 right-3 z-10"
+        />
+
         <div className="relative rounded-full p-1 bg-white border-2 border-[#A9D8C1] shadow-xs">
           <CatAvatar
             style={player.cat}
@@ -272,7 +292,10 @@ export function SurpriseModal({
 
         <button
           type="button"
-          onClick={onAccept}
+          onClick={() => {
+            stopLongSpeech();
+            onAccept();
+          }}
           className="w-full h-13 rounded-2xl token-btn token-bonus font-display font-extrabold text-lg cursor-pointer shadow-xs"
         >
           Super! Dalej
@@ -286,8 +309,10 @@ export function SurpriseModal({
 interface PauseModalProps {
   musicEnabled: boolean;
   sfxEnabled: boolean;
+  voiceEnabled: boolean;
   onToggleMusic: () => void;
   onToggleSfx: () => void;
+  onToggleVoice: () => void;
   onResume: () => void;
   onGoHome: () => void;
   onConfirmFinish: () => void;
@@ -296,8 +321,10 @@ interface PauseModalProps {
 export function PauseModal({
   musicEnabled,
   sfxEnabled,
+  voiceEnabled,
   onToggleMusic,
   onToggleSfx,
+  onToggleVoice,
   onResume,
   onGoHome,
   onConfirmFinish,
@@ -399,8 +426,10 @@ export function PauseModal({
             <AudioToggleRow
               musicEnabled={musicEnabled}
               sfxEnabled={sfxEnabled}
+              voiceEnabled={voiceEnabled}
               onToggleMusic={onToggleMusic}
               onToggleSfx={onToggleSfx}
+              onToggleVoice={onToggleVoice}
             />
           </>
         )}

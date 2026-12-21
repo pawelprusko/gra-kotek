@@ -303,7 +303,10 @@ export const SPECIAL_ROUNDS: SpecialRoundCard[] = [
   },
 ];
 
-const SPECIAL_RECENT_LIMIT = 10;
+const SPECIAL_RECENT_LIMIT = Math.min(
+  SPECIAL_ROUNDS.length - 2,
+  Math.round(SPECIAL_ROUNDS.length * 0.35)
+); // 11 of 30
 
 function shuffleFisherYates<T>(arr: readonly T[]): T[] {
   const copy = [...arr];

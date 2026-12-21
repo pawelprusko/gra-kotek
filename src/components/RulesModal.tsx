@@ -7,16 +7,20 @@ import { COMBO_META, JACKPOT_BONUS } from '../game/types';
 interface RulesModalProps {
   musicEnabled: boolean;
   sfxEnabled: boolean;
+  voiceEnabled: boolean;
   onToggleMusic: () => void;
   onToggleSfx: () => void;
+  onToggleVoice: () => void;
   onClose: () => void;
 }
 
 export function RulesModal({
   musicEnabled,
   sfxEnabled,
+  voiceEnabled,
   onToggleMusic,
   onToggleSfx,
+  onToggleVoice,
   onClose,
 }: RulesModalProps) {
   useEffect(() => {
@@ -138,8 +142,10 @@ export function RulesModal({
         <AudioToggleRow
           musicEnabled={musicEnabled}
           sfxEnabled={sfxEnabled}
+          voiceEnabled={voiceEnabled}
           onToggleMusic={onToggleMusic}
           onToggleSfx={onToggleSfx}
+          onToggleVoice={onToggleVoice}
         />
       </div>
     </div>
