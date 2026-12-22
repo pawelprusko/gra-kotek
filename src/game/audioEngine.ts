@@ -6,6 +6,8 @@ export type ModalMusicMode =
   | 'bonus'
   | 'special_positive'
   | 'special_negative'
+  | 'two_pairs'
+  | 'victory'
   | 'hold';
 
 // Warm mid-to-low register notes (C2 - G5; no piercing high music-box octave)
@@ -254,6 +256,66 @@ const SPECIAL_NEG_XYLO_32: Array<{ note: string; surprise?: boolean } | null> = 
   { note: 'D#4', surprise: true }, null, { note: 'D4' }, { note: 'B3' }, null, { note: 'G3' }, null, null,
 ];
 
+// "2 PARY" — golden exciting yet calm reroll chance theme in D major (116 BPM, 32 eighth-steps = 4 bars)
+const TWO_PAIRS_CHORDS_4: Array<{ bass: string; fifth: string; pad: string[] }> = [
+  { bass: 'D3', fifth: 'A2', pad: ['F#3', 'A3', 'D4'] },          // Dmaj
+  { bass: 'B2', fifth: 'F#2', pad: ['F#3', 'A3', 'D4'] },         // Bm7
+  { bass: 'G2', fifth: 'D3', pad: ['G3', 'B3', 'D4', 'F#4'] },    // Gmaj7
+  { bass: 'A2', fifth: 'E3', pad: ['G3', 'A3', 'C#4', 'E4'] },    // A7sus/A7 lift
+];
+const TWO_PAIRS_ARP_32: Array<string | null> = [
+  'D4', 'F#4', 'A4', 'D5', 'A4', 'F#4', 'A4', 'D5',
+  'D4', 'F#4', 'B4', 'D5', 'B4', 'F#4', 'A4', 'B4',
+  'G4', 'B4', 'D5', 'F#5', 'D5', 'B4', 'D5', 'F#5',
+  'E4', 'A4', 'C#5', 'E5', 'D5', 'C#5', 'A4', null,
+];
+const TWO_PAIRS_MEL_32: Array<string | null> = [
+  'F#5', null, null, 'E5', 'D5', null, 'A4', null,
+  'B4', null, 'D5', null, 'F#5', null, null, null,
+  'G5', null, 'F#5', null, 'D5', null, 'B4', null,
+  'C#5', null, 'D5', null, 'E5', null, null, null,
+];
+
+// "Victory" — joyful celebratory fanfare-parade theme in C major (118 BPM, 64 eighth-steps = 8 bars)
+const VICTORY_CHORDS_8: Array<{ bass: string; fifth: string; pad: string[] }> = [
+  { bass: 'C3', fifth: 'G2', pad: ['E3', 'G3', 'C4', 'E4'] },     // C
+  { bass: 'G2', fifth: 'D3', pad: ['G3', 'B3', 'D4'] },           // G/B
+  { bass: 'A2', fifth: 'E3', pad: ['G3', 'C4', 'E4'] },           // Am7
+  { bass: 'F2', fifth: 'C3', pad: ['F3', 'A3', 'C4', 'E4'] },     // Fmaj7
+  { bass: 'C3', fifth: 'G2', pad: ['E3', 'G3', 'C4', 'D4'] },     // Cadd9
+  { bass: 'F2', fifth: 'C3', pad: ['A3', 'C4', 'F4'] },           // F
+  { bass: 'G2', fifth: 'D3', pad: ['G3', 'B3', 'D4', 'F4'] },     // G7
+  { bass: 'C3', fifth: 'G2', pad: ['E3', 'G3', 'C4', 'E4'] },     // C home cadence
+];
+const VICTORY_MEL_64: Array<string | null> = [
+  // 1: bright fanfare call
+  'C5', null, 'E5', null, 'G5', null, 'E5', 'G5',
+  // 2: joyful bounce
+  'F5', null, 'D5', null, 'B4', null, 'D5', null,
+  // 3: warm lift
+  'E5', null, 'C5', 'D5', 'E5', null, 'G5', null,
+  // 4: sunny peak
+  'F5', null, 'E5', 'D5', 'C5', null, 'A4', null,
+  // 5: cheerful march
+  'G4', 'C5', 'E5', null, 'G5', null, 'E5', null,
+  // 6: celebration skip
+  'A5', null, 'G5', 'F5', 'E5', null, 'C5', null,
+  // 7: grand turnaround
+  'D5', null, 'F5', null, 'G5', 'F5', 'E5', 'D5',
+  // 8: triumphant resolve
+  'C5', null, 'E5', null, 'G5', null, null, null,
+];
+const VICTORY_BELL_64: Array<string | null> = [
+  'G5', null, null, null, 'C6', null, null, null,
+  null, null, null, null, 'B5', null, null, null,
+  'C6', null, null, null, null, null, 'G5', null,
+  'A5', null, null, null, null, null, 'F5', null,
+  'G5', null, null, null, 'C6', null, null, null,
+  'C6', null, null, null, 'A5', null, null, null,
+  'B5', null, null, null, 'D6', null, null, null,
+  'C6', null, null, null, 'C6', null, null, null,
+];
+
 let ctx: AudioContext | null = null;
 let musicBusFilter: BiquadFilterNode | null = null;
 let musicMasterGain: GainNode | null = null;
@@ -274,7 +336,14 @@ let sfxEnabled = true;
 let musicEnabled = true;
 let currentMood: AudioMood = 'menu';
 let modalMode: ModalMusicMode = 'none';
-let activeModalLoop: 'challenge' | 'bonus' | 'special_positive' | 'special_negative' | null = null;
+let activeModalLoop:
+  | 'challenge'
+  | 'bonus'
+  | 'special_positive'
+  | 'special_negative'
+  | 'two_pairs'
+  | 'victory'
+  | null = null;
 let duckTimeoutId: number | null = null;
 
 let schedulerId: number | null = null;
@@ -1137,7 +1206,7 @@ function tickModalScheduler() {
 
       nextModalNoteTime += eighth;
       modalStepIndex = (modalStepIndex + 1) % 48;
-    } else {
+    } else if (activeModalLoop === 'special_negative') {
       // Mischievous comic "oops!" — swaying playful 4/4 at 96 BPM with boing-boing bass & xylo accents
       const step = modalStepIndex % 32;
       const eighth = 60 / 96 / 2;
@@ -1169,6 +1238,89 @@ function tickModalScheduler() {
 
       nextModalNoteTime += eighth;
       modalStepIndex = (modalStepIndex + 1) % 32;
+    } else if (activeModalLoop === 'two_pairs') {
+      const step = modalStepIndex % 32;
+      const bar = Math.floor(step / 8);
+      const beatInBar = step % 8;
+      const eighth = 60 / 116 / 2;
+      const chord = TWO_PAIRS_CHORDS_4[bar];
+      const t = nextModalNoteTime;
+
+      // Soft warm felt chord foundation on beat 1
+      if (beatInBar === 0) {
+        chord.pad.forEach((n, idx) => {
+          if (NOTE_FREQ[n]) {
+            scheduleFeltKey(ctx!, bus, NOTE_FREQ[n], t + idx * 0.02, eighth * 5.8, 0.024, 0.03);
+          }
+        });
+      }
+      // Buoyant gentle heartbeat bass pulse
+      if (beatInBar === 0) {
+        scheduleWarmBass(ctx!, bus, NOTE_FREQ[chord.bass], t, eighth * 2.4, 0.056);
+      } else if (beatInBar === 4) {
+        scheduleWarmBass(ctx!, bus, NOTE_FREQ[chord.fifth], t, eighth * 2.0, 0.044);
+      }
+      // Sparkling harp/celesta golden arpeggio
+      const arp = TWO_PAIRS_ARP_32[step];
+      if (arp && NOTE_FREQ[arp]) {
+        scheduleCelestaBell(ctx, bus, NOTE_FREQ[arp], t, eighth * 2.6, 0.026, beatInBar % 4 === 0);
+      }
+      // Friendly mid-high marimba sparkle melody
+      const mel = TWO_PAIRS_MEL_32[step];
+      if (mel && NOTE_FREQ[mel]) {
+        scheduleStoryFluteMarimba(ctx, bus, NOTE_FREQ[mel], t, eighth * 2.2, 0.042);
+      }
+
+      nextModalNoteTime += eighth;
+      modalStepIndex = (modalStepIndex + 1) % 32;
+    } else if (activeModalLoop === 'victory') {
+      const step = modalStepIndex % 64;
+      const bar = Math.floor(step / 8);
+      const beatInBar = step % 8;
+      const eighth = 60 / 118 / 2;
+      const chord = VICTORY_CHORDS_8[bar];
+      const t = nextModalNoteTime;
+
+      // Celebratory warm fanfare chord hits on beat 1 (+ happy offbeat bounce on beat 5)
+      if (beatInBar === 0) {
+        chord.pad.forEach((n, idx) => {
+          if (NOTE_FREQ[n]) {
+            scheduleFeltKey(ctx!, bus, NOTE_FREQ[n], t + idx * 0.018, eighth * 5.0, 0.032, 0.022);
+          }
+        });
+      } else if (beatInBar === 4) {
+        chord.pad.slice(0, 3).forEach((n, idx) => {
+          if (NOTE_FREQ[n]) {
+            schedulePizzPluck(ctx!, bus, NOTE_FREQ[n], t + idx * 0.012, eighth * 1.6, 0.02);
+          }
+        });
+      }
+      // Joyful parade bass
+      if (beatInBar === 0) {
+        scheduleWarmBass(ctx!, bus, NOTE_FREQ[chord.bass], t, eighth * 2.5, 0.068);
+      } else if (beatInBar === 4) {
+        scheduleWarmBass(ctx!, bus, NOTE_FREQ[chord.fifth], t, eighth * 2.0, 0.056);
+      } else if (beatInBar === 6 && bar % 2 === 1) {
+        scheduleWarmBass(ctx!, bus, NOTE_FREQ[chord.bass], t, eighth * 1.0, 0.042);
+      }
+      // Festive light shaker groove
+      if (beatInBar === 2 || beatInBar === 6) {
+        scheduleBrushShaker(ctx, bus, t, 0.019, true);
+      } else if (beatInBar === 0 || beatInBar === 4) {
+        scheduleBrushShaker(ctx, bus, t, 0.011, false);
+      }
+      // Soaring joyful melody + sparkling bell accents
+      const mel = VICTORY_MEL_64[step];
+      if (mel && NOTE_FREQ[mel]) {
+        scheduleStoryFluteMarimba(ctx, bus, NOTE_FREQ[mel], t, eighth * 2.1, 0.056);
+      }
+      const bell = VICTORY_BELL_64[step];
+      if (bell && NOTE_FREQ[bell]) {
+        scheduleCelestaBell(ctx, bus, NOTE_FREQ[bell], t, eighth * 3.8, 0.032, true);
+      }
+
+      nextModalNoteTime += eighth;
+      modalStepIndex = (modalStepIndex + 1) % 64;
     }
   }
 }
@@ -1206,7 +1358,9 @@ export function setModalMusicMode(
       nextMode === 'challenge' ||
       nextMode === 'bonus' ||
       nextMode === 'special_positive' ||
-      nextMode === 'special_negative'
+      nextMode === 'special_negative' ||
+      nextMode === 'two_pairs' ||
+      nextMode === 'victory'
         ? nextMode
         : null;
     return;
@@ -1227,7 +1381,9 @@ export function setModalMusicMode(
     nextMode === 'challenge' ||
     nextMode === 'bonus' ||
     nextMode === 'special_positive' ||
-    nextMode === 'special_negative'
+    nextMode === 'special_negative' ||
+    nextMode === 'two_pairs' ||
+    nextMode === 'victory'
   ) {
     const switchingLoops = prevLoop !== null && prevLoop !== nextMode;
     activeModalLoop = nextMode;
@@ -1236,6 +1392,10 @@ export function setModalMusicMode(
     const targetFilterHz =
       nextMode === 'bonus'
         ? 3800
+        : nextMode === 'victory'
+        ? 3200
+        : nextMode === 'two_pairs'
+        ? 2900
         : nextMode === 'special_positive'
         ? 2200
         : nextMode === 'special_negative'
@@ -1243,11 +1403,15 @@ export function setModalMusicMode(
         : 1450;
     mBus.frequency.cancelScheduledValues(now);
     mBus.frequency.setValueAtTime(mBus.frequency.value, now);
-    mBus.frequency.linearRampToValueAtTime(targetFilterHz, now + 0.12);
+    mBus.frequency.linearRampToValueAtTime(targetFilterHz, now + 0.14);
 
     // Give the entry sting a clean micro-beat before the new loop begins (skip when Stage 1 sting already played or on preview)
     const stingLeadSec = opts?.skipStingLead
       ? 0.07
+      : nextMode === 'victory'
+      ? 0.56
+      : nextMode === 'two_pairs'
+      ? 0.42
       : nextMode === 'bonus'
       ? 0.3
       : nextMode === 'special_positive'
@@ -1265,9 +1429,15 @@ export function setModalMusicMode(
     mMaster.gain.cancelScheduledValues(now);
     mMaster.gain.setValueAtTime(Math.max(0.0001, mMaster.gain.value), now);
     if (musicEnabled && !document.hidden) {
-      const rampSec = opts?.fadeInSec ?? 0.16;
+      const rampSec =
+        opts?.fadeInSec ??
+        (nextMode === 'two_pairs' ? 0.38 : nextMode === 'victory' ? 0.42 : 0.16);
       mMaster.gain.exponentialRampToValueAtTime(
-        nextMode === 'bonus' ? 0.9 : nextMode === 'special_positive' ? 0.9 : 0.88,
+        nextMode === 'bonus' || nextMode === 'special_positive' || nextMode === 'victory'
+          ? 0.9
+          : nextMode === 'two_pairs'
+          ? 0.86
+          : 0.88,
         now + rampSec
       );
     }
@@ -1566,18 +1736,55 @@ export function playPair() {
 }
 
 export function playTriple() {
-  woodNote(329.63, 0, 0.17, 0.072);
-  woodNote(440.0, 0.075, 0.18, 0.076);
-  woodNote(493.88, 0.15, 0.34, 0.082);
+  // Level 1 (subtle): warm short rising chime + gentle sparkle overtone
+  woodNote(329.63, 0, 0.17, 0.074);
+  woodNote(440.0, 0.07, 0.18, 0.078);
+  woodNote(493.88, 0.14, 0.34, 0.086);
+  warmTone(659.25, 0.18, 0.36, 0.032, 'sine', undefined, 0.015);
 }
 
 export function playJackpot() {
-  if (sfxEnabled) duckTemporarily(1050, 0.22);
-  woodNote(261.63, 0, 0.2, 0.082);
-  woodNote(329.63, 0.07, 0.2, 0.08);
-  woodNote(392.0, 0.14, 0.22, 0.084);
-  woodNote(493.88, 0.21, 0.38, 0.09);
-  woodNote(587.33, 0.29, 0.52, 0.082);
+  // Level 2 (clearly stronger): brief music duck + lush rising wooden fanfare + celesta chord glint
+  if (sfxEnabled) {
+    duckTemporarily(1120, 0.22);
+    const ac = getCtx();
+    if (ac) {
+      const dest = ensureSfxBus(ac);
+      const now = ac.currentTime;
+      scheduleCelestaBell(ac, dest, NOTE_FREQ.G5, now + 0.28, 0.56, 0.056, true);
+      scheduleCelestaBell(ac, dest, NOTE_FREQ.C6, now + 0.34, 0.68, 0.058, true);
+    }
+  }
+  woodNote(261.63, 0, 0.2, 0.086);
+  woodNote(329.63, 0.065, 0.2, 0.086);
+  woodNote(392.0, 0.13, 0.22, 0.09);
+  woodNote(493.88, 0.195, 0.38, 0.096);
+  woodNote(587.33, 0.26, 0.54, 0.094);
+}
+
+/** Level 3 (biggest): grand golden D-major sparkle cascade played when opening "2 PARY" modal */
+export function playTwoPairsOpen() {
+  if (!sfxEnabled) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  duckTemporarily(1150, 0.2);
+  const ac = getCtx();
+  if (!ac) return;
+  const dest = ensureSfxBus(ac);
+  const now = ac.currentTime;
+  // Warm sustained D-major bed
+  ['D3', 'F#3', 'A3'].forEach((n, idx) => {
+    if (NOTE_FREQ[n]) {
+      scheduleStoryOrganTone(ac, dest, NOTE_FREQ[n], now + idx * 0.02, 0.72, 0.044, 0.025);
+    }
+  });
+  // Rising sparkling fanfare cascade
+  woodNote(NOTE_FREQ.D4, 0, 0.2, 0.088);
+  woodNote(NOTE_FREQ['F#4'], 0.06, 0.22, 0.09);
+  woodNote(NOTE_FREQ.A4, 0.12, 0.26, 0.094);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.D5, now + 0.18, 0.55, 0.068, true);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ['F#5'], now + 0.24, 0.62, 0.066, true);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.A5, now + 0.3, 0.74, 0.068, true);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.D6, now + 0.36, 0.85, 0.056, true);
 }
 
 export function playMiss() {

@@ -391,6 +391,7 @@ export function preloadCoreVoices() {
   const clipsToPreload = [
     ...getVoiceClipsByCategory('core'),
     ...getVoiceClipsByCategory('rounds'),
+    ...getVoiceClipsByCategory('events').filter((clip) => !clip.id.startsWith('special_')),
   ];
   // Decode lazily in gentle micro-batches so startup stays silky smooth
   clipsToPreload.forEach((clip, idx) => {

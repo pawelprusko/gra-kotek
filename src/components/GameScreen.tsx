@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { CatAvatar } from './CatAvatar';
 import { DieFace, MiniDiceCluster } from './DieFace';
-import { ConfettiCanvas } from './ConfettiCanvas';
+import { ConfettiCanvas, type ConfettiVariant } from './ConfettiCanvas';
 import {
   ChallengeOverlay,
   PauseModal,
@@ -18,6 +18,7 @@ import {
   TwoPairsModal,
 } from './GameModals';
 import { SpecialRoundOverlay } from './SpecialRoundOverlay';
+import { AmbientLifeLayer } from './AmbientLifeLayer';
 import {
   ACCENT_PALETTES,
   COMBO_META,
@@ -40,12 +41,14 @@ import {
   playPair,
   playSurpriseOpen,
   playTriple,
+  playTwoPairsOpen,
   setFinalRoundIntensity,
   setModalMusicMode,
 } from '../game/audioEngine';
 import {
   isRoundVoiceActiveOrPending,
   playRoundAnnouncement,
+  playVoiceClip,
   stopLongSpeech,
 } from '../audio/mascotVoiceEngine';
 
@@ -423,7 +426,22 @@ export function GameScreen({
   const [scoreFlash, setScoreFlash] = useState<ScoreFlash | null>(null);
   const [multiScoreFlashes, setMultiScoreFlashes] = useState<ScoreFlash[]>([]);
   const [confettiKey, setConfettiKey] = useState(0);
+  const [confettiVariant, setConfettiVariant] = useState<ConfettiVariant>('default');
+  const [isConfettiActive, setIsConfettiActive] = useState(false);
+  const [comboBurst, setComboBurst] = useState<{
+    tier: 'triple' | 'quad' | 'twoPairs';
+    key: number;
+  } | null>(null);
   const [undoSlideKey, setUndoSlideKey] = useState(0);
+  const comboBurstTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (confettiKey === 0) return;
+    setIsConfettiActive(true);
+    const ms = confettiVariant === 'triple' ? 920 : 2420;
+    const t = window.setTimeout(() => setIsConfettiActive(false), ms);
+    return () => window.clearTimeout(t);
+  }, [confettiKey, confettiVariant]);
 
   // Crown animation states (cards never reorder!)
   const [crownFlight, setCrownFlight] = useState<CrownFlight | null>(null);
@@ -551,6 +569,7 @@ export function GameScreen({
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
       if (exitTimerRef.current !== null) window.clearTimeout(exitTimerRef.current);
       if (multiFlashTimerRef.current !== null) window.clearTimeout(multiFlashTimerRef.current);
+      if (comboBurstTimerRef.current !== null) window.clearTimeout(comboBurstTimerRef.current);
       clearBannerTimers();
       setFinalRoundIntensity(0);
       setModalMusicMode('none');
@@ -885,6 +904,10 @@ export function GameScreen({
       setModalMusicMode('bonus');
       return;
     }
+    if (showTwoPairs) {
+      setModalMusicMode('two_pairs');
+      return;
+    }
     if (isChallengeVisible) {
       setModalMusicMode('challenge');
       return;
@@ -900,6 +923,7 @@ export function GameScreen({
     previewingRoundEvent,
     activeRoundEvent,
     pendingSurprise,
+    showTwoPairs,
     isChallengeVisible,
     isTurnTransitioning,
     specialRoundScoreFlashKey,
@@ -945,15 +969,37 @@ export function GameScreen({
     stopLongSpeech();
     const result = onSubmitTurn(combo, fromTwoPairs);
 
+    const triggerComboBurst = (tier: 'triple' | 'quad' | 'twoPairs', durationMs: number) => {
+      if (comboBurstTimerRef.current !== null) {
+        window.clearTimeout(comboBurstTimerRef.current);
+      }
+      setComboBurst({ tier, key: Date.now() });
+      comboBurstTimerRef.current = window.setTimeout(() => {
+        comboBurstTimerRef.current = null;
+        setComboBurst(null);
+      }, durationMs);
+    };
+
     if (combo === 'none') {
       playMiss();
     } else if (combo === 'pair') {
       playPair();
     } else if (combo === 'triple') {
       playTriple();
+      triggerComboBurst('triple', 720);
+      setConfettiVariant('triple');
+      setConfettiKey((k) => k + 1);
+      if (!result.hasSurprise && !fromTwoPairs) {
+        playVoiceClip('combo_triple');
+      }
     } else if (combo === 'quad') {
       playJackpot();
+      triggerComboBurst('quad', 860);
+      setConfettiVariant('quad');
       setConfettiKey((k) => k + 1);
+      if (!result.hasSurprise) {
+        playVoiceClip('combo_quad');
+      }
     }
 
     if (result.totalEarned > 0) {
@@ -1034,6 +1080,7 @@ export function GameScreen({
     lastAnnouncedRoundRef.current = null;
     submitLockRef.current = false;
     setFeedback(null);
+    setComboBurst(null);
     setShowTwoPairs(false);
     setCrownFlight(null);
     setExitingIds([]);
@@ -1202,7 +1249,26 @@ export function GameScreen({
         </div>
       )}
 
-      <ConfettiCanvas activeKey={confettiKey} />
+      <AmbientLifeLayer
+        packId="koci-dom"
+        paused={Boolean(
+          showTwoPairs ||
+            isChallengeVisible ||
+            pendingSurprise ||
+            showPauseModal ||
+            specialRoundPending ||
+            previewingRoundEvent ||
+            isTurnTransitioning ||
+            isRoundTransition ||
+            showRound1Ribbon ||
+            normalRibbon ||
+            finalBanner ||
+            isConfettiActive ||
+            comboBurst
+        )}
+      />
+
+      <ConfettiCanvas activeKey={confettiKey} variant={confettiVariant} />
 
       {/* Transient shared-element flying crown badge */}
       {crownFlight && (
@@ -1658,12 +1724,43 @@ export function GameScreen({
           )}
 
           {feedback ? (
-            /* Quick joyful feedback state */
-            <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-2.5 animate-pop-in text-center px-2">
+            /* Quick joyful feedback state with tiered sparkle/glow effects */
+            <div className="relative flex-1 min-h-0 flex flex-col items-center justify-center gap-2.5 animate-pop-in text-center px-2 overflow-hidden">
+              {comboBurst?.tier === 'triple' && (
+                <div
+                  key={`cb-t-${comboBurst.key}`}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 flex items-center justify-center"
+                >
+                  {[
+                    ['-48px', '-42px'],
+                    ['50px', '-38px'],
+                    ['-44px', '32px'],
+                    ['48px', '30px'],
+                    ['0px', '-58px'],
+                  ].map(([dx, dy], idx) => (
+                    <Sparkles
+                      key={idx}
+                      style={{ '--cs-dx': dx, '--cs-dy': dy } as React.CSSProperties}
+                      className="w-5 h-5 text-[#F5C74F] absolute animate-combo-sparkle-pop"
+                    />
+                  ))}
+                </div>
+              )}
+              {comboBurst?.tier === 'quad' && (
+                <span
+                  key={`cb-q-${comboBurst.key}`}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-1/2 top-1/2 w-36 h-36 rounded-full border-4 border-[#F5C74F] bg-[#FFF3C9]/45 animate-combo-ring-expand"
+                />
+              )}
+
               <div
                 className={
                   feedback.isJackpot
                     ? 'animate-cat-dance'
+                    : feedback.combo === 'triple'
+                    ? 'animate-combo-triple-pulse'
                     : feedback.combo === 'none'
                     ? 'animate-cat-miss-wobble'
                     : 'animate-gentle-bob'
@@ -1677,7 +1774,7 @@ export function GameScreen({
               </div>
 
               {feedback.isJackpot && (
-                <div className="px-4 py-1.5 rounded-full bg-[#FFF3C9] border-2 border-[#E6BD5A] text-[#6E4500] font-display font-extrabold text-lg flex items-center gap-1.5">
+                <div className="px-4 py-1.5 rounded-full bg-[#FFF3C9] border-2 border-[#E6BD5A] text-[#6E4500] font-display font-extrabold text-lg flex items-center gap-1.5 shadow-sm">
                   <Sparkles className="w-5 h-5 text-[#C98A18]" />
                   <span>Czwórka bonus: +{JACKPOT_BONUS} pkt!</span>
                 </div>
@@ -1692,7 +1789,9 @@ export function GameScreen({
                       ? '#6E4500'
                       : palette.text,
                 }}
-                className="font-display font-extrabold text-5xl tabular-nums leading-none"
+                className={`font-display font-extrabold text-5xl tabular-nums leading-none ${
+                  feedback.combo === 'triple' ? 'animate-combo-triple-pulse' : ''
+                }`}
               >
                 {feedback.combo === 'none' ? '0 pkt' : `+${feedback.totalEarned} pkt`}
               </p>
@@ -1853,16 +1952,48 @@ export function GameScreen({
                 </button>
               </div>
 
+              {/* Expanding golden burst ring synced with 2 PARY opening */}
+              {comboBurst?.tier === 'twoPairs' && (
+                <span
+                  key={`cb-2p-${comboBurst.key}`}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-1/2 top-1/2 z-[9] w-44 h-44 rounded-full border-4 border-[#FDE047] bg-[#FFF4C9]/65 animate-combo-ring-expand"
+                />
+              )}
+
               {/* Centered embossed double-ring "2 PARY" gold token (+20–25% responsive medallion) */}
               <button
                 type="button"
                 disabled={isRoundTransition}
                 onClick={() => {
-                  if (isRoundTransition) return;
+                  if (
+                    isRoundTransition ||
+                    showTwoPairs ||
+                    feedback ||
+                    pendingChallenge ||
+                    pendingSurprise ||
+                    specialRoundPending ||
+                    previewingRoundEvent ||
+                    showPauseModal ||
+                    isTurnTransitioning
+                  ) {
+                    return;
+                  }
                   if (normalRibbon) dismissNormalRibbon();
                   if (finalBanner) dismissFinalBanner();
                   stopLongSpeech();
-                  playClick();
+                  playTwoPairsOpen();
+                  playVoiceClip('combo_two_pairs');
+                  setConfettiVariant('twoPairs');
+                  setConfettiKey((k) => k + 1);
+                  if (comboBurstTimerRef.current !== null) {
+                    window.clearTimeout(comboBurstTimerRef.current);
+                  }
+                  setComboBurst({ tier: 'twoPairs', key: Date.now() });
+                  comboBurstTimerRef.current = window.setTimeout(() => {
+                    comboBurstTimerRef.current = null;
+                    setComboBurst(null);
+                  }, 700);
                   setShowTwoPairs(true);
                 }}
                 aria-label="2 PARY — szansa"

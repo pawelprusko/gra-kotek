@@ -20,7 +20,7 @@ import {
 } from '../game/types';
 import { playClick, playPawTick } from '../game/audioEngine';
 import { playVoiceClip, stopLongSpeech } from '../audio/mascotVoiceEngine';
-import { getBonusClipId } from '../data/voiceManifest';
+import { getBonusClipId, getTaskClipId } from '../data/voiceManifest';
 
 /* 1. 2 PARY Reroll Modal */
 interface TwoPairsModalProps {
@@ -33,6 +33,13 @@ export function TwoPairsModal({ player, onResolve, onCancel }: TwoPairsModalProp
   const [attemptsDone, setAttemptsDone] = useState<number>(0);
   const [popPaw, setPopPaw] = useState<number>(0);
   const pal = ACCENT_PALETTES[player.color];
+  const playedRef = useRef(false);
+
+  useEffect(() => {
+    if (playedRef.current) return;
+    playedRef.current = true;
+    playVoiceClip('two_pairs');
+  }, []);
 
   const handleTogglePaw = (idx: number) => {
     const next = idx === attemptsDone ? Math.max(0, idx - 1) : idx;
@@ -52,7 +59,14 @@ export function TwoPairsModal({ player, onResolve, onCancel }: TwoPairsModalProp
       aria-modal="true"
       aria-labelledby="two-pairs-title"
     >
-      <div className="w-full max-w-[396px] bg-white rounded-3xl border-2 border-[#E6BD5A] border-b-[5px] border-b-[#C99B2E] p-4 shadow-[0_20px_44px_-14px_rgba(110,69,0,0.3)] flex flex-col gap-3 animate-modal-spring">
+      <div className="relative w-full max-w-[396px] bg-white rounded-3xl border-2 border-[#E6BD5A] border-b-[5px] border-b-[#C99B2E] p-4 shadow-[0_20px_44px_-14px_rgba(110,69,0,0.3)] flex flex-col gap-3 animate-modal-spring">
+        <VoiceReplayButton
+          clipId="two_pairs"
+          variant="gold"
+          size="sm"
+          label="Odsłuchaj zasady 2 par jeszcze raz"
+          className="absolute top-3 right-3 z-10"
+        />
         <div className="text-center">
           <p className="text-sm font-extrabold text-[#6E4500] flex items-center justify-center gap-1 mb-0.5">
             <Sparkles className="w-4 h-4 text-[#C98A18]" />
@@ -104,7 +118,10 @@ export function TwoPairsModal({ player, onResolve, onCancel }: TwoPairsModalProp
         <div className="flex flex-col gap-2">
           <button
             type="button"
-            onClick={() => onResolve('pair')}
+            onClick={() => {
+              stopLongSpeech();
+              onResolve('pair');
+            }}
             style={{
               backgroundColor: pal.soft,
               borderColor: pal.border,
@@ -119,7 +136,10 @@ export function TwoPairsModal({ player, onResolve, onCancel }: TwoPairsModalProp
 
           <button
             type="button"
-            onClick={() => onResolve('triple')}
+            onClick={() => {
+              stopLongSpeech();
+              onResolve('triple');
+            }}
             style={{
               backgroundColor: pal.soft,
               borderColor: pal.border,
@@ -134,7 +154,10 @@ export function TwoPairsModal({ player, onResolve, onCancel }: TwoPairsModalProp
 
           <button
             type="button"
-            onClick={() => onResolve('quad')}
+            onClick={() => {
+              stopLongSpeech();
+              onResolve('quad');
+            }}
             style={{
               backgroundColor: pal.softStrong,
               borderColor: pal.accent,
@@ -156,6 +179,7 @@ export function TwoPairsModal({ player, onResolve, onCancel }: TwoPairsModalProp
         <button
           type="button"
           onClick={() => {
+            stopLongSpeech();
             playClick();
             onCancel();
           }}
@@ -183,13 +207,30 @@ export function ChallengeOverlay({
   onComplete,
   onSkip,
 }: ChallengeOverlayProps) {
+  const clipId = getTaskClipId(challenge.id);
+  const lastPlayedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (lastPlayedRef.current === clipId) return;
+    lastPlayedRef.current = clipId;
+    playVoiceClip(clipId);
+  }, [clipId]);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#263038]/40 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-[360px] bg-[#FFF3EB] rounded-3xl border-2 border-[#F0C4A6] border-b-[5px] border-b-[#D49770] p-5 shadow-[0_20px_44px_-14px_rgba(142,68,23,0.28)] flex flex-col items-center text-center gap-3.5 animate-card-flip-in">
+      <div className="relative w-full max-w-[360px] bg-[#FFF3EB] rounded-3xl border-2 border-[#F0C4A6] border-b-[5px] border-b-[#D49770] p-5 shadow-[0_20px_44px_-14px_rgba(142,68,23,0.28)] flex flex-col items-center text-center gap-3.5 animate-card-flip-in">
+        <VoiceReplayButton
+          clipId={clipId}
+          variant="warm"
+          size="sm"
+          label="Odsłuchaj zadanie jeszcze raz"
+          className="absolute top-3 right-3 z-10"
+        />
+
         <div className="flex flex-col items-center gap-2">
           <div className="rounded-full p-1 bg-white border-2 border-[#F0C4A6] shadow-xs">
             <CatAvatar
@@ -211,7 +252,10 @@ export function ChallengeOverlay({
         <div className="w-full flex flex-col gap-2 pt-1">
           <button
             type="button"
-            onClick={onComplete}
+            onClick={() => {
+              stopLongSpeech();
+              onComplete();
+            }}
             className="w-full h-13 rounded-2xl token-btn token-task font-display font-extrabold text-lg cursor-pointer shadow-xs"
           >
             Zrobione
@@ -219,7 +263,10 @@ export function ChallengeOverlay({
 
           <button
             type="button"
-            onClick={onSkip}
+            onClick={() => {
+              stopLongSpeech();
+              onSkip();
+            }}
             className="w-full h-11 rounded-2xl border-2 border-[#F0C4A6] border-b-[3px] border-b-[#D4A484] bg-white hover:bg-[#FFF9F5] text-[#8E4417] text-base font-bold cursor-pointer active:translate-y-[1px]"
           >
             Pomiń

@@ -1,10 +1,12 @@
 import {
+  CHALLENGES,
   CONSOLATION_STORIES,
   LARGE_STORIES,
   MEDIUM_STORIES,
   SMALL_STORIES,
 } from '../game/events';
-import type { SurpriseStory } from '../game/types';
+import { SPECIAL_ROUNDS } from '../game/specialRounds';
+import type { ChallengeCard, SpecialRoundCard, SurpriseStory } from '../game/types';
 
 export type VoiceCategory = 'core' | 'rounds' | 'bonuses' | 'tasks' | 'events';
 
@@ -626,6 +628,173 @@ const BONUS_VOICE_MANIFEST: readonly VoiceClipEntry[] = ALL_SURPRISE_STORIES.map
   };
 });
 
+/** Immutable task clip ID: c01 -> task_01 ... c36 -> task_36 (never renumber if a task is removed). */
+export function getTaskClipId(challengeId: string): string {
+  const num = challengeId.replace(/^c/, '');
+  return `task_${num}`;
+}
+
+function buildTaskSpokenText(challenge: ChallengeCard): string {
+  const spoken = challenge.text
+    .replace(/\b3,\s*2,\s*1\b/g, 'trzy, dwa, jeden')
+    .replace(/\b3 sekundy\b/g, 'trzy sekundy')
+    .replace(/\b2 rzeczy\b/g, 'dwie rzeczy')
+    .replace(/\b2 zwierzęta\b/g, 'dwa zwierzęta')
+    .replace(/\b1\b/g, 'jeden')
+    .replace(/\b2\b/g, 'dwa')
+    .replace(/\b3\b/g, 'trzy')
+    .replace(/\b4\b/g, 'cztery')
+    .replace(/\b5\b/g, 'pięć')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return /[.!?][”"]?$/.test(spoken) ? spoken : `${spoken}.`;
+}
+
+const TASK_VOICE_MANIFEST: readonly VoiceClipEntry[] = CHALLENGES.map((challenge) => {
+  const id = getTaskClipId(challenge.id);
+  return {
+    id,
+    category: 'tasks',
+    filename: `${id}.wav`,
+    parts: [
+      {
+        text: 'Zadanie!',
+        style: 'bright, playful announcement, smiling',
+      },
+      {
+        text: buildTaskSpokenText(challenge),
+        style: 'lively, clear, encouraging storytelling',
+      },
+    ],
+  };
+});
+
+/** Celebration voice clips for combo feedback (Trójka, Czwórka, 2 Pary) and Victory screen. */
+const CELEBRATION_VOICE_MANIFEST: readonly VoiceClipEntry[] = [
+  {
+    id: 'combo_triple',
+    category: 'events',
+    filename: 'combo_triple.wav',
+    parts: [
+      {
+        text: 'Świetnie!',
+        style: 'cheerful, warm, encouraging quick praise',
+      },
+    ],
+  },
+  {
+    id: 'combo_quad',
+    category: 'events',
+    filename: 'combo_quad.wav',
+    parts: [
+      {
+        text: 'Brawo! Niesamowite!',
+        style: 'excited, joyful, celebratory exclamation',
+      },
+    ],
+  },
+  {
+    id: 'combo_two_pairs',
+    category: 'events',
+    filename: 'combo_two_pairs.wav',
+    parts: [
+      {
+        text: 'Wow! Fantastycznie! Dwie pary!',
+        style: 'amazed, delighted, sparkling excitement',
+      },
+    ],
+  },
+  {
+    id: 'victory_1',
+    category: 'events',
+    filename: 'victory_1.wav',
+    parts: [
+      {
+        text: 'Brawo! Ogromne gratulacje! To była wspaniała gra!',
+        style: 'warm, proud, joyful celebration finale',
+      },
+    ],
+  },
+];
+
+/** Spoken guide for the "2 PARY" reroll popup (mirrors TwoPairsModal copy). */
+const TWO_PAIRS_VOICE_CLIP: VoiceClipEntry = {
+  id: 'two_pairs',
+  category: 'events',
+  filename: 'two_pairs.wav',
+  parts: [
+    {
+      text: 'Dwie pary! Szansa na więcej! Zostaw jedną parę, a drugą rzucaj cztery razy!',
+      style: 'curious, upbeat, friendly game host',
+    },
+  ],
+};
+
+/** Immutable Special Round clip ID: sr01 -> special_01 ... sr30 -> special_30. */
+export function getSpecialRoundClipId(cardId: string): string {
+  const num = cardId.replace(/^sr/, '');
+  return `special_${num}`;
+}
+
+function getSpecialRoundEffectSpeech(card: SpecialRoundCard): string {
+  switch (card.effectType) {
+    case 'all_plus_1':
+      return 'Wszyscy dostają plus jeden punkt!';
+    case 'all_plus_2':
+      return 'Wszyscy dostają plus dwa punkty!';
+    case 'all_plus_3':
+      return 'Wszyscy dostają plus trzy punkty!';
+    case 'lowest_plus_2':
+      return 'Osoby z najmniejszym wynikiem dostają plus dwa punkty, a przy remisie wszyscy plus jeden punkt!';
+    case 'non_leaders_plus_1':
+      return 'Goniący dostają plus jeden punkt, a przy remisie wszyscy plus jeden punkt!';
+    case 'all_minus_1':
+      return 'Wszyscy oddają minus jeden punkt, ale nie mniej niż zero!';
+    case 'all_minus_2':
+      return 'Wszyscy oddają minus dwa punkty, ale nie mniej niż zero!';
+  }
+}
+
+function buildSpecialRoundSpokenText(card: SpecialRoundCard): string {
+  const cleanTitle = card.title.trim().replace(/[.!?]+$/, '');
+  const cleanStory = card.story
+    .replace(/\bpo 2 smaczki\b/g, 'po dwa smaczki')
+    .replace(/\b1\b/g, 'jeden')
+    .replace(/\b2\b/g, 'dwa')
+    .replace(/\b3\b/g, 'trzy')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const storyWithEnd = /[.!?][”"]?$/.test(cleanStory) ? cleanStory : `${cleanStory}.`;
+  return `${cleanTitle}! ${storyWithEnd} ${getSpecialRoundEffectSpeech(card)}`;
+}
+
+const SPECIAL_ROUND_VOICE_MANIFEST: readonly VoiceClipEntry[] = SPECIAL_ROUNDS.map((card) => {
+  const id = getSpecialRoundClipId(card.id);
+  const isNegative = card.tone === 'negative';
+  return {
+    id,
+    category: 'events',
+    filename: `${id}.wav`,
+    parts: [
+      isNegative
+        ? {
+            text: 'Runda specjalna! Ups, kocia psota!',
+            style: 'playful, mock-surprised, warm and funny, not scary',
+          }
+        : {
+            text: 'Runda specjalna!',
+            style: 'magical, warm, excited announcement',
+          },
+      {
+        text: buildSpecialRoundSpokenText(card),
+        style: isNegative
+          ? 'mischievous, lighthearted, comic storytelling'
+          : 'warm, playful storytelling, clear finish',
+      },
+    ],
+  };
+});
+
 /**
  * Central static manifest of pre-generated mascot WAV clips in public/audio/voice/.
  * All categories share immutable IDs — never renumber existing clips after removing an entry.
@@ -633,9 +802,16 @@ const BONUS_VOICE_MANIFEST: readonly VoiceClipEntry[] = ALL_SURPRISE_STORIES.map
 export const VOICE_MANIFEST: readonly VoiceClipEntry[] = [
   ...BASE_VOICE_MANIFEST,
   ...BONUS_VOICE_MANIFEST,
+  ...TASK_VOICE_MANIFEST,
+  ...CELEBRATION_VOICE_MANIFEST,
+  TWO_PAIRS_VOICE_CLIP,
+  ...SPECIAL_ROUND_VOICE_MANIFEST,
 ];
 
+export const CELEBRATION_CLIP_IDS: readonly string[] = CELEBRATION_VOICE_MANIFEST.map((c) => c.id);
 export const BONUS_CLIP_IDS: readonly string[] = BONUS_VOICE_MANIFEST.map((c) => c.id);
+export const TASK_CLIP_IDS: readonly string[] = TASK_VOICE_MANIFEST.map((c) => c.id);
+export const SPECIAL_ROUND_CLIP_IDS: readonly string[] = SPECIAL_ROUND_VOICE_MANIFEST.map((c) => c.id);
 
 export const WELCOME_CLIP_IDS: readonly string[] = [
   'welcome_1',

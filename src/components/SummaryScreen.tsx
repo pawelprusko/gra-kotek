@@ -8,7 +8,8 @@ import {
   formatRoundsPl,
   type Player,
 } from '../game/types';
-import { playClick } from '../game/audioEngine';
+import { playClick, setModalMusicMode } from '../game/audioEngine';
+import { playVoiceClip, stopLongSpeech } from '../audio/mascotVoiceEngine';
 
 interface SummaryScreenProps {
   players: Player[];
@@ -29,9 +30,24 @@ export function SummaryScreen({
 
   useEffect(() => {
     if (!isRevealed) return;
-    const t = window.setTimeout(() => setConfettiKey(1), 220);
-    return () => window.clearTimeout(t);
+    setModalMusicMode('victory');
+    const confettiTimer = window.setTimeout(() => setConfettiKey(1), 160);
+    const voiceTimer = window.setTimeout(() => {
+      playVoiceClip('victory_1');
+    }, 320);
+    return () => {
+      window.clearTimeout(confettiTimer);
+      window.clearTimeout(voiceTimer);
+    };
   }, [isRevealed]);
+
+  // Cleanly stop victory music and speech when leaving SummaryScreen
+  useEffect(() => {
+    return () => {
+      stopLongSpeech();
+      setModalMusicMode('none');
+    };
+  }, []);
 
   const ranked = [...players].sort((a, b) => b.score - a.score);
   const topScore = ranked[0]?.score ?? 0;
@@ -53,7 +69,25 @@ export function SummaryScreen({
 
   return (
     <div className="h-[100dvh] w-full overflow-hidden board-canvas paper-grain flex flex-col">
-      <ConfettiCanvas activeKey={confettiKey} durationMs={3200} />
+      <ConfettiCanvas activeKey={confettiKey} durationMs={3800} variant="victory" />
+
+      {/* Ambient rotating golden sunburst behind the podium (reduced-motion safe) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 flex items-start justify-center overflow-hidden pt-[48px]"
+      >
+        <div
+          className={`w-[540px] h-[540px] rounded-full opacity-55 shrink-0 ${
+            isRevealed ? 'animate-victory-sunburst-spin' : ''
+          }`}
+          style={{
+            backgroundImage:
+              'repeating-conic-gradient(from 0deg, rgba(245, 199, 79, 0.24) 0deg 14deg, rgba(245, 199, 79, 0) 14deg 30deg)',
+            maskImage: 'radial-gradient(circle, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0) 68%)',
+            WebkitMaskImage: 'radial-gradient(circle, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0) 68%)',
+          }}
+        />
+      </div>
 
       <div className="app-shell flex-1 min-h-0 safe-pt safe-pb flex flex-col gap-2.5 justify-between">
         {/* Header */}
@@ -61,13 +95,17 @@ export function SummaryScreen({
           <p className="text-sm font-bold text-[#453870] tabular-nums">
             {formatRoundsPl(roundsPlayed)} · {formatRollsPl(totalRolls)}
           </p>
-          <h1 className="font-display font-extrabold text-[28px] text-[#263038] leading-tight">
+          <h1 className="font-display font-extrabold text-[30px] text-[#263038] leading-tight drop-shadow-[0_1px_0_rgba(255,255,255,0.85)]">
             Koniec gry!
           </h1>
         </header>
 
-        {/* Podium (cascading 3rd -> 2nd -> 1st) */}
-        <section className="shrink-0 bg-white rounded-3xl border-2 border-[#D2C9E8] border-b-[5px] border-b-[#B9ACD9] px-2.5 pt-3 pb-2.5 shadow-[0_12px_28px_-14px_rgba(69,56,112,0.2)]">
+        {/* Podium (cascading 3rd -> 2nd -> 1st) with celebratory golden glow */}
+        <section
+          className={`shrink-0 bg-white rounded-3xl border-2 border-[#E6BD5A] border-b-[5px] border-b-[#C99B2E] px-2.5 pt-3 pb-2.5 ${
+            isRevealed ? 'animate-victory-card-glow' : 'shadow-[0_12px_28px_-14px_rgba(69,56,112,0.2)]'
+          }`}
+        >
           {ranked.length >= 3 ? (
             <div className="grid grid-cols-3 items-end gap-2">
               {/* 2nd place */}

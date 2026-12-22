@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Bath,
@@ -29,6 +29,9 @@ import {
   Zap,
 } from 'lucide-react';
 import { CatAvatar } from './CatAvatar';
+import { VoiceReplayButton } from './VoiceReplayButton';
+import { playVoiceClip, stopLongSpeech } from '../audio/mascotVoiceEngine';
+import { getSpecialRoundClipId } from '../data/voiceManifest';
 import type {
   ActiveRoundEvent,
   Player,
@@ -167,10 +170,24 @@ export function SpecialRoundOverlay({
   onClose,
 }: SpecialRoundOverlayProps) {
   const [exiting, setExiting] = useState(false);
+  const clipId = getSpecialRoundClipId(event.card.id);
+  const lastAutoPlayedRef = useRef<string | null>(null);
 
   useEffect(() => {
     setExiting(false);
-  }, [event.round, event.card.id, isPreview]);
+    if (stage === 'intro') {
+      lastAutoPlayedRef.current = null;
+    }
+  }, [event.round, event.card.id, isPreview, stage]);
+
+  // Auto-play narration ONLY when Stage 2 story modal opens during live gameplay (never on badge preview)
+  useEffect(() => {
+    if (stage !== 'modal' || isPreview) return;
+    const key = `${event.round}:${clipId}`;
+    if (lastAutoPlayedRef.current === key) return;
+    lastAutoPlayedRef.current = key;
+    playVoiceClip(clipId);
+  }, [stage, isPreview, event.round, clipId]);
 
   if (typeof document === 'undefined') return null;
 
@@ -178,6 +195,7 @@ export function SpecialRoundOverlay({
 
   const handleCloseClick = () => {
     if (exiting) return;
+    stopLongSpeech();
     setExiting(true);
     window.setTimeout(() => {
       onClose();
@@ -343,6 +361,15 @@ export function SpecialRoundOverlay({
               </>
             )}
           </div>
+
+          {/* Top-right replay button (works in both live Stage 2 and badge preview) */}
+          <VoiceReplayButton
+            clipId={clipId}
+            variant={isNegative ? 'dark' : 'light'}
+            size="sm"
+            label="Odsłuchaj rundę specjalną jeszcze raz"
+            className="absolute top-3 right-3 z-20"
+          />
 
           {/* Top emblem / blinking cat eyes */}
           <div className="relative z-10 flex flex-col items-center gap-1.5">

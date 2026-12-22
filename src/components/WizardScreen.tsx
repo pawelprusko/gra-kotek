@@ -10,6 +10,7 @@ import {
   Play,
   Sparkles,
   Trash2,
+  Users,
   X,
 } from 'lucide-react';
 import { CatAvatar } from './CatAvatar';
@@ -250,6 +251,8 @@ function finalizeProfiles(slots: WizardSlot[]): PlayerProfile[] {
 interface WizardScreenProps {
   initialModeId: GameModeId;
   initialCount: number;
+  modeSelectOnly?: boolean;
+  preloadedSquad?: PlayerProfile[];
   savedSquads: SavedSquad[];
   onOpenRules: () => void;
   onCancelToHome: () => void;
@@ -261,6 +264,8 @@ interface WizardScreenProps {
 export function WizardScreen({
   initialModeId,
   initialCount,
+  modeSelectOnly = false,
+  preloadedSquad,
   savedSquads,
   onOpenRules,
   onCancelToHome,
@@ -268,13 +273,33 @@ export function WizardScreen({
   onDeleteSquad,
   onCompleteWizard,
 }: WizardScreenProps) {
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const hasPreloaded = Boolean(modeSelectOnly && preloadedSquad && preloadedSquad.length > 0);
+  const [isQuickModeOnly, setIsQuickModeOnly] = useState<boolean>(hasPreloaded);
+  const [step, setStep] = useState<1 | 2 | 3>(hasPreloaded ? 2 : 1);
   const [navDir, setNavDir] = useState<'fwd' | 'back'>('fwd');
   const [modeId, setModeId] = useState<GameModeId>(initialModeId);
-  const [playerCount, setPlayerCount] = useState<number>(initialCount);
+  const [playerCount, setPlayerCount] = useState<number>(
+    hasPreloaded && preloadedSquad ? Math.min(Math.max(1, preloadedSquad.length), 8) : initialCount
+  );
 
-  // Fresh new game: ALL slots start unconfigured (name="", avatar=null, color=null, isConfigured=false)
-  const [slots, setSlots] = useState<WizardSlot[]>(() => createEmptyWizardSlots(8));
+  // Fresh new game: ALL slots start unconfigured. Preloaded last-squad mode initializes slots ready for optional edit.
+  const [slots, setSlots] = useState<WizardSlot[]>(() => {
+    const fresh = createEmptyWizardSlots(8);
+    if (hasPreloaded && preloadedSquad) {
+      const count = Math.min(Math.max(1, preloadedSquad.length), 8);
+      for (let i = 0; i < count; i += 1) {
+        const p = preloadedSquad[i];
+        fresh[i] = {
+          id: p.id || `p-${i + 1}`,
+          name: p.name.slice(0, MAX_NAME_LENGTH),
+          color: p.color,
+          cat: p.cat,
+          isConfigured: true,
+        };
+      }
+    }
+    return fresh;
+  });
   const [playerIndex, setPlayerIndex] = useState<number>(0);
 
   // Cat bounce animation trigger
@@ -385,7 +410,12 @@ export function WizardScreen({
       stopLongSpeech();
       onCancelToHome();
     } else if (step === 2) {
-      setStep(1);
+      if (isQuickModeOnly) {
+        stopLongSpeech();
+        onCancelToHome();
+      } else {
+        setStep(1);
+      }
     } else {
       if (playerIndex > 0) {
         setPlayerIndex(playerIndex - 1);
@@ -485,7 +515,7 @@ export function WizardScreen({
           </button>
 
           <span className="text-sm font-extrabold text-[#453870] tabular-nums whitespace-nowrap">
-            Krok {step} z 3
+            {isQuickModeOnly ? 'Wybór trybu' : `Krok ${step} z 3`}
           </span>
 
           <button
@@ -501,17 +531,19 @@ export function WizardScreen({
           </button>
         </header>
 
-        {/* Step progress bars */}
-        <div className="shrink-0 grid grid-cols-3 gap-1.5" aria-hidden="true">
-          {[1, 2, 3].map((s) => (
-            <div
-              key={s}
-              className={`h-1.5 rounded-full transition-colors ${
-                s <= step ? 'bg-[#6B5AA6]' : 'bg-[#D9D1EB]'
-              }`}
-            />
-          ))}
-        </div>
+        {/* Step progress bars (hidden in quick last-squad mode select) */}
+        {!isQuickModeOnly && (
+          <div className="shrink-0 grid grid-cols-3 gap-1.5" aria-hidden="true">
+            {[1, 2, 3].map((s) => (
+              <div
+                key={s}
+                className={`h-1.5 rounded-full transition-colors ${
+                  s <= step ? 'bg-[#6B5AA6]' : 'bg-[#D9D1EB]'
+                }`}
+              />
+            ))}
+          </div>
+        )}
 
         {/* STEP 1: Ile osób gra? */}
         {step === 1 && (
@@ -729,20 +761,83 @@ export function WizardScreen({
           </main>
         )}
 
-        {/* STEP 2: Ile rund? */}
+        {/* STEP 2: Ile rund? (also used as modified mode-select view for "Zagraj ostatnią grupą") */}
         {step === 2 && (
           <main
             className={`flex-1 min-h-0 flex flex-col justify-between gap-3 w-full ${
               navDir === 'fwd' ? 'animate-slide-fade-fwd' : 'animate-slide-fade-back'
             }`}
           >
+            {/* Highlighted active squad summary card when arriving from "Zagraj ostatnią grupą" */}
+            {isQuickModeOnly && preloadedSquad && preloadedSquad.length > 0 && (
+              <section
+                aria-label="Ostatnia grupa"
+                className="shrink-0 rounded-3xl bg-[#F2EEF9] border-2 border-[#6B5AA6]/55 border-b-[4px] border-b-[#4F4085]/55 px-3.5 py-2.5 shadow-[0_8px_20px_-14px_rgba(69,56,112,0.3)] flex flex-col gap-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="w-6 h-6 rounded-full bg-[#6B5AA6] text-white flex items-center justify-center shrink-0">
+                      <Users className="w-3.5 h-3.5" aria-hidden="true" />
+                    </span>
+                    <span className="text-sm font-extrabold text-[#453870] leading-none whitespace-nowrap">
+                      Ostatnia grupa
+                    </span>
+                    <span className="text-xs font-bold text-[#6B5AA6] tabular-nums leading-none whitespace-nowrap">
+                      · {formatPlayersPl(playerCount)}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      setIsQuickModeOnly(false);
+                      setNavDir('fwd');
+                      setPlayerIndex(0);
+                      setStep(3);
+                    }}
+                    className="text-xs font-extrabold text-[#453870] hover:text-[#263038] underline decoration-[#6B5AA6]/50 underline-offset-2 px-1.5 py-1 rounded-lg cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B5AA6]"
+                  >
+                    Zmień grupę
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {preloadedSquad.slice(0, playerCount).map((p) => {
+                    const pal = ACCENT_PALETTES[p.color];
+                    return (
+                      <div
+                        key={p.id}
+                        style={{
+                          backgroundColor: pal.soft,
+                          borderColor: pal.border,
+                        }}
+                        className="pl-1 pr-2.5 py-0.5 rounded-full border-[1.5px] flex items-center gap-1.5 max-w-full"
+                      >
+                        <CatAvatar
+                          style={p.cat}
+                          color={p.color}
+                          className="w-6 h-6 shrink-0"
+                        />
+                        <span
+                          style={{ color: pal.text }}
+                          className="text-xs font-extrabold leading-none whitespace-nowrap truncate max-w-[96px]"
+                        >
+                          {p.name}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
             <div className="shrink-0 text-center pt-1">
               <h1 className="font-display font-extrabold text-[28px] text-[#263038] leading-tight">
-                Ile rund?
+                {isQuickModeOnly ? 'Wybierz długość gry' : 'Ile rund?'}
               </h1>
             </div>
 
-            <div className="flex-1 min-h-0 grid grid-cols-2 grid-rows-2 gap-3 content-center py-4 max-h-[380px] my-auto">
+            <div className="flex-1 min-h-0 grid grid-cols-2 grid-rows-2 gap-3 content-center py-2 max-h-[360px] my-auto">
               {GAME_MODES.map((m) => {
                 const isSelected = modeId === m.id;
                 const mins = estimateMinutes(m.rounds, playerCount);
@@ -754,7 +849,7 @@ export function WizardScreen({
                       playClick();
                       setModeId(m.id);
                     }}
-                    className={`rounded-3xl token-btn p-4 flex flex-col items-center justify-center gap-2 text-center cursor-pointer h-full min-h-[148px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B5AA6] ${
+                    className={`rounded-3xl token-btn p-4 flex flex-col items-center justify-center gap-2 text-center cursor-pointer h-full min-h-[140px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B5AA6] ${
                       isSelected
                         ? 'bg-[#EAE4F8] border-[#6B5AA6] border-b-[#4F4085] shadow-[0_8px_18px_-10px_rgba(107,90,166,0.45)]'
                         : 'bg-white border-[#D6CEE8] border-b-[#BDB2D8] hover:bg-[#FAF8FD]'
@@ -779,21 +874,36 @@ export function WizardScreen({
               })}
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                playClick();
-                setNavDir('fwd');
-                // Highlight first free avatar & color ONLY for Gracz 1; keep 2..N strictly empty skeletons
-                setSlots((prev) => ensureActiveSlotHighlight(prev, playerCount, 0));
-                setPlayerIndex(0);
-                setStep(3);
-              }}
-              className="shrink-0 w-full h-14 rounded-2xl token-btn token-primary font-display font-extrabold text-xl flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <span>Dalej: Gracze</span>
-              <ArrowRight className="w-5 h-5" />
-            </button>
+            {isQuickModeOnly && preloadedSquad ? (
+              <button
+                type="button"
+                onClick={() => {
+                  playCatSelect();
+                  stopLongSpeech();
+                  onCompleteWizard(modeId, preloadedSquad.slice(0, playerCount));
+                }}
+                className="shrink-0 w-full h-14 rounded-2xl token-btn token-primary font-display font-extrabold text-xl flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Play className="w-5 h-5 fill-current" />
+                <span>Zaczynamy!</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  playClick();
+                  setNavDir('fwd');
+                  // Highlight first free avatar & color ONLY for Gracz 1; keep 2..N strictly empty skeletons
+                  setSlots((prev) => ensureActiveSlotHighlight(prev, playerCount, 0));
+                  setPlayerIndex(0);
+                  setStep(3);
+                }}
+                className="shrink-0 w-full h-14 rounded-2xl token-btn token-primary font-display font-extrabold text-xl flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <span>Dalej: Gracze</span>
+                <ArrowRight className="w-5 h-5" />
+              </button>
+            )}
           </main>
         )}
 
@@ -1136,7 +1246,7 @@ export function WizardScreen({
                         }`}
                       >
                         <span
-                          style={{ backgroundColor: pal.swatch, color: pal.buttonText }}
+                          style={{ backgroundColor: pal.swatch, color: pal.swatchText }}
                           className="w-5 h-5 rounded-full flex items-center justify-center shrink-0"
                         >
                           {isTaken ? (
@@ -1146,7 +1256,7 @@ export function WizardScreen({
                           )}
                         </span>
                         <span
-                          style={{ color: isPicked && !isTaken ? pal.text : '#263038' }}
+                          style={{ color: '#1E293B' }}
                           className="text-[11px] font-bold leading-none truncate max-w-full px-0.5"
                         >
                           {pal.shortLabel}

@@ -84,6 +84,7 @@ export default function App() {
   const [hasEnteredApp, setHasEnteredApp] = useState(false);
   const [showRules, setShowRules] = useState(false);
   const [screen, setScreen] = useState<AppScreen>('HOME');
+  const [wizardStartMode, setWizardStartMode] = useState<'full' | 'lastSquadMode'>('full');
   const [homeSlideBack, setHomeSlideBack] = useState(false);
 
   const {
@@ -234,7 +235,6 @@ export default function App() {
     if (screen === 'PLAYING') {
       setMusicMood('game');
     } else if (screen === 'SUMMARY') {
-      setModalMusicMode('none');
       setMusicMood('summary');
     } else {
       setModalMusicMode('none');
@@ -806,6 +806,7 @@ export default function App() {
     } else {
       runPawTransition(() => {
         setHomeSlideBack(false);
+        setWizardStartMode('full');
         setScreen('WIZARD');
       });
     }
@@ -835,10 +836,16 @@ export default function App() {
             }}
             onQuickStartLastSquad={() => {
               if (lastSquad) {
-                startNewMatch(lastSquad.modeId, lastSquad.players);
+                unlockAudio();
+                runPawTransition(() => {
+                  setHomeSlideBack(false);
+                  setWizardStartMode('lastSquadMode');
+                  setScreen('WIZARD');
+                });
               } else {
                 runPawTransition(() => {
                   setHomeSlideBack(false);
+                  setWizardStartMode('full');
                   setScreen('WIZARD');
                 });
               }
@@ -846,6 +853,7 @@ export default function App() {
             onStartNewWizard={() => {
               runPawTransition(() => {
                 setHomeSlideBack(false);
+                setWizardStartMode('full');
                 setScreen('WIZARD');
               });
             }}
@@ -856,15 +864,21 @@ export default function App() {
           <WizardScreen
             initialModeId={lastSquad?.modeId ?? 'quick'}
             initialCount={lastSquad?.players.length ?? 2}
+            modeSelectOnly={wizardStartMode === 'lastSquadMode' && Boolean(lastSquad)}
+            preloadedSquad={lastSquad?.players}
             savedSquads={savedSquads}
             onOpenRules={() => setShowRules(true)}
             onCancelToHome={() => {
+              setWizardStartMode('full');
               setHomeSlideBack(true);
               setScreen('HOME');
             }}
             onSaveSquad={handleSaveSquad}
             onDeleteSquad={handleDeleteSquad}
-            onCompleteWizard={(modeId, chosenProfiles) => startNewMatch(modeId, chosenProfiles)}
+            onCompleteWizard={(modeId, chosenProfiles) => {
+              setWizardStartMode('full');
+              startNewMatch(modeId, chosenProfiles);
+            }}
           />
         )}
 
@@ -947,8 +961,10 @@ export default function App() {
             isRevealed={!isTransitioning}
             onPlayAgain={handlePlayAgainSameSquad}
             onNewGame={() => {
+              setModalMusicMode('none');
               runPawTransition(() => {
                 setHomeSlideBack(false);
+                setWizardStartMode('full');
                 setScreen('WIZARD');
               });
             }}

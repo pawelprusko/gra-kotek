@@ -9,7 +9,7 @@ import {
 interface VoiceReplayButtonProps {
   clipId: string;
   label?: string;
-  variant?: 'light' | 'dark' | 'warm' | 'sage';
+  variant?: 'light' | 'dark' | 'warm' | 'sage' | 'gold';
   size?: 'sm' | 'md';
   className?: string;
 }
@@ -23,6 +23,8 @@ const VARIANT_CLASSES: Record<NonNullable<VoiceReplayButtonProps['variant']>, st
     'bg-white hover:bg-[#FFF9F4] border-[#F0C4A6] border-b-[#D49770] text-[#8E4417]',
   sage:
     'bg-white hover:bg-[#F2FBF6] border-[#A9D8C1] border-b-[#77B899] text-[#1E5A40]',
+  gold:
+    'bg-white hover:bg-[#FFF8E6] border-[#E6BD5A] border-b-[#C99B2E] text-[#6E4500]',
 };
 
 /** Small reusable speaker replay icon button ready for voiced popups in future batches. */

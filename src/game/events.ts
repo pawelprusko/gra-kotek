@@ -94,6 +94,13 @@ export const LARGE_STORIES: SurpriseStory[] = [
   { id: 's36', title: 'Koci bonus', text: 'Uczta w ogrodzie dla całej grupy!', tier: 'large', effect: { kind: 'all', pointsEach: 1 }, badgeText: '+1 pkt dla wszystkich' },
 ];
 
+const EXCLUDED_BONUS_IDS = new Set<string>(['s34', 's35', 's36']);
+
+// Active draw pool keeps s01–s33 only; s34–s36 stay in LARGE_STORIES for audio/manifest compatibility.
+export const ACTIVE_LARGE_STORIES: SurpriseStory[] = LARGE_STORIES.filter(
+  (s) => !EXCLUDED_BONUS_IDS.has(s.id)
+);
+
 function shuffleFisherYates<T>(arr: readonly T[]): T[] {
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i -= 1) {
@@ -111,7 +118,7 @@ const RECENT_LIMITS = {
     Math.round(CONSOLATION_STORIES.length * 0.35)
   ), // 2 of 6
   medium: Math.min(MEDIUM_STORIES.length - 2, Math.round(MEDIUM_STORIES.length * 0.35)), // 3 of 8
-  large: Math.min(LARGE_STORIES.length - 2, Math.round(LARGE_STORIES.length * 0.35)), // 2 of 6
+  large: Math.min(ACTIVE_LARGE_STORIES.length - 2, Math.round(ACTIVE_LARGE_STORIES.length * 0.35)), // 1 of 3
 };
 
 // Balanced pacing & fairness constants
@@ -180,7 +187,7 @@ function getOrInitPersistentDecks(): PersistentEventDecks {
     ),
     large: sanitizeDeck(
       saved?.large,
-      LARGE_STORIES.map((s) => s.id),
+      ACTIVE_LARGE_STORIES.map((s) => s.id),
       RECENT_LIMITS.large
     ),
   };
@@ -559,21 +566,16 @@ export function maybeDrawSurprise(
     };
   }
 
-  // In solo mode, exclude group stories #35 (s35) and #36 (s36) without losing them from persistent deck
-  const allLargeIds = LARGE_STORIES.map((s) => s.id);
-  const allowedLarge =
-    opts.playerCount <= 1
-      ? LARGE_STORIES.filter((s) => s.effect.kind !== 'all')
-      : LARGE_STORIES;
-  const allowedIds = allowedLarge.map((s) => s.id);
+  // Draw only from active large stories (s31–s33); s34–s36 are excluded from the active pool
+  const allLargeIds = ACTIVE_LARGE_STORIES.map((s) => s.id);
 
   const { id, nextBag } = drawFromPersistentDeck(
     'large',
     allLargeIds,
-    allowedIds,
+    allLargeIds,
     RECENT_LIMITS.large
   );
-  const story = allowedLarge.find((s) => s.id === id) ?? allowedLarge[0];
+  const story = ACTIVE_LARGE_STORIES.find((s) => s.id === id) ?? ACTIVE_LARGE_STORIES[0];
   return {
     story,
     nextState: {
