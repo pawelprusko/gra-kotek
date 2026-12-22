@@ -100,6 +100,7 @@ export interface AudioPrefs {
 export interface LastSquadData {
   players: PlayerProfile[];
   modeId: GameModeId;
+  lastStartingPlayerIndex?: number;
 }
 
 export function loadAudioPrefs(): AudioPrefs {
@@ -152,16 +153,43 @@ export function loadActiveMatch(): ActiveMatchState | null {
             ? es.turnsSinceLastTask
             : typeof es?.turnsSinceChallenge === 'number'
             ? es.turnsSinceChallenge
-            : 0;
+            : 2;
+        const turnsSinceLastBonus =
+          typeof es?.turnsSinceLastBonus === 'number' ? es.turnsSinceLastBonus : 1;
+        const eligibleTurnsSinceLastTask =
+          typeof es?.eligibleTurnsSinceLastTask === 'number'
+            ? es.eligibleTurnsSinceLastTask
+            : Math.max(0, turnsSinceLastTask - 2);
+        const hydratePerPlayer = (
+          existing: Record<string, number> | undefined,
+          fallbackValue: number
+        ): Record<string, number> => {
+          const out: Record<string, number> =
+            existing && typeof existing === 'object' ? { ...existing } : {};
+          for (const p of migratedPlayers) {
+            if (typeof out[p.id] !== 'number') {
+              out[p.id] = fallbackValue;
+            }
+          }
+          return out;
+        };
         return {
           ...es,
-          turnsSinceLastBonus:
-            typeof es?.turnsSinceLastBonus === 'number' ? es.turnsSinceLastBonus : 0,
+          turnsSinceLastBonus,
           turnsSinceLastTask,
-          eligibleTurnsSinceLastTask:
-            typeof es?.eligibleTurnsSinceLastTask === 'number'
-              ? es.eligibleTurnsSinceLastTask
-              : Math.max(0, turnsSinceLastTask - 2),
+          eligibleTurnsSinceLastTask,
+          turnsSinceLastBonusByPlayer: hydratePerPlayer(
+            es?.turnsSinceLastBonusByPlayer,
+            turnsSinceLastBonus
+          ),
+          turnsSinceLastTaskByPlayer: hydratePerPlayer(
+            es?.turnsSinceLastTaskByPlayer,
+            turnsSinceLastTask
+          ),
+          eligibleTurnsSinceLastTaskByPlayer: hydratePerPlayer(
+            es?.eligibleTurnsSinceLastTaskByPlayer,
+            eligibleTurnsSinceLastTask
+          ),
           hadTaskThisTurn: Boolean(es?.hadTaskThisTurn),
           bonusCountByPlayer:
             es?.bonusCountByPlayer && typeof es.bonusCountByPlayer === 'object'
@@ -174,9 +202,19 @@ export function loadActiveMatch(): ActiveMatchState | null {
         };
       };
 
+      const rawStart = parsed.startingPlayerIndex;
+      const startingPlayerIndex =
+        typeof rawStart === 'number' &&
+        Number.isInteger(rawStart) &&
+        rawStart >= 0 &&
+        rawStart < migratedPlayers.length
+          ? rawStart
+          : 0;
+
       return {
         ...parsed,
         players: migratedPlayers,
+        startingPlayerIndex,
         eventState: normalizeEventState(parsed.eventState),
         triggeredSpecialRounds: Array.isArray(parsed.triggeredSpecialRounds)
           ? parsed.triggeredSpecialRounds.filter((n): n is number => typeof n === 'number')
@@ -228,9 +266,19 @@ export function loadLastSquad(): LastSquadData | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as LastSquadData;
     if (Array.isArray(parsed.players) && parsed.players.length >= 1 && parsed.players.length <= 8) {
+      const normalizedPlayers = normalizeProfiles(parsed.players);
+      const rawStart = parsed.lastStartingPlayerIndex;
+      const lastStartingPlayerIndex =
+        typeof rawStart === 'number' &&
+        Number.isInteger(rawStart) &&
+        rawStart >= 0 &&
+        rawStart < normalizedPlayers.length
+          ? rawStart
+          : undefined;
       return {
         ...parsed,
-        players: normalizeProfiles(parsed.players),
+        players: normalizedPlayers,
+        ...(lastStartingPlayerIndex !== undefined ? { lastStartingPlayerIndex } : {}),
       };
     }
   } catch {

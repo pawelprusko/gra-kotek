@@ -12,6 +12,8 @@ import {
   MAX_CONCURRENT,
   randomBetween,
   randomIntBetween,
+  RETRY_DELAY_MAX_MS,
+  RETRY_DELAY_MIN_MS,
   type AmbientItemConfig,
   type AmbientItemId,
   type AmbientZone,
@@ -64,6 +66,7 @@ export function AmbientLifeLayer({
   const spawnTimerRef = useRef<number | null>(null);
   const endTimerRef = useRef<number | null>(null);
   const fadeTimerRef = useRef<number | null>(null);
+  const pendingRetryRef = useRef(false);
   const activeRef = useRef<ActiveAmbientInstance | null>(null);
   activeRef.current = active;
 
@@ -103,19 +106,23 @@ export function AmbientLifeLayer({
     });
   }, []);
 
-  const scheduleNextSpawn = useCallback((isFirst: boolean) => {
+  const scheduleNextSpawn = useCallback((mode: 'first' | 'interval' | 'retry') => {
     clearTimer(spawnTimerRef);
-    const delay = isFirst
-      ? randomIntBetween(FIRST_DELAY_MIN_MS, FIRST_DELAY_MAX_MS)
-      : randomIntBetween(INTERVAL_MIN_MS, INTERVAL_MAX_MS);
+    const delay =
+      mode === 'first'
+        ? randomIntBetween(FIRST_DELAY_MIN_MS, FIRST_DELAY_MAX_MS)
+        : mode === 'retry'
+        ? randomIntBetween(RETRY_DELAY_MIN_MS, RETRY_DELAY_MAX_MS)
+        : randomIntBetween(INTERVAL_MIN_MS, INTERVAL_MAX_MS);
 
     spawnTimerRef.current = window.setTimeout(() => {
       spawnTimerRef.current = null;
       if (isBlockedRef.current || activeRef.current) {
-        // Retry softly once blocking condition clears
-        scheduleNextSpawn(false);
+        // Mark retry so we re-fire 2–4s after the blocking condition clears instead of resetting 12–22s
+        pendingRetryRef.current = true;
         return;
       }
+      pendingRetryRef.current = false;
       spawnItem();
     }, delay);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -128,8 +135,10 @@ export function AmbientLifeLayer({
         : queueRef.current.next();
       if (!item) return false;
 
+      clearTimer(spawnTimerRef);
       clearTimer(endTimerRef);
       clearTimer(fadeTimerRef);
+      pendingRetryRef.current = false;
 
       const zone = item.zones[Math.floor(Math.random() * item.zones.length)];
       const durationMs = randomIntBetween(item.durationMinMs, item.durationMaxMs);
@@ -155,7 +164,12 @@ export function AmbientLifeLayer({
       endTimerRef.current = window.setTimeout(() => {
         endTimerRef.current = null;
         setActive((prev) => (prev && prev.key === instance.key ? null : prev));
-        scheduleNextSpawn(false);
+        if (isBlockedRef.current) {
+          pendingRetryRef.current = true;
+        } else {
+          pendingRetryRef.current = false;
+          scheduleNextSpawn('interval');
+        }
       }, durationMs + 140);
 
       return true;
@@ -166,34 +180,48 @@ export function AmbientLifeLayer({
   // Start initial ambient schedule on mount; clean up everything on unmount
   useEffect(() => {
     if (reducedMotion) {
+      pendingRetryRef.current = false;
       setActive(null);
       clearTimer(spawnTimerRef);
       clearTimer(endTimerRef);
       clearTimer(fadeTimerRef);
       return;
     }
-    scheduleNextSpawn(true);
+    scheduleNextSpawn('first');
     return () => {
+      pendingRetryRef.current = false;
       clearTimer(spawnTimerRef);
       clearTimer(endTimerRef);
       clearTimer(fadeTimerRef);
     };
   }, [reducedMotion, scheduleNextSpawn]);
 
-  // Smoothly fade out (~200ms) any active object when blocked by modal/confetti/TTS/hidden tab
+  // Smoothly fade out (~200ms) any active object when blocked, and retry softly (2–4s) once blocking clears
   useEffect(() => {
-    if (!isBlocked) return;
-    const current = activeRef.current;
-    if (!current || current.fadingOut) return;
+    if (reducedMotion) return;
 
-    clearTimer(endTimerRef);
-    setActive((prev) => (prev ? { ...prev, fadingOut: true } : null));
-    fadeTimerRef.current = window.setTimeout(() => {
-      fadeTimerRef.current = null;
-      setActive(null);
-      scheduleNextSpawn(false);
-    }, FADE_OUT_MS);
-  }, [isBlocked, scheduleNextSpawn]);
+    if (isBlocked) {
+      const current = activeRef.current;
+      if (!current || current.fadingOut) return;
+
+      clearTimer(endTimerRef);
+      clearTimer(spawnTimerRef);
+      pendingRetryRef.current = true;
+      setActive((prev) => (prev ? { ...prev, fadingOut: true } : null));
+      fadeTimerRef.current = window.setTimeout(() => {
+        fadeTimerRef.current = null;
+        setActive(null);
+      }, FADE_OUT_MS);
+      return;
+    }
+
+    if (pendingRetryRef.current) {
+      pendingRetryRef.current = false;
+      scheduleNextSpawn('retry');
+    } else if (!activeRef.current && spawnTimerRef.current === null) {
+      scheduleNextSpawn('interval');
+    }
+  }, [isBlocked, reducedMotion, scheduleNextSpawn]);
 
   // Dev-only manual preview hook (never adds visible UI buttons)
   useEffect(() => {

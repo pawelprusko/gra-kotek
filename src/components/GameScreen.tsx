@@ -55,6 +55,7 @@ import {
 interface GameScreenProps {
   players: Player[];
   currentPlayerIndex: number;
+  startingPlayerIndex?: number;
   round: number;
   totalRounds: number;
   leaderIds: string[];
@@ -92,6 +93,7 @@ interface GameScreenProps {
   /** Signals App that a queued turn-change overlay may run now that the final-round toast or normal ribbon finished */
   onFinalBannerStateChange?: (active: boolean) => void;
   onNormalRibbonStateChange?: (active: boolean) => void;
+  isRulesOpen?: boolean;
 }
 
 interface ScoreFlash {
@@ -387,6 +389,7 @@ function FinalRoundToastArtwork({ stage }: { stage: 1 | 2 | 3 }) {
 export function GameScreen({
   players,
   currentPlayerIndex,
+  startingPlayerIndex = 0,
   round,
   totalRounds,
   leaderIds,
@@ -418,6 +421,7 @@ export function GameScreen({
   onRound1RibbonConsumed,
   onFinalBannerStateChange,
   onNormalRibbonStateChange,
+  isRulesOpen = false,
 }: GameScreenProps) {
   const [showTwoPairs, setShowTwoPairs] = useState(false);
   const [showPauseModal, setShowPauseModal] = useState(false);
@@ -662,12 +666,12 @@ export function GameScreen({
   useEffect(() => {
     if (!isRevealed) return;
     if (!showRound1Ribbon) return;
-    if (round !== 1 || currentPlayerIndex !== 0) return;
+    if (round !== 1 || currentPlayerIndex !== startingPlayerIndex) return;
 
     onRound1RibbonConsumedRef.current?.();
     lastNormalRoundRef.current = 1;
     triggerRoundRibbon(1);
-  }, [isRevealed, showRound1Ribbon, round, currentPlayerIndex]);
+  }, [isRevealed, showRound1Ribbon, round, currentPlayerIndex, startingPlayerIndex]);
 
   // Trigger light horizontal ribbon + subtle chime at start of normal rounds (non-special, non-final, round >= 2)
   useEffect(() => {
@@ -676,18 +680,18 @@ export function GameScreen({
     const prevRound = lastNormalRoundRef.current;
     lastNormalRoundRef.current = round;
     if (round <= prevRound) return;
-    if (currentPlayerIndex !== 0) return;
+    if (currentPlayerIndex !== startingPlayerIndex) return;
     if (finalStage > 0) return;
     if (specialRoundPending || (activeRoundEvent && activeRoundEvent.round === round)) return;
 
     triggerRoundRibbon(round);
-  }, [isRevealed, round, currentPlayerIndex, finalStage, specialRoundPending, activeRoundEvent]);
+  }, [isRevealed, round, currentPlayerIndex, startingPlayerIndex, finalStage, specialRoundPending, activeRoundEvent]);
 
   // Trigger large animated toast + alert fanfare ONCE at the start of each final round (~2700ms, voice-synced up to 3600ms)
   useEffect(() => {
     if (!isRevealed) return;
     if (finalStage === 0) return;
-    if (currentPlayerIndex !== 0) return;
+    if (currentPlayerIndex !== startingPlayerIndex) return;
     if (lastAnnouncedRoundRef.current === round) return;
     // Skip final toast & round_left_* voice when a Special Round falls on one of the final 3 rounds
     if (specialRoundPending || (activeRoundEvent && activeRoundEvent.round === round)) {
@@ -727,7 +731,7 @@ export function GameScreen({
     };
 
     bannerHoldTimerRef.current = window.setTimeout(checkFinish, minHoldMs);
-  }, [isRevealed, finalStage, round, currentPlayerIndex]);
+  }, [isRevealed, finalStage, round, currentPlayerIndex, startingPlayerIndex]);
 
   // Measure crown anchor coords after layout so we always have accurate launch/landing coordinates
   useLayoutEffect(() => {
@@ -1024,7 +1028,7 @@ export function GameScreen({
     });
 
     const isLastRollOfGame =
-      currentPlayerIndex === players.length - 1 && round >= totalRounds;
+      (currentPlayerIndex + 1) % players.length === startingPlayerIndex && round >= totalRounds;
     const delay = result.isJackpot ? 1450 : 720;
     if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => {
@@ -1252,7 +1256,10 @@ export function GameScreen({
       <AmbientLifeLayer
         packId="koci-dom"
         paused={Boolean(
-          showTwoPairs ||
+          !isRevealed ||
+            isRulesOpen ||
+            showTwoPairs ||
+            pendingChallenge ||
             isChallengeVisible ||
             pendingSurprise ||
             showPauseModal ||
@@ -1264,7 +1271,9 @@ export function GameScreen({
             normalRibbon ||
             finalBanner ||
             isConfettiActive ||
-            comboBurst
+            comboBurst ||
+            feedback ||
+            multiScoreFlashes.length > 0
         )}
       />
 

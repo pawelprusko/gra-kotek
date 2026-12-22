@@ -1,7 +1,9 @@
-export const FIRST_DELAY_MIN_MS = 6000;
-export const FIRST_DELAY_MAX_MS = 12000;
-export const INTERVAL_MIN_MS = 20000;
-export const INTERVAL_MAX_MS = 35000;
+export const FIRST_DELAY_MIN_MS = 4000;
+export const FIRST_DELAY_MAX_MS = 6000;
+export const INTERVAL_MIN_MS = 12000;
+export const INTERVAL_MAX_MS = 22000;
+export const RETRY_DELAY_MIN_MS = 2000;
+export const RETRY_DELAY_MAX_MS = 4000;
 export const MAX_CONCURRENT = 1;
 export const FADE_OUT_MS = 200;
 

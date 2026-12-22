@@ -280,6 +280,9 @@ export interface EventBagState {
   turnsSinceLastBonus: number;
   turnsSinceLastTask: number;
   eligibleTurnsSinceLastTask: number;
+  turnsSinceLastBonusByPlayer?: Record<string, number>;
+  turnsSinceLastTaskByPlayer?: Record<string, number>;
+  eligibleTurnsSinceLastTaskByPlayer?: Record<string, number>;
   hadTaskThisTurn: boolean;
   bonusCountByPlayer: Record<string, number>;
   taskCountByPlayer: Record<string, number>;
@@ -376,6 +379,7 @@ export interface ActiveMatchState {
   totalRounds: number;
   players: Player[];
   currentPlayerIndex: number;
+  startingPlayerIndex?: number;
   round: number;
   history: TurnSnapshot[];
   eventState: EventBagState;

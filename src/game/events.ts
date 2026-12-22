@@ -238,16 +238,27 @@ function drawFromPersistentDeck(
   return { id, nextBag: [...bag] };
 }
 
-export function createInitialEventState(): EventBagState {
+export function createInitialEventState(playerIds: readonly string[] = []): EventBagState {
   const decks = getOrInitPersistentDecks();
+  const turnsSinceLastBonusByPlayer: Record<string, number> = {};
+  const turnsSinceLastTaskByPlayer: Record<string, number> = {};
+  const eligibleTurnsSinceLastTaskByPlayer: Record<string, number> = {};
+  for (const id of playerIds) {
+    turnsSinceLastBonusByPlayer[id] = BONUS_COOLDOWN_TURNS;
+    turnsSinceLastTaskByPlayer[id] = TASK_COOLDOWN_TURNS;
+    eligibleTurnsSinceLastTaskByPlayer[id] = 0;
+  }
   return {
     challengeBag: [...decks.challenges.bag],
     challengeLastPlayerId: null,
     challengeGlobalCooldown: false,
-    turnsSinceChallenge: 0,
-    turnsSinceLastBonus: 0,
-    turnsSinceLastTask: 0,
+    turnsSinceChallenge: TASK_COOLDOWN_TURNS,
+    turnsSinceLastBonus: BONUS_COOLDOWN_TURNS,
+    turnsSinceLastTask: TASK_COOLDOWN_TURNS,
     eligibleTurnsSinceLastTask: 0,
+    turnsSinceLastBonusByPlayer,
+    turnsSinceLastTaskByPlayer,
+    eligibleTurnsSinceLastTaskByPlayer,
     hadTaskThisTurn: false,
     bonusCountByPlayer: {},
     taskCountByPlayer: {},
@@ -258,40 +269,50 @@ export function createInitialEventState(): EventBagState {
   };
 }
 
-function getSafeTaskCounter(state: EventBagState): number {
-  return typeof state.turnsSinceLastTask === 'number'
-    ? state.turnsSinceLastTask
-    : typeof state.turnsSinceChallenge === 'number'
-    ? state.turnsSinceChallenge
-    : 0;
+function getSafeRecord(rec: Record<string, number> | undefined): Record<string, number> {
+  return rec && typeof rec === 'object' ? rec : {};
 }
 
-function getSafeEligibleTaskCounter(state: EventBagState): number {
-  return typeof state.eligibleTurnsSinceLastTask === 'number'
-    ? state.eligibleTurnsSinceLastTask
-    : Math.max(0, getSafeTaskCounter(state) - TASK_COOLDOWN_TURNS);
+function getSafePlayerTaskCounter(state: EventBagState, playerId: string): number {
+  const map = state.turnsSinceLastTaskByPlayer;
+  if (map && typeof map === 'object' && typeof map[playerId] === 'number') {
+    return map[playerId];
+  }
+  if (typeof state.turnsSinceLastTask === 'number') return state.turnsSinceLastTask;
+  if (typeof state.turnsSinceChallenge === 'number') return state.turnsSinceChallenge;
+  return TASK_COOLDOWN_TURNS;
 }
 
-function getSafeBonusCounter(state: EventBagState): number {
-  return typeof state.turnsSinceLastBonus === 'number' ? state.turnsSinceLastBonus : 0;
+function getSafePlayerEligibleTaskCounter(state: EventBagState, playerId: string): number {
+  const map = state.eligibleTurnsSinceLastTaskByPlayer;
+  if (map && typeof map === 'object' && typeof map[playerId] === 'number') {
+    return map[playerId];
+  }
+  if (typeof state.eligibleTurnsSinceLastTask === 'number') return state.eligibleTurnsSinceLastTask;
+  return 0;
+}
+
+function getSafePlayerBonusCounter(state: EventBagState, playerId: string): number {
+  const map = state.turnsSinceLastBonusByPlayer;
+  if (map && typeof map === 'object' && typeof map[playerId] === 'number') {
+    return map[playerId];
+  }
+  if (typeof state.turnsSinceLastBonus === 'number') return state.turnsSinceLastBonus;
+  return BONUS_COOLDOWN_TURNS;
 }
 
 function getSafeBonusCounts(state: EventBagState): Record<string, number> {
-  return state.bonusCountByPlayer && typeof state.bonusCountByPlayer === 'object'
-    ? state.bonusCountByPlayer
-    : {};
+  return getSafeRecord(state.bonusCountByPlayer);
 }
 
 function getSafeTaskCounts(state: EventBagState): Record<string, number> {
-  return state.taskCountByPlayer && typeof state.taskCountByPlayer === 'object'
-    ? state.taskCountByPlayer
-    : {};
+  return getSafeRecord(state.taskCountByPlayer);
 }
 
 export function maybeDrawChallenge(
   state: EventBagState,
   playerId: string,
-  playerCount: number,
+  _playerCount: number,
   opts?: {
     isSpecialRoundStart?: boolean;
     currentRound?: number;
@@ -300,11 +321,13 @@ export function maybeDrawChallenge(
     allPlayerIds?: string[];
   }
 ): { challenge: ChallengeCard | null; nextState: EventBagState } {
-  const turnsSinceLastTask = getSafeTaskCounter(state);
-  const eligibleTurnsSinceLastTask = getSafeEligibleTaskCounter(state);
+  const turnsSinceLastTask = getSafePlayerTaskCounter(state, playerId);
+  const eligibleTurnsSinceLastTask = getSafePlayerEligibleTaskCounter(state, playerId);
+  const taskCooldownMap = getSafeRecord(state.turnsSinceLastTaskByPlayer);
+  const eligibleTaskMap = getSafeRecord(state.eligibleTurnsSinceLastTaskByPlayer);
   const taskCounts = getSafeTaskCounts(state);
   const bonusCounts = getSafeBonusCounts(state);
-  const turnsSinceLastBonus = getSafeBonusCounter(state);
+  const turnsSinceLastBonus = getSafePlayerBonusCounter(state, playerId);
 
   // Skip task on Turn 1 of a Special Round so two major modals never stack back-to-back
   if (opts?.isSpecialRoundStart) {
@@ -313,12 +336,14 @@ export function maybeDrawChallenge(
       challenge: null,
       nextState: {
         ...state,
-        turnsSinceLastTask: nextTurns,
-        turnsSinceChallenge: nextTurns,
-        eligibleTurnsSinceLastTask,
+        turnsSinceLastTaskByPlayer: { ...taskCooldownMap, [playerId]: nextTurns },
+        eligibleTurnsSinceLastTaskByPlayer: {
+          ...eligibleTaskMap,
+          [playerId]: eligibleTurnsSinceLastTask,
+        },
         hadTaskThisTurn: false,
         taskCountByPlayer: taskCounts,
-        challengeGlobalCooldown: nextTurns < TASK_COOLDOWN_TURNS,
+        challengeGlobalCooldown: false,
       },
     };
   }
@@ -334,20 +359,21 @@ export function maybeDrawChallenge(
     isFinalRound && playerBonusCount === 0 && turnsSinceLastBonus >= BONUS_COOLDOWN_TURNS;
 
   const blockedByCooldown = turnsSinceLastTask < TASK_COOLDOWN_TURNS;
-  const blockedBySamePlayer = playerCount > 1 && state.challengeLastPlayerId === playerId;
 
-  if (blockedByCooldown || blockedBySamePlayer || bonusUrgent) {
+  if (blockedByCooldown || bonusUrgent) {
     const nextTurns = turnsSinceLastTask + 1;
     return {
       challenge: null,
       nextState: {
         ...state,
-        turnsSinceLastTask: nextTurns,
-        turnsSinceChallenge: nextTurns,
-        eligibleTurnsSinceLastTask,
+        turnsSinceLastTaskByPlayer: { ...taskCooldownMap, [playerId]: nextTurns },
+        eligibleTurnsSinceLastTaskByPlayer: {
+          ...eligibleTaskMap,
+          [playerId]: eligibleTurnsSinceLastTask,
+        },
         hadTaskThisTurn: false,
         taskCountByPlayer: taskCounts,
-        challengeGlobalCooldown: nextTurns < TASK_COOLDOWN_TURNS,
+        challengeGlobalCooldown: false,
       },
     };
   }
@@ -382,9 +408,11 @@ export function maybeDrawChallenge(
       challenge: null,
       nextState: {
         ...state,
-        turnsSinceLastTask: nextTurns,
-        turnsSinceChallenge: nextTurns,
-        eligibleTurnsSinceLastTask: eligibleTurnsSinceLastTask + 1,
+        turnsSinceLastTaskByPlayer: { ...taskCooldownMap, [playerId]: nextTurns },
+        eligibleTurnsSinceLastTaskByPlayer: {
+          ...eligibleTaskMap,
+          [playerId]: eligibleTurnsSinceLastTask + 1,
+        },
         hadTaskThisTurn: false,
         taskCountByPlayer: taskCounts,
         challengeGlobalCooldown: false,
@@ -411,10 +439,9 @@ export function maybeDrawChallenge(
       ...state,
       challengeBag: nextBag,
       challengeLastPlayerId: playerId,
-      challengeGlobalCooldown: true,
-      turnsSinceChallenge: 0,
-      turnsSinceLastTask: 0,
-      eligibleTurnsSinceLastTask: 0,
+      challengeGlobalCooldown: false,
+      turnsSinceLastTaskByPlayer: { ...taskCooldownMap, [playerId]: 0 },
+      eligibleTurnsSinceLastTaskByPlayer: { ...eligibleTaskMap, [playerId]: 0 },
       hadTaskThisTurn: true,
       taskCountByPlayer: nextTaskCounts,
     },
@@ -434,47 +461,58 @@ export function maybeDrawSurprise(
     totalRounds?: number;
   }
 ): { story: SurpriseStory | null; nextState: EventBagState } {
-  const turnsSinceLastBonus = getSafeBonusCounter(state);
+  const playerId = opts.playerId;
+  const turnsSinceLastBonus = getSafePlayerBonusCounter(state, playerId);
+  const bonusCooldownMap = getSafeRecord(state.turnsSinceLastBonusByPlayer);
   const bonusCounts = getSafeBonusCounts(state);
   const hadTask = Boolean(opts.hadTaskThisTurn || state.hadTaskThisTurn);
 
-  // Hard rule: never trigger both Zadanie and Koci bonus in the same turn (still advance pity counter!)
+  // Hard rule: never trigger both Zadanie and Koci bonus in the same turn (still advance THIS player's pity counter!)
   if (hadTask) {
     return {
       story: null,
       nextState: {
         ...state,
-        turnsSinceLastBonus: turnsSinceLastBonus + 1,
+        turnsSinceLastBonusByPlayer: {
+          ...bonusCooldownMap,
+          [playerId]: turnsSinceLastBonus + 1,
+        },
         bonusCountByPlayer: bonusCounts,
       },
     };
   }
 
-  // Quad already grants its automatic +2 pkt jackpot bonus — skip extra modal & advance pity counter
+  // Quad already grants its automatic +2 pkt jackpot bonus — skip extra modal & advance THIS player's pity counter
   if (opts.isQuad) {
     return {
       story: null,
       nextState: {
         ...state,
-        turnsSinceLastBonus: turnsSinceLastBonus + 1,
+        turnsSinceLastBonusByPlayer: {
+          ...bonusCooldownMap,
+          [playerId]: turnsSinceLastBonus + 1,
+        },
         bonusCountByPlayer: bonusCounts,
       },
     };
   }
 
-  // Enforce at least 1 turn cooldown between consecutive bonuses at the table
+  // Enforce at least 1 own turn cooldown between consecutive bonuses for this player
   if (turnsSinceLastBonus < BONUS_COOLDOWN_TURNS) {
     return {
       story: null,
       nextState: {
         ...state,
-        turnsSinceLastBonus: turnsSinceLastBonus + 1,
+        turnsSinceLastBonusByPlayer: {
+          ...bonusCooldownMap,
+          [playerId]: turnsSinceLastBonus + 1,
+        },
         bonusCountByPlayer: bonusCounts,
       },
     };
   }
 
-  const playerBonusCount = bonusCounts[opts.playerId] ?? 0;
+  const playerBonusCount = bonusCounts[playerId] ?? 0;
   const totalBonusesAtTable = Object.values(bonusCounts).reduce((sum, n) => sum + n, 0);
   const getsFairnessBoost =
     playerBonusCount === 0 && opts.playerCompletedTurns >= 2 && totalBonusesAtTable >= 1;
@@ -494,7 +532,10 @@ export function maybeDrawSurprise(
       story: null,
       nextState: {
         ...state,
-        turnsSinceLastBonus: turnsSinceLastBonus + 1,
+        turnsSinceLastBonusByPlayer: {
+          ...bonusCooldownMap,
+          [playerId]: turnsSinceLastBonus + 1,
+        },
         bonusCountByPlayer: bonusCounts,
       },
     };
@@ -502,7 +543,11 @@ export function maybeDrawSurprise(
 
   const nextBonusCounts: Record<string, number> = {
     ...bonusCounts,
-    [opts.playerId]: playerBonusCount + 1,
+    [playerId]: playerBonusCount + 1,
+  };
+  const nextBonusCooldownMap: Record<string, number> = {
+    ...bonusCooldownMap,
+    [playerId]: 0,
   };
 
   if (opts.isMiss) {
@@ -519,7 +564,7 @@ export function maybeDrawSurprise(
       nextState: {
         ...state,
         consolationStoryBag: nextBag,
-        turnsSinceLastBonus: 0,
+        turnsSinceLastBonusByPlayer: nextBonusCooldownMap,
         bonusCountByPlayer: nextBonusCounts,
       },
     };
@@ -540,7 +585,7 @@ export function maybeDrawSurprise(
       nextState: {
         ...state,
         smallStoryBag: nextBag,
-        turnsSinceLastBonus: 0,
+        turnsSinceLastBonusByPlayer: nextBonusCooldownMap,
         bonusCountByPlayer: nextBonusCounts,
       },
     };
@@ -560,7 +605,7 @@ export function maybeDrawSurprise(
       nextState: {
         ...state,
         mediumStoryBag: nextBag,
-        turnsSinceLastBonus: 0,
+        turnsSinceLastBonusByPlayer: nextBonusCooldownMap,
         bonusCountByPlayer: nextBonusCounts,
       },
     };
@@ -581,7 +626,7 @@ export function maybeDrawSurprise(
     nextState: {
       ...state,
       largeStoryBag: nextBag,
-      turnsSinceLastBonus: 0,
+      turnsSinceLastBonusByPlayer: nextBonusCooldownMap,
       bonusCountByPlayer: nextBonusCounts,
     },
   };

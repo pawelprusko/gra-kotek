@@ -346,8 +346,16 @@ export default function App() {
     if (lastAdvancedHistoryLenRef.current === match.history.length) return;
     lastAdvancedHistoryLenRef.current = match.history.length;
 
-    const nextIdx = (match.currentPlayerIndex + 1) % match.players.length;
-    const isWrapping = nextIdx === 0;
+    const playerCount = match.players.length;
+    const startIdx =
+      typeof match.startingPlayerIndex === 'number' &&
+      Number.isInteger(match.startingPlayerIndex) &&
+      match.startingPlayerIndex >= 0 &&
+      match.startingPlayerIndex < playerCount
+        ? match.startingPlayerIndex
+        : 0;
+    const nextIdx = (match.currentPlayerIndex + 1) % playerCount;
+    const isWrapping = nextIdx === startIdx;
     const nextRound = isWrapping ? match.round + 1 : match.round;
 
     // Auto-finish when planned rounds are completed (NO turn transition overlay!)
@@ -507,21 +515,32 @@ export default function App() {
 
     const modeMeta = GAME_MODES.find((m) => m.id === modeId) ?? GAME_MODES[1];
     const players = profilesToPlayers(profiles);
-    const baseEventState = createInitialEventState();
-    // Initial task cooldown starts at 2 (no artificial block on Turn 2), +1 for skipped Round 1 Player 1 turn
-    const eventState = {
-      ...baseEventState,
-      turnsSinceLastTask: 2 + 1,
-      turnsSinceChallenge: 2 + 1,
-      challengeGlobalCooldown: false,
-    };
+    const sameSquadAsLast =
+      Boolean(lastSquad) &&
+      lastSquad!.players.length === players.length &&
+      lastSquad!.players.every((p, idx) => p.id === players[idx].id);
+    const prevStart =
+      typeof lastSquad?.lastStartingPlayerIndex === 'number' &&
+      Number.isInteger(lastSquad.lastStartingPlayerIndex) &&
+      lastSquad.lastStartingPlayerIndex >= 0 &&
+      lastSquad.lastStartingPlayerIndex < players.length
+        ? lastSquad.lastStartingPlayerIndex
+        : null;
+    const startingPlayerIndex =
+      players.length <= 1
+        ? 0
+        : sameSquadAsLast && prevStart !== null
+        ? (prevStart + 1) % players.length
+        : Math.floor(Math.random() * players.length);
+    const eventState = createInitialEventState(players.map((p) => p.id));
 
-    // Hard opening rule: Player 1 in Round 1 never gets a Zadanie (starts from Player 2 in Round 1, or Round 2 in solo mode)
+    // Hard opening rule: first player in Round 1 never gets a Zadanie (starts from 2nd player in turn order, or Round 2 in solo mode)
     const newMatch: ActiveMatchState = {
       modeId: modeMeta.id,
       totalRounds: modeMeta.rounds,
       players,
-      currentPlayerIndex: 0,
+      currentPlayerIndex: startingPlayerIndex,
+      startingPlayerIndex,
       round: 1,
       history: [],
       eventState,
@@ -532,14 +551,18 @@ export default function App() {
       updatedAt: Date.now(),
     };
 
-    const savedLast: LastSquadData = { players: profiles, modeId: modeMeta.id };
+    const savedLast: LastSquadData = {
+      players: profiles,
+      modeId: modeMeta.id,
+      lastStartingPlayerIndex: startingPlayerIndex,
+    };
 
     runPawTransition(() => {
       clearPendingTurnOverlays({ keepLongSpeech: true });
       roundTransitionKindRef.current = 'round1';
       setIsRoundTransition(true);
       if (players.length > 1) {
-        queuedTurnOverlayPlayerRef.current = players[0];
+        queuedTurnOverlayPlayerRef.current = players[startingPlayerIndex];
       }
       setShowRound1Ribbon(true);
       setHomeSlideBack(false);
@@ -886,6 +909,7 @@ export default function App() {
           <GameScreen
             players={activeMatch.players}
             currentPlayerIndex={activeMatch.currentPlayerIndex}
+            startingPlayerIndex={activeMatch.startingPlayerIndex ?? 0}
             round={activeMatch.round}
             totalRounds={activeMatch.totalRounds}
             leaderIds={activeMatch.leaderIds}
@@ -936,6 +960,7 @@ export default function App() {
             onToggleSfx={handleToggleSfx}
             onToggleVoice={handleToggleVoice}
             onOpenRules={() => setShowRules(true)}
+            isRulesOpen={showRules}
             onResolveChallenge={handleResolveChallenge}
             onSubmitTurn={handleSubmitTurn}
             onAcceptSurprise={handleAcceptSurprise}
