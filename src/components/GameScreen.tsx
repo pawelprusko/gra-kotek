@@ -1058,9 +1058,17 @@ export function GameScreen({
   const handleSurpriseCollect = () => {
     playCoin();
     flashCounterRef.current += 1;
+    const flashLabel =
+      pendingSurprise?.effect.kind === 'flat'
+        ? `+${pendingSurprise.effect.points}`
+        : pendingSurprise?.effect.kind === 'all'
+        ? `+${pendingSurprise.effect.pointsEach}`
+        : pendingSurprise?.effect.kind === 'double'
+        ? `+${pendingSurpriseBasePoints > 0 ? pendingSurpriseBasePoints : 2}`
+        : '★';
     setScoreFlash({
       playerId: currentPlayer.id,
-      label: '★',
+      label: flashLabel,
       accent: '#2E8B63',
       key: flashCounterRef.current,
     });

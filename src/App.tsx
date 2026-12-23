@@ -7,6 +7,7 @@ import { SummaryScreen } from './components/SummaryScreen';
 import { RulesModal } from './components/RulesModal';
 import { PawTransitionOverlay, usePawTransition } from './components/PawTransition';
 import { TurnTransitionOverlay } from './components/TurnTransitionOverlay';
+import { PortraitLockOverlay } from './components/PortraitLockOverlay';
 import {
   COMBO_META,
   GAME_MODES,
@@ -515,23 +516,7 @@ export default function App() {
 
     const modeMeta = GAME_MODES.find((m) => m.id === modeId) ?? GAME_MODES[1];
     const players = profilesToPlayers(profiles);
-    const sameSquadAsLast =
-      Boolean(lastSquad) &&
-      lastSquad!.players.length === players.length &&
-      lastSquad!.players.every((p, idx) => p.id === players[idx].id);
-    const prevStart =
-      typeof lastSquad?.lastStartingPlayerIndex === 'number' &&
-      Number.isInteger(lastSquad.lastStartingPlayerIndex) &&
-      lastSquad.lastStartingPlayerIndex >= 0 &&
-      lastSquad.lastStartingPlayerIndex < players.length
-        ? lastSquad.lastStartingPlayerIndex
-        : null;
-    const startingPlayerIndex =
-      players.length <= 1
-        ? 0
-        : sameSquadAsLast && prevStart !== null
-        ? (prevStart + 1) % players.length
-        : Math.floor(Math.random() * players.length);
+    const startingPlayerIndex = 0;
     const eventState = createInitialEventState(players.map((p) => p.id));
 
     // Hard opening rule: first player in Round 1 never gets a Zadanie (starts from 2nd player in turn order, or Round 2 in solo mode)
@@ -554,7 +539,6 @@ export default function App() {
     const savedLast: LastSquadData = {
       players: profiles,
       modeId: modeMeta.id,
-      lastStartingPlayerIndex: startingPlayerIndex,
     };
 
     runPawTransition(() => {
@@ -1030,6 +1014,8 @@ export default function App() {
         transitionKey={turnOverlay?.key ?? 0}
         reducedMotion={turnOverlay?.reducedMotion ?? false}
       />
+
+      <PortraitLockOverlay />
     </>
   );
 }

@@ -415,8 +415,8 @@ export function resolveSpecialRoundEvent(
   event: ActiveRoundEvent;
 } {
   const scores = players.map((p) => p.score);
-  const maxScore = Math.max(...scores, 0);
-  const minScore = Math.min(...scores, 0);
+  const maxScore = scores.length > 0 ? Math.max(...scores) : 0;
+  const minScore = scores.length > 0 ? Math.min(...scores) : 0;
   const allEqual = players.length <= 1 || maxScore === minScore;
 
   let resolvedLabel = card.shortLabel;
