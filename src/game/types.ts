@@ -285,6 +285,7 @@ export interface EventBagState {
   eligibleTurnsSinceLastTaskByPlayer?: Record<string, number>;
   hadTaskThisTurn: boolean;
   bonusCountByPlayer: Record<string, number>;
+  largeBonusCountByPlayer?: Record<string, number>;
   taskCountByPlayer: Record<string, number>;
   smallStoryBag: string[];
   mediumStoryBag: string[];

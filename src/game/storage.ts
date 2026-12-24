@@ -195,6 +195,7 @@ export function loadActiveMatch(): ActiveMatchState | null {
             es?.bonusCountByPlayer && typeof es.bonusCountByPlayer === 'object'
               ? es.bonusCountByPlayer
               : {},
+          largeBonusCountByPlayer: hydratePerPlayer(es?.largeBonusCountByPlayer, 0),
           taskCountByPlayer:
             es?.taskCountByPlayer && typeof es.taskCountByPlayer === 'object'
               ? es.taskCountByPlayer

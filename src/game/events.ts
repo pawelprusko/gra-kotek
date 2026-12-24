@@ -243,10 +243,12 @@ export function createInitialEventState(playerIds: readonly string[] = []): Even
   const turnsSinceLastBonusByPlayer: Record<string, number> = {};
   const turnsSinceLastTaskByPlayer: Record<string, number> = {};
   const eligibleTurnsSinceLastTaskByPlayer: Record<string, number> = {};
+  const largeBonusCountByPlayer: Record<string, number> = {};
   for (const id of playerIds) {
     turnsSinceLastBonusByPlayer[id] = BONUS_COOLDOWN_TURNS;
     turnsSinceLastTaskByPlayer[id] = TASK_COOLDOWN_TURNS;
     eligibleTurnsSinceLastTaskByPlayer[id] = 0;
+    largeBonusCountByPlayer[id] = 0;
   }
   return {
     challengeBag: [...decks.challenges.bag],
@@ -261,6 +263,7 @@ export function createInitialEventState(playerIds: readonly string[] = []): Even
     eligibleTurnsSinceLastTaskByPlayer,
     hadTaskThisTurn: false,
     bonusCountByPlayer: {},
+    largeBonusCountByPlayer,
     taskCountByPlayer: {},
     smallStoryBag: [...decks.small.bag],
     mediumStoryBag: [...decks.medium.bag],
@@ -570,8 +573,11 @@ export function maybeDrawSurprise(
     };
   }
 
+  const largeBonusCounts = getSafeRecord(state.largeBonusCountByPlayer);
+  const playerLargeCount = largeBonusCounts[playerId] ?? 0;
+
   const roll = Math.random();
-  if (roll < 0.65) {
+  if (roll < 0.68) {
     const allIds = SMALL_STORIES.map((s) => s.id);
     const { id, nextBag } = drawFromPersistentDeck(
       'small',
@@ -591,7 +597,8 @@ export function maybeDrawSurprise(
     };
   }
 
-  if (roll < 0.9) {
+  // Cap large (+3 pkt) bonuses to max 1 per player per match; repeat rolls downgrade to medium (+2 pkt) without consuming decks.large
+  if (roll < 0.94 || playerLargeCount >= 1) {
     const allIds = MEDIUM_STORIES.map((s) => s.id);
     const { id, nextBag } = drawFromPersistentDeck(
       'medium',
@@ -628,6 +635,10 @@ export function maybeDrawSurprise(
       largeStoryBag: nextBag,
       turnsSinceLastBonusByPlayer: nextBonusCooldownMap,
       bonusCountByPlayer: nextBonusCounts,
+      largeBonusCountByPlayer: {
+        ...largeBonusCounts,
+        [playerId]: playerLargeCount + 1,
+      },
     },
   };
 }

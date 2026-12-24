@@ -10,9 +10,9 @@ import {
 import { CatAvatar } from './CatAvatar';
 import { AudioToggleRow } from './AudioToggleRow';
 import { VoiceReplayButton } from './VoiceReplayButton';
+import { DieFace } from './DieFace';
 import {
   ACCENT_PALETTES,
-  JACKPOT_BONUS,
   type ChallengeCard,
   type ComboType,
   type Player,
@@ -114,10 +114,11 @@ export function TwoPairsModal({ player, onResolve, onCancel }: TwoPairsModalProp
           </div>
         </div>
 
-        {/* Outcome buttons — consistent player accent styling */}
+        {/* Outcome buttons — consistent player accent styling + identical 5-pip dice visual */}
         <div className="flex flex-col gap-2">
           <button
             type="button"
+            aria-label="Została Para, 2 takie same kostki"
             onClick={() => {
               stopLongSpeech();
               onResolve('pair');
@@ -128,14 +129,19 @@ export function TwoPairsModal({ player, onResolve, onCancel }: TwoPairsModalProp
               borderBottomColor: pal.edge,
               color: pal.text,
             }}
-            className="w-full h-12 rounded-2xl token-btn font-display font-extrabold text-lg flex items-center justify-between px-4 cursor-pointer"
+            className="w-full h-13 rounded-2xl token-btn font-display font-extrabold text-[17px] sm:text-lg flex items-center justify-between gap-2 px-3.5 cursor-pointer"
           >
-            <span>Została Para</span>
-            <span className="tabular-nums">+2 pkt</span>
+            <span className="whitespace-nowrap">Została Para</span>
+            <span className="inline-flex items-center gap-[3px] shrink-0" aria-hidden="true">
+              {Array.from({ length: 2 }).map((_, i) => (
+                <DieFace key={i} value={5} className="w-[22px] h-[22px] sm:w-6 sm:h-6 shrink-0" />
+              ))}
+            </span>
           </button>
 
           <button
             type="button"
+            aria-label="Weszła Trójka, 3 takie same kostki"
             onClick={() => {
               stopLongSpeech();
               onResolve('triple');
@@ -146,14 +152,19 @@ export function TwoPairsModal({ player, onResolve, onCancel }: TwoPairsModalProp
               borderBottomColor: pal.edge,
               color: pal.text,
             }}
-            className="w-full h-12 rounded-2xl token-btn font-display font-extrabold text-lg flex items-center justify-between px-4 cursor-pointer"
+            className="w-full h-13 rounded-2xl token-btn font-display font-extrabold text-[17px] sm:text-lg flex items-center justify-between gap-2 px-3.5 cursor-pointer"
           >
-            <span>Weszła Trójka</span>
-            <span className="tabular-nums">+3 pkt</span>
+            <span className="whitespace-nowrap">Weszła Trójka</span>
+            <span className="inline-flex items-center gap-[3px] shrink-0" aria-hidden="true">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <DieFace key={i} value={5} className="w-[22px] h-[22px] sm:w-6 sm:h-6 shrink-0" />
+              ))}
+            </span>
           </button>
 
           <button
             type="button"
+            aria-label="Weszła Czwórka, 4 takie same kostki"
             onClick={() => {
               stopLongSpeech();
               onResolve('quad');
@@ -164,14 +175,13 @@ export function TwoPairsModal({ player, onResolve, onCancel }: TwoPairsModalProp
               borderBottomColor: pal.edge,
               color: pal.text,
             }}
-            className="w-full h-13 rounded-2xl token-btn font-display font-extrabold text-lg flex items-center justify-between px-4 cursor-pointer"
+            className="w-full h-13 rounded-2xl token-btn font-display font-extrabold text-[17px] sm:text-lg flex items-center justify-between gap-2 px-3.5 cursor-pointer"
           >
-            <span>Weszła Czwórka</span>
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums">
-              <span>+4 pkt</span>
-              <span className="px-2 py-0.5 rounded-full bg-[#FFF3C9] border border-[#E6BD5A] text-[#6E4500] text-[13px] font-extrabold leading-none">
-                +{JACKPOT_BONUS}
-              </span>
+            <span className="whitespace-nowrap">Weszła Czwórka</span>
+            <span className="inline-flex items-center gap-[3px] shrink-0" aria-hidden="true">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <DieFace key={i} value={5} className="w-[22px] h-[22px] sm:w-6 sm:h-6 shrink-0" />
+              ))}
             </span>
           </button>
         </div>
