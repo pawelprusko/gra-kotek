@@ -7,6 +7,7 @@ export type ModalMusicMode =
   | 'special_positive'
   | 'special_negative'
   | 'two_pairs'
+  | 'final_mission'
   | 'victory'
   | 'hold';
 
@@ -276,6 +277,26 @@ const TWO_PAIRS_MEL_32: Array<string | null> = [
   'C#5', null, 'D5', null, 'E5', null, null, null,
 ];
 
+// "Misja Finałowa" — gentle, warm-tense heartbeat theme in G/Em (110 BPM, 32 eighth-steps = 4 bars, softer than SFX)
+const FINAL_MISSION_CHORDS_4: Array<{ bass: string; fifth: string; pad: string[] }> = [
+  { bass: 'E2', fifth: 'B2', pad: ['G3', 'B3', 'D4'] },          // Em7
+  { bass: 'C3', fifth: 'G2', pad: ['G3', 'B3', 'E4'] },          // Cmaj7
+  { bass: 'D3', fifth: 'A2', pad: ['F#3', 'A3', 'D4'] },         // D
+  { bass: 'B2', fifth: 'F#2', pad: ['A3', 'D4', 'F#4'] },        // Bm7 lift back to Em7
+];
+const FINAL_MISSION_PULSE_32: Array<string | null> = [
+  'B3', null, 'E4', null, 'G4', null, 'E4', null,
+  'C4', null, 'E4', null, 'G4', null, 'E4', null,
+  'A3', null, 'D4', null, 'F#4', null, 'D4', null,
+  'B3', null, 'D4', null, 'F#4', null, 'D4', null,
+];
+const FINAL_MISSION_SPARK_32: Array<string | null> = [
+  'G4', null, null, 'F#4', null, null, 'E4', null,
+  null, null, 'G4', null, 'B4', null, null, null,
+  'A4', null, null, 'G4', 'F#4', null, null, null,
+  'D4', null, 'F#4', null, 'A4', null, null, null,
+];
+
 // "Victory" — joyful celebratory fanfare-parade theme in C major (118 BPM, 64 eighth-steps = 8 bars)
 const VICTORY_CHORDS_8: Array<{ bass: string; fifth: string; pad: string[] }> = [
   { bass: 'C3', fifth: 'G2', pad: ['E3', 'G3', 'C4', 'E4'] },     // C
@@ -342,6 +363,7 @@ let activeModalLoop:
   | 'special_positive'
   | 'special_negative'
   | 'two_pairs'
+  | 'final_mission'
   | 'victory'
   | null = null;
 let duckTimeoutId: number | null = null;
@@ -1273,6 +1295,45 @@ function tickModalScheduler() {
 
       nextModalNoteTime += eighth;
       modalStepIndex = (modalStepIndex + 1) % 32;
+    } else if (activeModalLoop === 'final_mission') {
+      const step = modalStepIndex % 32;
+      const bar = Math.floor(step / 8);
+      const beatInBar = step % 8;
+      const eighth = 60 / 110 / 2;
+      const chord = FINAL_MISSION_CHORDS_4[bar];
+      const t = nextModalNoteTime;
+
+      // Soft warm sustained felt-piano pad so table conversation stays effortless
+      if (beatInBar === 0) {
+        chord.pad.forEach((n, idx) => {
+          if (NOTE_FREQ[n]) {
+            scheduleFeltKey(ctx!, bus, NOTE_FREQ[n], t + idx * 0.025, eighth * 6.0, 0.017, 0.04);
+          }
+        });
+      }
+      // Subtle hopeful heartbeat bass ("bum... bum...")
+      if (beatInBar === 0) {
+        scheduleWarmBass(ctx!, bus, NOTE_FREQ[chord.bass], t, eighth * 2.2, 0.044);
+      } else if (beatInBar === 4) {
+        scheduleWarmBass(ctx!, bus, NOTE_FREQ[chord.fifth], t, eighth * 1.8, 0.032);
+      }
+      // Delicate soft marimba/pizzicato suspense pulse
+      const pulse = FINAL_MISSION_PULSE_32[step];
+      if (pulse && NOTE_FREQ[pulse]) {
+        schedulePizzPluck(ctx, bus, NOTE_FREQ[pulse], t, eighth * 1.35, 0.022);
+      }
+      // Gentle celesta glints hinting at the golden target moment
+      const spark = FINAL_MISSION_SPARK_32[step];
+      if (spark && NOTE_FREQ[spark]) {
+        scheduleCelestaBell(ctx, bus, NOTE_FREQ[spark], t, eighth * 2.8, 0.02, beatInBar === 0);
+      }
+      // Very quiet soft woodblock clock-tick on beats 2 and 6
+      if (beatInBar === 2 || beatInBar === 6) {
+        scheduleWoodblock(ctx, bus, t, beatInBar === 6, 0.014);
+      }
+
+      nextModalNoteTime += eighth;
+      modalStepIndex = (modalStepIndex + 1) % 32;
     } else if (activeModalLoop === 'victory') {
       const step = modalStepIndex % 64;
       const bar = Math.floor(step / 8);
@@ -1360,6 +1421,7 @@ export function setModalMusicMode(
       nextMode === 'special_positive' ||
       nextMode === 'special_negative' ||
       nextMode === 'two_pairs' ||
+      nextMode === 'final_mission' ||
       nextMode === 'victory'
         ? nextMode
         : null;
@@ -1383,6 +1445,7 @@ export function setModalMusicMode(
     nextMode === 'special_positive' ||
     nextMode === 'special_negative' ||
     nextMode === 'two_pairs' ||
+    nextMode === 'final_mission' ||
     nextMode === 'victory'
   ) {
     const switchingLoops = prevLoop !== null && prevLoop !== nextMode;
@@ -1396,6 +1459,8 @@ export function setModalMusicMode(
         ? 3200
         : nextMode === 'two_pairs'
         ? 2900
+        : nextMode === 'final_mission'
+        ? 2150
         : nextMode === 'special_positive'
         ? 2200
         : nextMode === 'special_negative'
@@ -1412,6 +1477,8 @@ export function setModalMusicMode(
       ? 0.56
       : nextMode === 'two_pairs'
       ? 0.42
+      : nextMode === 'final_mission'
+      ? 0.36
       : nextMode === 'bonus'
       ? 0.3
       : nextMode === 'special_positive'
@@ -1431,10 +1498,16 @@ export function setModalMusicMode(
     if (musicEnabled && !document.hidden) {
       const rampSec =
         opts?.fadeInSec ??
-        (nextMode === 'two_pairs' ? 0.38 : nextMode === 'victory' ? 0.42 : 0.16);
+        (nextMode === 'two_pairs' || nextMode === 'final_mission'
+          ? 0.38
+          : nextMode === 'victory'
+          ? 0.42
+          : 0.16);
       mMaster.gain.exponentialRampToValueAtTime(
         nextMode === 'bonus' || nextMode === 'special_positive' || nextMode === 'victory'
           ? 0.9
+          : nextMode === 'final_mission'
+          ? 0.68
           : nextMode === 'two_pairs'
           ? 0.86
           : 0.88,
@@ -1958,4 +2031,48 @@ export function playSpecialRoundApply(tone: 'positive' | 'negative') {
     warmTone(NOTE_FREQ.C4, 0, 0.12, 0.064, 'triangle', NOTE_FREQ['A#3'], 0.01);
     warmTone(NOTE_FREQ.A3, 0.11, 0.2, 0.066, 'triangle', NOTE_FREQ.G3, 0.01);
   }
+}
+
+/** Gentle golden-violet opening sting when FinalMissionModal appears */
+export function playFinalMissionOpen() {
+  if (!sfxEnabled) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  const ac = getCtx();
+  if (!ac) return;
+  const dest = ensureSfxBus(ac);
+  const now = ac.currentTime;
+  scheduleStoryOrganTone(ac, dest, NOTE_FREQ.E3, now, 0.6, 0.032, 0.03);
+  scheduleStoryOrganTone(ac, dest, NOTE_FREQ.B3, now + 0.02, 0.6, 0.028, 0.03);
+  woodNote(NOTE_FREQ.G4, 0.02, 0.18, 0.064);
+  woodNote(NOTE_FREQ.B4, 0.1, 0.24, 0.068);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.E5, now + 0.18, 0.52, 0.052, true);
+}
+
+/** Joyful triumphant chord when completing the Final Mission ("Mam parę!") */
+export function playFinalMissionSuccess() {
+  if (!sfxEnabled) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  duckTemporarily(1200, 0.22);
+  const ac = getCtx();
+  if (!ac) return;
+  const dest = ensureSfxBus(ac);
+  const now = ac.currentTime;
+  ['G3', 'B3', 'D4'].forEach((n, idx) => {
+    if (NOTE_FREQ[n]) {
+      scheduleStoryOrganTone(ac, dest, NOTE_FREQ[n], now + idx * 0.018, 0.78, 0.038, 0.025);
+    }
+  });
+  woodNote(NOTE_FREQ.G4, 0, 0.18, 0.082);
+  woodNote(NOTE_FREQ.B4, 0.07, 0.2, 0.086);
+  woodNote(NOTE_FREQ.D5, 0.14, 0.24, 0.09);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.G5, now + 0.22, 0.62, 0.066, true);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.B5, now + 0.28, 0.72, 0.062, true);
+}
+
+/** Warm, gentle, non-sad encouraging sound for Final Mission "Nie wyszło" */
+export function playFinalMissionFail() {
+  if (!sfxEnabled) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  warmTone(NOTE_FREQ.E4, 0, 0.16, 0.052, 'sine', NOTE_FREQ.D4, 0.014);
+  warmTone(NOTE_FREQ.D4, 0.13, 0.24, 0.048, 'triangle', NOTE_FREQ.B3, 0.016);
 }

@@ -1,0 +1,327 @@
+import { useEffect, useState } from 'react';
+import { ArrowRight, Check, Sparkles } from 'lucide-react';
+import { CatAvatar } from './CatAvatar';
+import { ConfettiCanvas } from './ConfettiCanvas';
+import {
+  ACCENT_PALETTES,
+  type EquippedGadgets,
+  type GadgetId,
+  type MatchWinnerPhaseState,
+  type Player,
+  type TournamentLength,
+} from '../game/types';
+import {
+  equipGadget,
+  GADGET_BY_ID,
+  GadgetPreviewIcon,
+  TrophyIcon,
+} from '../game/avatarGadgets';
+import { playCatSelect, playClick, playVictoryFanfare } from '../game/audioEngine';
+
+interface MatchWinnerScreenProps {
+  players: Player[];
+  phase: MatchWinnerPhaseState;
+  tournamentTotalMatches: TournamentLength;
+  tournamentWinsByPlayer: Record<string, number>;
+  equippedGadgetsByPlayer: Record<string, EquippedGadgets>;
+  isRevealed?: boolean;
+  onClaimReward: (playerId: string, gadgetId: GadgetId) => void;
+  onNextMatch: () => void;
+  onFinishTournament: () => void;
+}
+
+function joinNames(players: Player[]): string {
+  if (players.length <= 1) return players[0]?.name ?? '';
+  if (players.length === 2) return `${players[0].name} & ${players[1].name}`;
+  return `${players.slice(0, -1).map((p) => p.name).join(', ')} & ${players[players.length - 1].name}`;
+}
+
+export function MatchWinnerScreen({
+  players,
+  phase,
+  tournamentTotalMatches,
+  tournamentWinsByPlayer,
+  equippedGadgetsByPlayer,
+  isRevealed = true,
+  onClaimReward,
+  onNextMatch,
+  onFinishTournament,
+}: MatchWinnerScreenProps) {
+  const [confettiKey, setConfettiKey] = useState(0);
+  const [selectedGadgetId, setSelectedGadgetId] = useState<GadgetId | null>(null);
+
+  const activeReward =
+    phase.currentRewardIndex < phase.rewards.length
+      ? phase.rewards[phase.currentRewardIndex]
+      : null;
+
+  const isPickingReward = Boolean(activeReward && activeReward.choices.length > 0 && !activeReward.claimedGadgetId);
+
+  useEffect(() => {
+    setSelectedGadgetId(null);
+  }, [phase.currentRewardIndex, activeReward?.playerId]);
+
+  useEffect(() => {
+    if (!isRevealed) return;
+    const t = window.setTimeout(() => {
+      setConfettiKey(1);
+      playVictoryFanfare();
+    }, 140);
+    return () => window.clearTimeout(t);
+  }, [isRevealed]);
+
+  const winnerPlayers = phase.winnerIds
+    .map((id) => players.find((p) => p.id === id))
+    .filter((p): p is Player => Boolean(p));
+
+  const rewardPlayer = activeReward
+    ? players.find((p) => p.id === activeReward.playerId) ?? null
+    : null;
+
+  // Compact tournament standings sorted by cups (descending), then match score
+  const standings = [...players].sort((a, b) => {
+    const wa = tournamentWinsByPlayer[a.id] ?? 0;
+    const wb = tournamentWinsByPlayer[b.id] ?? 0;
+    if (wb !== wa) return wb - wa;
+    return (phase.finalScoresByPlayer[b.id] ?? b.score) - (phase.finalScoresByPlayer[a.id] ?? a.score);
+  });
+
+  const livePreviewEquipped: EquippedGadgets | undefined =
+    rewardPlayer && selectedGadgetId
+      ? equipGadget(equippedGadgetsByPlayer[rewardPlayer.id], selectedGadgetId)
+      : rewardPlayer
+      ? equippedGadgetsByPlayer[rewardPlayer.id]
+      : undefined;
+
+  const handleConfirmGadget = () => {
+    if (!rewardPlayer || !selectedGadgetId) return;
+    playCatSelect();
+    onClaimReward(rewardPlayer.id, selectedGadgetId);
+  };
+
+  return (
+    <div className="h-[100dvh] w-full overflow-hidden board-canvas paper-grain flex flex-col">
+      <ConfettiCanvas activeKey={confettiKey} durationMs={3000} variant="victory" />
+
+      <div className="app-shell flex-1 min-h-0 safe-pt safe-pb flex flex-col justify-between gap-2.5">
+        {/* Top match header */}
+        <header className="shrink-0 text-center">
+          <p className="text-sm font-extrabold text-[#453870] tabular-nums">
+            Partia {phase.matchNumber} / {tournamentTotalMatches} zakończona
+          </p>
+          <h1 className="font-display font-extrabold text-[26px] sm:text-[28px] text-[#263038] leading-tight mt-0.5">
+            {winnerPlayers.length > 1
+              ? `Remis: ${joinNames(winnerPlayers)}!`
+              : `Wygrywa ${winnerPlayers[0]?.name ?? ''}!`}
+          </h1>
+          <div className="inline-flex items-center gap-1.5 mt-1 px-3 py-1 rounded-full bg-[#FFF4C9] border-2 border-[#E6BD5A] text-[#6E4500] text-sm font-extrabold leading-none">
+            <TrophyIcon className="w-4 h-4 shrink-0" />
+            <span>+1 puchar turniejowy!</span>
+          </div>
+        </header>
+
+        <main className="flex-1 min-h-0 flex flex-col justify-center gap-2.5 overflow-y-auto no-scrollbar">
+          {isPickingReward && rewardPlayer && activeReward ? (
+            /* Sequential gadget reward picker with live avatar preview */
+            <section
+              aria-label="Wybór nagrody dla kotka"
+              className="bg-white rounded-3xl border-2 border-[#E6BD5A] border-b-[5px] border-b-[#C99B2E] p-3.5 flex flex-col items-center gap-2.5 shadow-[0_14px_30px_-14px_rgba(110,69,0,0.26)] animate-modal-spring"
+            >
+              <div className="text-center">
+                <p className="text-xs font-extrabold text-[#6E4500] uppercase tracking-wide flex items-center justify-center gap-1">
+                  <Sparkles className="w-3.5 h-3.5 text-[#C98A18]" />
+                  <span>
+                    Nagroda dla: {rewardPlayer.name}
+                    {phase.winnerIds.length > 1
+                      ? ` (${phase.currentRewardIndex + 1}/${phase.winnerIds.length})`
+                      : ''}
+                  </span>
+                </p>
+                <p className="text-sm font-bold text-[#3D4A54] mt-0.5 leading-snug">
+                  Wybierz 1 nowy gadżet dla swojego kotka!
+                </p>
+              </div>
+
+              {/* Large live dressed cat preview */}
+              <div
+                style={{
+                  borderColor: ACCENT_PALETTES[rewardPlayer.color].accent,
+                  backgroundColor: ACCENT_PALETTES[rewardPlayer.color].soft,
+                }}
+                className="w-[126px] h-[126px] sm:w-[138px] sm:h-[138px] rounded-full border-[3px] flex items-center justify-center p-1 shadow-inner"
+              >
+                <CatAvatar
+                  style={rewardPlayer.cat}
+                  color={rewardPlayer.color}
+                  equipped={livePreviewEquipped}
+                  gadgetMode="full"
+                  className="w-full h-full animate-gentle-bob"
+                />
+              </div>
+
+              {/* 3 random unowned gadget tiles */}
+              <div className="grid grid-cols-3 gap-2 w-full">
+                {activeReward.choices.map((gid) => {
+                  const meta = GADGET_BY_ID[gid];
+                  const isSelected = selectedGadgetId === gid;
+                  return (
+                    <button
+                      key={gid}
+                      type="button"
+                      onClick={() => {
+                        playClick();
+                        setSelectedGadgetId(gid);
+                      }}
+                      aria-pressed={isSelected}
+                      className={`relative rounded-2xl border-2 border-b-[4px] p-2 flex flex-col items-center justify-between gap-1 text-center cursor-pointer transition-all active:translate-y-[1px] min-h-[108px] ${
+                        isSelected
+                          ? 'bg-[#FFF5CC] border-[#C98A18] border-b-[#9E6E08] ring-2 ring-[#6B5AA6]'
+                          : 'bg-[#FAF8FD] border-[#D6CEE8] border-b-[#BDB2D8] hover:bg-[#F2EEF9]'
+                      }`}
+                    >
+                      {isSelected && (
+                        <span className="absolute -top-2 right-1 px-1.5 py-0.5 rounded-full bg-[#6B5AA6] text-white text-[10px] font-extrabold leading-none inline-flex items-center gap-0.5">
+                          <Check className="w-2.5 h-2.5 stroke-[3]" />
+                          Wybrane
+                        </span>
+                      )}
+                      <GadgetPreviewIcon gadgetId={gid} className="w-12 h-12 shrink-0" />
+                      <div className="leading-tight">
+                        <p className="text-[11px] font-extrabold text-[#263038] leading-tight">
+                          {meta.name}
+                        </p>
+                        <p className="text-[10px] font-bold text-[#6B5AA6] leading-tight mt-0.5">
+                          {meta.slotLabel}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                disabled={!selectedGadgetId}
+                onClick={handleConfirmGadget}
+                className="w-full h-13 rounded-2xl token-btn token-primary font-display font-extrabold text-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                <Sparkles className="w-5 h-5" />
+                <span>Zakładam i dalej!</span>
+              </button>
+            </section>
+          ) : (
+            /* Post-reward match celebration showing all winner(s) dressed up */
+            <section
+              aria-label="Zwycięzcy partii"
+              className="bg-white rounded-3xl border-2 border-[#E6BD5A] border-b-[5px] border-b-[#C99B2E] p-4 flex flex-col items-center gap-2.5 shadow-[0_14px_30px_-14px_rgba(110,69,0,0.24)] animate-podium-rise"
+            >
+              <div className="flex items-center justify-center gap-3 flex-wrap">
+                {winnerPlayers.map((w) => (
+                  <div key={w.id} className="flex flex-col items-center gap-1">
+                    <div
+                      style={{
+                        borderColor: ACCENT_PALETTES[w.color].accent,
+                        backgroundColor: ACCENT_PALETTES[w.color].soft,
+                      }}
+                      className="w-[104px] h-[104px] rounded-full border-[3px] flex items-center justify-center p-1"
+                    >
+                      <CatAvatar
+                        style={w.cat}
+                        color={w.color}
+                        equipped={equippedGadgetsByPlayer[w.id]}
+                        gadgetMode="full"
+                        className="w-full h-full animate-gentle-bob"
+                      />
+                    </div>
+                    <p className="font-display font-extrabold text-lg text-[#263038] leading-none">
+                      {w.name}
+                    </p>
+                    <p className="text-xs font-extrabold text-[#6E4500] tabular-nums leading-none">
+                      {phase.finalScoresByPlayer[w.id] ?? w.score} pkt w partii
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Compact Tournament Standings Table */}
+          <section
+            aria-label="Tabela turnieju"
+            className="shrink-0 bg-white/95 rounded-2xl border-2 border-[#D2C9E8] px-3 py-2 flex flex-col gap-1.5"
+          >
+            <p className="text-xs font-extrabold text-[#453870] uppercase tracking-wide leading-none">
+              Tabela turnieju
+            </p>
+            <div className="flex flex-col gap-1">
+              {standings.map((p) => {
+                const wins = tournamentWinsByPlayer[p.id] ?? 0;
+                const isWinnerHere = phase.winnerIds.includes(p.id);
+                return (
+                  <div
+                    key={p.id}
+                    className={`rounded-xl px-2 py-1 flex items-center justify-between gap-2 ${
+                      isWinnerHere
+                        ? 'bg-[#FFF8DF] border border-[#E6BD5A]'
+                        : 'bg-[#F8F6FC] border border-[#E5DFF0]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <CatAvatar
+                        style={p.cat}
+                        color={p.color}
+                        equipped={equippedGadgetsByPlayer[p.id]}
+                        gadgetMode="compact"
+                        className="w-8 h-8 shrink-0"
+                      />
+                      <span className="text-sm font-extrabold text-[#263038] truncate">
+                        {p.name}
+                      </span>
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-sm font-extrabold text-[#6E4500] tabular-nums shrink-0">
+                      <TrophyIcon className="w-4 h-4" />
+                      {wins}/{tournamentTotalMatches}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        </main>
+
+        {/* Bottom CTA shown once all winner(s) have claimed their gadget */}
+        {!isPickingReward && (
+          <footer className="shrink-0">
+            {phase.isTournamentFinal ? (
+              <button
+                type="button"
+                onClick={() => {
+                  playClick();
+                  onFinishTournament();
+                }}
+                className="w-full h-14 rounded-2xl token-btn token-primary font-display font-extrabold text-lg flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <TrophyIcon className="w-5 h-5" />
+                <span>Zobacz zwycięzcę turnieju!</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  playClick();
+                  onNextMatch();
+                }}
+                className="w-full h-14 rounded-2xl token-btn token-primary font-display font-extrabold text-lg flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <span>
+                  Następna partia ({phase.matchNumber + 1}/{tournamentTotalMatches})
+                </span>
+                <ArrowRight className="w-5 h-5" />
+              </button>
+            )}
+          </footer>
+        )}
+      </div>
+    </div>
+  );
+}

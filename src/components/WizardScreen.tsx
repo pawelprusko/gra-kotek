@@ -18,11 +18,11 @@ import {
   ACCENT_ORDER,
   ACCENT_PALETTES,
   CAT_STYLES,
-  estimateMinutes,
+  formatMatchesPl,
   formatPlayersPl,
-  formatRoundsPl,
   GAME_MODES,
   MAX_NAME_LENGTH,
+  TARGET_SCORE,
   type AccentColorId,
   type CatStyleId,
   type GameModeId,
@@ -620,7 +620,7 @@ export function WizardScreen({
 
               {playerCount >= 5 && (
                 <p className="text-sm font-bold text-[#453870] bg-[#F2EEF9] border border-[#D2C9E8] rounded-xl px-3 py-2 leading-snug animate-pop-in">
-                  Dużo osób! Wybierz 6 lub 12 rund.
+                  Dużo osób! Polecamy 3 lub 5 partii.
                 </p>
               )}
             </section>
@@ -755,7 +755,7 @@ export function WizardScreen({
               }}
               className="shrink-0 w-full h-14 rounded-2xl token-btn token-primary font-display font-extrabold text-xl flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>Dalej: Ile rund?</span>
+              <span>Dalej: Ile partii?</span>
               <ArrowRight className="w-5 h-5" />
             </button>
           </main>
@@ -833,14 +833,16 @@ export function WizardScreen({
 
             <div className="shrink-0 text-center pt-1">
               <h1 className="font-display font-extrabold text-[28px] text-[#263038] leading-tight">
-                {isQuickModeOnly ? 'Wybierz długość gry' : 'Ile rund?'}
+                {isQuickModeOnly ? 'Wybierz długość turnieju' : 'Ile partii?'}
               </h1>
+              <p className="text-sm font-bold text-[#453870] mt-0.5 leading-tight">
+                Wyścig do {TARGET_SCORE} pkt + Misja Finałowa
+              </p>
             </div>
 
             <div className="flex-1 min-h-0 grid grid-cols-2 grid-rows-2 gap-3 content-center py-2 max-h-[360px] my-auto">
               {GAME_MODES.map((m) => {
                 const isSelected = modeId === m.id;
-                const mins = estimateMinutes(m.rounds, playerCount);
                 return (
                   <button
                     key={m.id}
@@ -860,14 +862,14 @@ export function WizardScreen({
                         isSelected ? 'text-[#453870]' : 'text-[#263038]'
                       }`}
                     >
-                      {m.label}
+                      {formatMatchesPl(m.matches)}
                     </p>
-                    <p className="text-base font-extrabold text-[#3D4A54] tabular-nums leading-none">
-                      {formatRoundsPl(m.rounds)}
+                    <p className="text-base font-extrabold text-[#3D4A54] leading-none">
+                      {m.label}
                     </p>
                     <p className="text-sm font-bold text-[#52606A] flex items-center gap-1 tabular-nums leading-none">
                       <Clock className="w-4 h-4" />
-                      ok. {mins} min
+                      ok. {m.estMinutes} min
                     </p>
                   </button>
                 );

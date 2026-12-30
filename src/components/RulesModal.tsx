@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import { DieFace, MiniDiceCluster } from './DieFace';
 import { AudioToggleRow } from './AudioToggleRow';
-import { COMBO_META, JACKPOT_BONUS } from '../game/types';
+import { COMBO_META, JACKPOT_BONUS, TARGET_SCORE } from '../game/types';
 
 interface RulesModalProps {
   musicEnabled: boolean;
@@ -128,7 +128,7 @@ export function RulesModal({
         </div>
 
         <p className="text-sm font-semibold text-[#4B5560] leading-[1.35]">
-          Czasem pojawi się spokojne <strong className="text-[#8E4417]">Zadanie</strong> lub <strong className="text-[#1E5A40]">Koci bonus</strong> z dodatkowymi punktami.
+          Kto pierwszy zdobędzie <strong className="text-[#453870]">{TARGET_SCORE} pkt</strong>, wykonuje <strong className="text-[#6E4500]">Misję Finałową</strong> (wybrana para w 2 próbach). Wygrywający zgarnia puchar i gadżet dla kotka! Czasem pojawi się też <strong className="text-[#8E4417]">Zadanie</strong> lub <strong className="text-[#1E5A40]">Koci bonus</strong>.
         </p>
 
         <button

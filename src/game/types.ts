@@ -22,9 +22,46 @@ export type ComboType = 'pair' | 'triple' | 'quad' | 'none';
 
 export type GameModeId = 'express' | 'quick' | 'classic' | 'long';
 
-export type AppScreen = 'HOME' | 'WIZARD' | 'PLAYING' | 'SUMMARY';
+export type AppScreen = 'HOME' | 'WIZARD' | 'PLAYING' | 'MATCH_WINNER' | 'SUMMARY';
 
 export type AudioMood = 'menu' | 'game' | 'summary';
+
+export const TARGET_SCORE = 18;
+
+export type TournamentLength = 3 | 5 | 7 | 9;
+
+export const TOURNAMENT_LENGTHS: readonly TournamentLength[] = [3, 5, 7, 9];
+
+export type GadgetSlot = 'backdrop' | 'frame' | 'wings' | 'companion' | 'emblem';
+
+export type GadgetId =
+  // backdrop (4)
+  | 'bg-rainbow'
+  | 'bg-sunbeams'
+  | 'bg-clouds'
+  | 'bg-starry-night'
+  // frame (4)
+  | 'frame-laurel'
+  | 'frame-bunting'
+  | 'frame-flowers'
+  | 'frame-sparkles'
+  // wings (4)
+  | 'wings-angel'
+  | 'wings-butterfly'
+  | 'wings-ribbons'
+  | 'wings-leaves'
+  // companion (4)
+  | 'comp-butterfly'
+  | 'comp-hearts'
+  | 'comp-notes'
+  | 'comp-balloon'
+  // emblem (4)
+  | 'emblem-trophy'
+  | 'emblem-yarn'
+  | 'emblem-rosette'
+  | 'emblem-fish';
+
+export type EquippedGadgets = Partial<Record<GadgetSlot, GadgetId>>;
 
 export interface AccentPalette {
   id: AccentColorId;
@@ -195,14 +232,15 @@ export const CAT_STYLES: CatStyleMeta[] = [
 export interface GameModeMeta {
   id: GameModeId;
   label: string;
-  rounds: number;
+  matches: TournamentLength;
+  estMinutes: number;
 }
 
 export const GAME_MODES: GameModeMeta[] = [
-  { id: 'express', label: 'Ekspres', rounds: 6 },
-  { id: 'quick', label: 'Szybka', rounds: 12 },
-  { id: 'classic', label: 'Klasyczna', rounds: 24 },
-  { id: 'long', label: 'Długa', rounds: 36 },
+  { id: 'express', label: 'Krótki', matches: 3, estMinutes: 20 },
+  { id: 'quick', label: 'Klasyczny', matches: 5, estMinutes: 30 },
+  { id: 'classic', label: 'Długi', matches: 7, estMinutes: 45 },
+  { id: 'long', label: 'Maraton', matches: 9, estMinutes: 55 },
 ];
 
 export const COMBO_META: Record<
@@ -354,6 +392,21 @@ export interface ActiveRoundEvent {
   resolvedLabel: string;
 }
 
+export interface MatchWinnerRewardEntry {
+  playerId: string;
+  choices: GadgetId[];
+  claimedGadgetId: GadgetId | null;
+}
+
+export interface MatchWinnerPhaseState {
+  matchNumber: number;
+  winnerIds: string[];
+  finalScoresByPlayer: Record<string, number>;
+  rewards: MatchWinnerRewardEntry[];
+  currentRewardIndex: number;
+  isTournamentFinal: boolean;
+}
+
 export interface TurnSnapshot {
   playerId: string;
   playerIndex: number;
@@ -373,11 +426,24 @@ export interface TurnSnapshot {
   previousTriggeredSpecialRounds?: number[];
   previousActiveRoundEvent?: ActiveRoundEvent | null;
   previousLastSpecialRoundWasNegative?: boolean;
+  previousFinalRoundTriggered?: boolean;
+  previousCompletedFinalPlayerIds?: string[];
+  previousPendingFinalMissionPlayerId?: string | null;
 }
 
 export interface ActiveMatchState {
   modeId: GameModeId;
-  totalRounds: number;
+  targetScore: number;
+  lastTargetScore: number;
+  tournamentTotalMatches: TournamentLength;
+  tournamentCurrentMatch: number;
+  tournamentWinsByPlayer: Record<string, number>;
+  ownedGadgetsByPlayer: Record<string, GadgetId[]>;
+  equippedGadgetsByPlayer: Record<string, EquippedGadgets>;
+  finalRoundTriggered: boolean;
+  completedFinalPlayerIds: string[];
+  pendingFinalMissionPlayerId?: string | null;
+  matchWinnerPhase?: MatchWinnerPhaseState | null;
   players: Player[];
   currentPlayerIndex: number;
   startingPlayerIndex?: number;
@@ -438,6 +504,16 @@ export function profilesToPlayers(profiles: PlayerProfile[]): Player[] {
 export function estimateMinutes(rounds: number, playerCount: number): number {
   const seconds = rounds * playerCount * 15;
   return Math.max(1, Math.round(seconds / 60));
+}
+
+export function formatMatchesPl(matches: number): string {
+  if (matches === 1) return '1 partia';
+  const mod10 = matches % 10;
+  const mod100 = matches % 100;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+    return `${matches} partie`;
+  }
+  return `${matches} partii`;
 }
 
 export function formatRoundsPl(rounds: number): string {

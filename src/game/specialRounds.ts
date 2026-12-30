@@ -10,14 +10,10 @@ import {
 } from './storage';
 
 /**
- * Exact schedule for Special Rounds (always excluding final 3 rounds):
- * - Ekspres (6): round 3
- * - Standard (12): rounds 4, 8
- * - Długa (24): rounds 4, 8, 12, 16, 20
- * - Maraton (36): rounds 4, 8, 12, 16, 20, 24, 28, 32
+ * Cyclic schedule for Special Rounds in score-race matches:
+ * triggers every 3rd round (R3, R6, R9, R12, ...).
  */
-export const isSpecialRound = (r: number, total: number): boolean =>
-  r <= total - 3 && (total === 6 ? r === 3 : r >= 4 && r % 4 === 0);
+export const isSpecialRound = (r: number): boolean => r >= 3 && r % 3 === 0;
 
 export const SPECIAL_ROUNDS: SpecialRoundCard[] = [
   // A) Positive +1 pkt for all (10 cards)

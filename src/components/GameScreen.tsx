@@ -18,7 +18,9 @@ import {
   TwoPairsModal,
 } from './GameModals';
 import { SpecialRoundOverlay } from './SpecialRoundOverlay';
+import { FinalMissionModal } from './FinalMissionModal';
 import { AmbientLifeLayer } from './AmbientLifeLayer';
+import { TrophyIcon } from '../game/avatarGadgets';
 import {
   ACCENT_PALETTES,
   COMBO_META,
@@ -26,8 +28,10 @@ import {
   type ActiveRoundEvent,
   type ChallengeCard,
   type ComboType,
+  type EquippedGadgets,
   type Player,
   type SurpriseStory,
+  type TournamentLength,
 } from '../game/types';
 import {
   playChallengeAppear,
@@ -57,7 +61,15 @@ interface GameScreenProps {
   currentPlayerIndex: number;
   startingPlayerIndex?: number;
   round: number;
-  totalRounds: number;
+  targetScore: number;
+  tournamentCurrentMatch: number;
+  tournamentTotalMatches: TournamentLength;
+  tournamentWinsByPlayer: Record<string, number>;
+  equippedGadgetsByPlayer: Record<string, EquippedGadgets>;
+  finalRoundTriggered: boolean;
+  completedFinalPlayerIds: string[];
+  pendingFinalMissionPlayerId?: string | null;
+  finalMissionToast?: { text: string; key: number } | null;
   leaderIds: string[];
   canUndo: boolean;
   musicEnabled: boolean;
@@ -76,8 +88,11 @@ interface GameScreenProps {
     totalEarned: number;
     isJackpot: boolean;
     leaderChanged: boolean;
+    triggersFinalMission: boolean;
   };
   onAcceptSurprise: () => void;
+  onFinalMissionSuccess: (dieValue: number) => void;
+  onFinalMissionFail: () => void;
   onUndo: () => void;
   onGoHome: () => void;
   onFinishGame: () => void;
@@ -90,7 +105,7 @@ interface GameScreenProps {
   onCloseSpecialRound?: () => void;
   showRound1Ribbon?: boolean;
   onRound1RibbonConsumed?: () => void;
-  /** Signals App that a queued turn-change overlay may run now that the final-round toast or normal ribbon finished */
+  /** Signals App that a queued turn-change overlay may run now that a round ribbon finished */
   onFinalBannerStateChange?: (active: boolean) => void;
   onNormalRibbonStateChange?: (active: boolean) => void;
   isRulesOpen?: boolean;
@@ -391,7 +406,15 @@ export function GameScreen({
   currentPlayerIndex,
   startingPlayerIndex = 0,
   round,
-  totalRounds,
+  targetScore,
+  tournamentCurrentMatch,
+  tournamentTotalMatches,
+  tournamentWinsByPlayer,
+  equippedGadgetsByPlayer,
+  finalRoundTriggered,
+  completedFinalPlayerIds,
+  pendingFinalMissionPlayerId = null,
+  finalMissionToast = null,
   leaderIds,
   canUndo,
   musicEnabled,
@@ -407,6 +430,8 @@ export function GameScreen({
   onResolveChallenge,
   onSubmitTurn,
   onAcceptSurprise,
+  onFinalMissionSuccess,
+  onFinalMissionFail,
   onUndo,
   onGoHome,
   onFinishGame,
@@ -459,18 +484,16 @@ export function GameScreen({
   const flightCounterRef = useRef(0);
   const sparkleCounterRef = useRef(0);
 
-  // Final 3 rounds escalation derived strictly from live game state (Undo reverts automatically!)
-  const roundsLeft = totalRounds - round + 1;
-  const finalStage: 0 | 1 | 2 | 3 =
-    totalRounds >= 4
-      ? roundsLeft === 3
-        ? 1
-        : roundsLeft === 2
-        ? 2
-        : roundsLeft === 1
-        ? 3
-        : 0
-      : 0;
+  // Warm finale ambiance derived from race score threshold (no fixed round count!)
+  const anyNearTarget = players.some((p) => p.score >= targetScore - 4);
+  const anyAtTarget = players.some((p) => p.score >= targetScore);
+  const finalStage: 0 | 1 | 2 | 3 = finalRoundTriggered
+    ? 3
+    : anyAtTarget
+    ? 2
+    : anyNearTarget
+    ? 1
+    : 0;
 
   // Non-blocking transient banner on start of each of the 3 final rounds
   const [finalBanner, setFinalBanner] = useState<{
@@ -631,8 +654,11 @@ export function GameScreen({
 
     setHeaderHopKey((k) => k + 1);
     playNormalRoundTick();
-    if (!(specialRoundPending || (activeRoundEvent && activeRoundEvent.round === roundNum))) {
-      playRoundAnnouncement(roundNum, totalRounds);
+    if (
+      roundNum <= 33 &&
+      !(specialRoundPending || (activeRoundEvent && activeRoundEvent.round === roundNum))
+    ) {
+      playRoundAnnouncement(roundNum, 999);
     }
     onNormalRibbonStateChangeRef.current?.(true);
     setNormalRibbon({ roundNum, key: startTs, exiting: false });
@@ -681,57 +707,23 @@ export function GameScreen({
     lastNormalRoundRef.current = round;
     if (round <= prevRound) return;
     if (currentPlayerIndex !== startingPlayerIndex) return;
-    if (finalStage > 0) return;
     if (specialRoundPending || (activeRoundEvent && activeRoundEvent.round === round)) return;
 
     triggerRoundRibbon(round);
-  }, [isRevealed, round, currentPlayerIndex, startingPlayerIndex, finalStage, specialRoundPending, activeRoundEvent]);
+  }, [isRevealed, round, currentPlayerIndex, startingPlayerIndex, specialRoundPending, activeRoundEvent]);
 
-  // Trigger large animated toast + alert fanfare ONCE at the start of each final round (~2700ms, voice-synced up to 3600ms)
+  // Brief celebratory confetti burst when Final Mission succeeds ("Cel osiągnięty!")
   useEffect(() => {
-    if (!isRevealed) return;
-    if (finalStage === 0) return;
-    if (currentPlayerIndex !== startingPlayerIndex) return;
-    if (lastAnnouncedRoundRef.current === round) return;
-    // Skip final toast & round_left_* voice when a Special Round falls on one of the final 3 rounds
-    if (specialRoundPending || (activeRoundEvent && activeRoundEvent.round === round)) {
-      lastAnnouncedRoundRef.current = round;
-      return;
-    }
+    if (!finalMissionToast) return;
+    setConfettiVariant('quad');
+    setConfettiKey((k) => k + 1);
+  }, [finalMissionToast?.key]);
 
-    const startTs = Date.now();
-    const minHoldMs = 2400; // + 300ms exit = 2700ms
-    const maxHoldMs = 3300; // + 300ms exit = 3600ms
-
-    lastAnnouncedRoundRef.current = round;
-    clearBannerTimers();
-    setNormalRibbon(null);
-    onFinalBannerStateChangeRef.current?.(true);
-    setFinalBanner({ stage: finalStage, roundNum: round, exiting: false });
-    playFinalRoundChime(finalStage);
-    playRoundAnnouncement(round, totalRounds);
-
-    const startExit = () => {
-      bannerHoldTimerRef.current = null;
-      setFinalBanner((cur) => (cur && cur.roundNum === round ? { ...cur, exiting: true } : cur));
-      bannerExitTimerRef.current = window.setTimeout(() => {
-        bannerExitTimerRef.current = null;
-        setFinalBanner(null);
-        onFinalBannerStateChangeRef.current?.(false);
-      }, 300);
-    };
-
-    const checkFinish = () => {
-      const elapsed = Date.now() - startTs;
-      if (elapsed < maxHoldMs && isRoundVoiceActiveOrPending()) {
-        bannerHoldTimerRef.current = window.setTimeout(checkFinish, 90);
-        return;
-      }
-      startExit();
-    };
-
-    bannerHoldTimerRef.current = window.setTimeout(checkFinish, minHoldMs);
-  }, [isRevealed, finalStage, round, currentPlayerIndex, startingPlayerIndex]);
+  // Suppress legacy final-3-rounds countdown banner cleanly in score-race mode
+  useEffect(() => {
+    void finalBanner;
+    void playFinalRoundChime;
+  }, [finalBanner]);
 
   // Measure crown anchor coords after layout so we always have accurate launch/landing coordinates
   useLayoutEffect(() => {
@@ -861,8 +853,28 @@ export function GameScreen({
     }
   }, [leaderKey, leaderIds]);
 
+  const pendingFinalPlayer = pendingFinalMissionPlayerId
+    ? players.find((p) => p.id === pendingFinalMissionPlayerId) ?? null
+    : null;
+
+  const isFinalMissionVisible = Boolean(
+    pendingFinalPlayer &&
+      isRevealed &&
+      !showRound1Ribbon &&
+      !isTurnTransitioning &&
+      !isRoundTransition &&
+      !normalRibbon &&
+      !specialRoundPending &&
+      !previewingRoundEvent &&
+      !pendingSurprise &&
+      !showTwoPairs &&
+      !feedback &&
+      multiScoreFlashes.length === 0
+  );
+
   const isChallengeVisible = Boolean(
     pendingChallenge &&
+      !pendingFinalPlayer &&
       isRevealed &&
       !showRound1Ribbon &&
       !isTurnTransitioning &&
@@ -904,6 +916,10 @@ export function GameScreen({
       );
       return;
     }
+    if (isFinalMissionVisible) {
+      setModalMusicMode('final_mission');
+      return;
+    }
     if (pendingSurprise) {
       setModalMusicMode('bonus');
       return;
@@ -926,6 +942,7 @@ export function GameScreen({
     specialRoundPending,
     previewingRoundEvent,
     activeRoundEvent,
+    isFinalMissionVisible,
     pendingSurprise,
     showTwoPairs,
     isChallengeVisible,
@@ -956,6 +973,7 @@ export function GameScreen({
     if (
       submitLockRef.current ||
       feedback ||
+      pendingFinalPlayer ||
       pendingChallenge ||
       pendingSurprise ||
       specialRoundPending ||
@@ -1016,7 +1034,10 @@ export function GameScreen({
       });
     }
 
-    if (result.hasSurprise) {
+    if (result.hasSurprise || result.triggersFinalMission) {
+      if (result.triggersFinalMission && !result.hasSurprise) {
+        submitLockRef.current = false;
+      }
       return;
     }
 
@@ -1027,16 +1048,12 @@ export function GameScreen({
       isJackpot: result.isJackpot,
     });
 
-    const isLastRollOfGame =
-      (currentPlayerIndex + 1) % players.length === startingPlayerIndex && round >= totalRounds;
     const delay = result.isJackpot ? 1450 : 720;
     if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null;
-      if (!isLastRollOfGame) {
-        setFeedback(null);
-        submitLockRef.current = false;
-      }
+      setFeedback(null);
+      submitLockRef.current = false;
     }, delay);
   };
 
@@ -1130,38 +1147,7 @@ export function GameScreen({
     return '';
   };
 
-  const finalBannerConfig =
-    finalBanner?.stage === 1
-      ? {
-          text: 'Ostatnie 3 rundy!',
-          subtitle: `Runda ${finalBanner.roundNum}/${totalRounds} · Każdy rzut się liczy!`,
-          bg: '#FFF8E3',
-          border: '#E8C563',
-          bottom: '#C99B2E',
-          color: '#6E4500',
-          subColor: '#8A5B0A',
-        }
-      : finalBanner?.stage === 2
-      ? {
-          text: 'Zostały 2 rundy!',
-          subtitle: `Runda ${finalBanner.roundNum}/${totalRounds} · Finisz już blisko!`,
-          bg: '#FFF0C2',
-          border: '#DFAD3A',
-          bottom: '#B88318',
-          color: '#5F3C00',
-          subColor: '#7C4F08',
-        }
-      : finalBanner?.stage === 3
-      ? {
-          text: 'Ostatnia runda!',
-          subtitle: `Runda ${finalBanner.roundNum}/${totalRounds} · Wszystko na jedną kartę!`,
-          bg: '#FFE7A0',
-          border: '#D4921C',
-          bottom: '#A86E08',
-          color: '#543200',
-          subColor: '#724604',
-        }
-      : null;
+  void FinalRoundToastArtwork;
 
   return (
     <div className="h-[100dvh] w-full overflow-hidden game-canvas paper-grain flex flex-col">
@@ -1228,38 +1214,27 @@ export function GameScreen({
             edgeColor="#B9ACD9"
           />
           <span className="font-display font-extrabold text-[28px] text-[#352B52] leading-none tabular-nums whitespace-nowrap">
-            Runda {normalRibbon.roundNum} / {totalRounds}
+            Runda {normalRibbon.roundNum}
           </span>
         </div>
       )}
 
-      {/* Large animated final-rounds toast with custom stage SVG (~2700ms, voice-synced, non-blocking) */}
-      {finalBanner && finalBannerConfig && (
+      {/* Brief celebratory toast when a player completes Final Mission ("Cel osiągnięty!") */}
+      {finalMissionToast && (
         <div
-          style={{
-            backgroundColor: finalBannerConfig.bg,
-            borderColor: finalBannerConfig.border,
-            borderBottomColor: finalBannerConfig.bottom,
-            color: finalBannerConfig.color,
-          }}
-          className={`fixed top-[calc(max(12px,env(safe-area-inset-top))+64px)] left-1/2 z-[60] w-[calc(100%-32px)] max-w-[348px] px-5 py-4 rounded-3xl border-2 border-b-[5px] shadow-[0_22px_44px_-12px_rgba(140,94,12,0.42)] flex flex-col items-center justify-center gap-1.5 text-center pointer-events-none select-none ${
-            finalBanner.exiting ? 'animate-final-banner-exit' : 'animate-final-banner-enter'
-          }`}
+          key={`fm-toast-${finalMissionToast.key}`}
           role="status"
           aria-live="polite"
+          className="fixed top-[calc(max(12px,env(safe-area-inset-top))+64px)] left-1/2 -translate-x-1/2 z-[62] px-5 py-3 rounded-3xl bg-[#FFF8E3] border-2 border-[#E6BD5A] border-b-[5px] border-b-[#C99B2E] shadow-[0_18px_36px_-12px_rgba(140,94,12,0.4)] flex items-center gap-2 pointer-events-none select-none animate-final-banner-enter"
         >
-          <FinalRoundToastArtwork stage={finalBanner.stage} />
-          <span className="font-display font-extrabold text-[28px] sm:text-[30px] leading-none tracking-tight">
-            {finalBannerConfig.text}
-          </span>
-          <span
-            style={{ color: finalBannerConfig.subColor }}
-            className="text-[15px] font-bold leading-tight"
-          >
-            {finalBannerConfig.subtitle}
+          <Sparkles className="w-6 h-6 text-[#C98A18] shrink-0" />
+          <span className="font-display font-extrabold text-[22px] sm:text-[24px] text-[#6E4500] leading-none whitespace-nowrap">
+            {finalMissionToast.text}
           </span>
         </div>
       )}
+
+
 
       <AmbientLifeLayer
         packId="koci-dom"
@@ -1267,6 +1242,9 @@ export function GameScreen({
           !isRevealed ||
             isRulesOpen ||
             showTwoPairs ||
+            pendingFinalPlayer ||
+            isFinalMissionVisible ||
+            finalMissionToast ||
             pendingChallenge ||
             isChallengeVisible ||
             pendingSurprise ||
@@ -1297,42 +1275,35 @@ export function GameScreen({
       )}
 
       <div className="app-shell flex-1 min-h-0 safe-pt safe-pb flex flex-col gap-1.5">
-        {/* Clean Top HUD Bar: Runda X/Y (+ final pill OR pinned special round badge) | Cofnij (opt) | ? | Pauza pill */}
-        <header
-          className={`shrink-0 flex justify-between gap-2 ${
-            finalStage > 0 || (activeRoundEvent && activeRoundEvent.round === round)
-              ? 'items-start min-h-[54px]'
-              : 'items-center h-11'
-          }`}
-        >
+        {/* Clean Top HUD Bar: Partia X/Y · Cel: 18 pkt · Runda N (+ Finał! / Specjalna badge) | Cofnij | ? | Pauza */}
+        <header className="shrink-0 flex justify-between items-start gap-2 min-h-[50px]">
           <div className="flex flex-col items-start justify-center gap-1 min-w-0">
-            <span
-              key={`rc-${headerHopKey}-${specialHeaderPulseKey}`}
-              className={`inline-block rounded-lg px-1 -ml-1 font-display font-extrabold text-[22px] text-[#263038] tabular-nums leading-none whitespace-nowrap origin-left ${
-                specialHeaderPulseKey > 0 && specialRoundPending?.stage === 'intro'
-                  ? 'animate-round-counter-special text-[#4B3C82]'
-                  : headerHopKey > 0
-                  ? 'animate-round-counter-hop'
-                  : ''
-              }`}
-            >
-              Runda {round}/{totalRounds}
-            </span>
+            <div className="flex items-baseline gap-2 min-w-0 flex-wrap">
+              <span className="font-display font-extrabold text-[19px] sm:text-[21px] text-[#263038] tabular-nums leading-none whitespace-nowrap">
+                Partia {tournamentCurrentMatch}/{tournamentTotalMatches}
+              </span>
+              <span className="px-1.5 py-0.5 rounded-md bg-[#F2EEF9] border border-[#B9ACD9] text-[12px] font-extrabold text-[#453870] tabular-nums leading-none whitespace-nowrap">
+                Cel: {targetScore} pkt
+              </span>
+            </div>
 
             <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-              {finalStage === 1 && (
-                <span className="px-2 py-0.5 rounded-full bg-[#FFF6DC] border border-[#EED07A] text-[13px] sm:text-[14px] font-extrabold text-[#734D00] leading-none whitespace-nowrap">
-                  3 do końca
-                </span>
-              )}
-              {finalStage === 2 && (
-                <span className="px-2 py-0.5 rounded-full bg-[#FFEFBE] border-[1.5px] border-[#E2B547] text-[13px] sm:text-[14px] font-extrabold text-[#664100] leading-none whitespace-nowrap animate-final-pill-breathe">
-                  2 do końca
-                </span>
-              )}
-              {finalStage === 3 && (
-                <span className="px-2 py-0.5 rounded-full bg-[#FFE8A3] border-[1.5px] border-[#D99B26] text-[13px] sm:text-[14px] font-extrabold text-[#5C3900] leading-none whitespace-nowrap inline-flex items-center gap-1 animate-final-pill-glow">
-                  <Sparkles className="w-3.5 h-3.5 text-[#A86F08] shrink-0" aria-hidden="true" />
+              <span
+                key={`rc-${headerHopKey}-${specialHeaderPulseKey}`}
+                className={`inline-block rounded-md text-[13px] font-extrabold text-[#453870] tabular-nums leading-none whitespace-nowrap origin-left ${
+                  specialHeaderPulseKey > 0 && specialRoundPending?.stage === 'intro'
+                    ? 'animate-round-counter-special text-[#4B3C82]'
+                    : headerHopKey > 0
+                    ? 'animate-round-counter-hop'
+                    : ''
+                }`}
+              >
+                Runda {round}
+              </span>
+
+              {finalRoundTriggered && (
+                <span className="px-2 py-0.5 rounded-full bg-[#FFE8A3] border-[1.5px] border-[#D99B26] text-[12px] font-extrabold text-[#5C3900] leading-none whitespace-nowrap inline-flex items-center gap-1 animate-final-pill-glow">
+                  <Sparkles className="w-3 h-3 text-[#A86F08] shrink-0" aria-hidden="true" />
                   <span>Ostatnia runda!</span>
                 </span>
               )}
@@ -1433,6 +1404,10 @@ export function GameScreen({
                 const isFlyingIntoThis = crownFlight?.toId === player.id;
                 const isCurrent = !isRoundTransition && player.id === currentPlayer.id;
                 const isFlashing = scoreFlash?.playerId === player.id;
+                const isReadyForFinal = player.score >= targetScore;
+                const hasDoneFinal = completedFinalPlayerIds.includes(player.id);
+                const cups = tournamentWinsByPlayer[player.id] ?? 0;
+                const pct = Math.min(100, Math.round((player.score / targetScore) * 100));
 
                 return (
                   <div
@@ -1442,11 +1417,11 @@ export function GameScreen({
                       else playerCardRefs.current.delete(player.id);
                     }}
                     style={{
-                      backgroundColor: isCurrent ? pPal.soft : '#FFFFFF',
-                      borderColor: isCurrent ? pPal.accent : '#DCD7CE',
-                      borderBottomColor: isCurrent ? pPal.edge : '#C6C0B5',
+                      backgroundColor: isCurrent ? pPal.soft : isReadyForFinal ? '#FFFBF0' : '#FFFFFF',
+                      borderColor: isReadyForFinal ? '#D99B26' : isCurrent ? pPal.accent : '#DCD7CE',
+                      borderBottomColor: isReadyForFinal ? '#A86E08' : isCurrent ? pPal.edge : '#C6C0B5',
                     }}
-                    className="relative shrink-0 min-w-[108px] snap-center rounded-2xl border-2 border-b-[3px] px-2 py-1.5 flex items-center gap-1.5 transition-colors duration-[250ms] ease-out"
+                    className="relative shrink-0 min-w-[116px] snap-center rounded-2xl border-2 border-b-[3px] px-2 py-1.5 flex items-center gap-1.5 transition-colors duration-[250ms] ease-out"
                   >
                     {isLeader && !isFlyingIntoThis && (
                       <span
@@ -1457,6 +1432,17 @@ export function GameScreen({
                         <CrownSparkles burstKey={sparkleKeys[player.id] ?? 0} />
                         <Crown className="w-3 h-3 fill-[#FFE38A] text-[#6E4500]" />
                         <span>#1</span>
+                      </span>
+                    )}
+                    {isReadyForFinal && (
+                      <span
+                        className={`absolute -top-3 right-1 px-1.5 h-[20px] rounded-full border text-white text-[10px] font-extrabold flex items-center leading-none z-10 ${
+                          hasDoneFinal
+                            ? 'bg-[#54448D] border-[#3E316D]'
+                            : 'bg-[#6B5AA6] border-[#4F4085]'
+                        }`}
+                      >
+                        {hasDoneFinal ? 'Cel ✓' : 'Finał!'}
                       </span>
                     )}
                     {isExiting && (
@@ -1472,26 +1458,40 @@ export function GameScreen({
                     <CatAvatar
                       style={player.cat}
                       color={player.color}
+                      equipped={equippedGadgetsByPlayer[player.id]}
+                      gadgetMode="compact"
                       className="w-9 h-9 shrink-0"
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="text-[13px] font-extrabold text-[#263038] leading-tight whitespace-nowrap">
-                        {player.name}
-                      </p>
-                      <div className="flex items-baseline gap-1 leading-none mt-0.5">
+                      <div className="flex items-center justify-between gap-1">
+                        <p className="text-[12px] font-extrabold text-[#263038] leading-tight whitespace-nowrap truncate">
+                          {player.name}
+                        </p>
+                        {cups > 0 && (
+                          <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold text-[#6E4500] tabular-nums shrink-0">
+                            <TrophyIcon className="w-3 h-3" />
+                            {cups}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-baseline gap-0.5 leading-none mt-0.5">
                         <AnimatedScore
                           value={player.score}
                           style={{ color: isCurrent ? pPal.text : '#263038' }}
-                          className="font-display font-extrabold text-2xl tabular-nums leading-none"
+                          className="font-display font-extrabold text-xl tabular-nums leading-none"
                         />
-                        {isCurrent && (
-                          <span
-                            style={{ color: pPal.text }}
-                            className="text-[12px] font-extrabold leading-none"
-                          >
-                            Teraz
-                          </span>
-                        )}
+                        <span className="text-[11px] font-bold text-[#52606A] tabular-nums">
+                          /{targetScore}
+                        </span>
+                      </div>
+                      <div className="w-full h-1 rounded-full bg-[#E5E0D7] mt-1 overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-300"
+                          style={{
+                            width: `${pct}%`,
+                            backgroundColor: isReadyForFinal ? '#D99B26' : pPal.accent,
+                          }}
+                        />
                       </div>
                     </div>
 
@@ -1542,6 +1542,10 @@ export function GameScreen({
                 const isCurrent = !isRoundTransition && player.id === currentPlayer.id;
                 const isFlashing = scoreFlash?.playerId === player.id;
                 const isThree = players.length === 3;
+                const isReadyForFinal = player.score >= targetScore;
+                const hasDoneFinal = completedFinalPlayerIds.includes(player.id);
+                const cups = tournamentWinsByPlayer[player.id] ?? 0;
+                const pct = Math.min(100, Math.round((player.score / targetScore) * 100));
 
                 return (
                   <div
@@ -1551,14 +1555,14 @@ export function GameScreen({
                       else playerCardRefs.current.delete(player.id);
                     }}
                     style={{
-                      backgroundColor: isCurrent ? pPal.soft : '#FFFFFF',
-                      borderColor: isCurrent ? pPal.accent : '#DCD7CE',
-                      borderBottomColor: isCurrent ? pPal.edge : '#C6C0B5',
+                      backgroundColor: isCurrent ? pPal.soft : isReadyForFinal ? '#FFFBF0' : '#FFFFFF',
+                      borderColor: isReadyForFinal ? '#D99B26' : isCurrent ? pPal.accent : '#DCD7CE',
+                      borderBottomColor: isReadyForFinal ? '#A86E08' : isCurrent ? pPal.edge : '#C6C0B5',
                     }}
-                    className={`relative rounded-2xl border-2 border-b-[3px] transition-colors duration-[250ms] ease-out flex items-center ${
+                    className={`relative rounded-2xl border-2 border-b-[3px] transition-colors duration-[250ms] ease-out flex flex-col gap-1 ${
                       isThree
-                        ? 'flex-col justify-center px-1.5 py-1.5 text-center gap-0.5'
-                        : 'justify-between px-2 py-1.5 gap-1.5'
+                        ? 'px-1.5 py-1.5 text-center items-center justify-center'
+                        : 'px-2 py-1.5'
                     }`}
                   >
                     {isLeader && !isFlyingIntoThis && (
@@ -1572,6 +1576,17 @@ export function GameScreen({
                         <span>#1</span>
                       </span>
                     )}
+                    {isReadyForFinal && (
+                      <span
+                        className={`absolute -top-3 right-1 px-1.5 h-[20px] rounded-full border text-white text-[10px] font-extrabold flex items-center leading-none z-10 whitespace-nowrap ${
+                          hasDoneFinal
+                            ? 'bg-[#54448D] border-[#3E316D]'
+                            : 'bg-[#6B5AA6] border-[#4F4085]'
+                        }`}
+                      >
+                        {hasDoneFinal ? 'Cel ✓' : 'Finał!'}
+                      </span>
+                    )}
                     {isExiting && (
                       <span
                         className="pointer-events-none absolute -top-3 -left-1 px-1.5 h-[22px] rounded-full bg-[#F5C74F] border border-[#C99B2E] flex items-center gap-0.5 text-[12px] font-extrabold text-[#6E4500] shadow-xs z-10 animate-crown-exit"
@@ -1582,46 +1597,59 @@ export function GameScreen({
                       </span>
                     )}
 
-                    <div
-                      className={`flex items-center min-w-0 ${
-                        isThree ? 'flex-col gap-0.5' : 'gap-1.5'
-                      }`}
-                    >
-                      <CatAvatar
-                        style={player.cat}
-                        color={player.color}
-                        className={`shrink-0 ${
-                          players.length === 1 ? 'w-11 h-11' : 'w-9 h-9'
+                    <div className={`w-full flex items-center ${isThree ? 'flex-col gap-0.5' : 'justify-between gap-1.5'}`}>
+                      <div
+                        className={`flex items-center min-w-0 ${
+                          isThree ? 'flex-col gap-0.5' : 'gap-1.5'
                         }`}
-                      />
-                      <div className={isThree ? '' : 'min-w-0'}>
-                        <p className="text-[clamp(13px,3.6vw,15px)] font-extrabold text-[#263038] leading-tight whitespace-nowrap">
-                          {player.name}
-                        </p>
-                        {isCurrent && (
-                          <p
-                            style={{ color: pPal.text }}
-                            className="text-[12px] font-extrabold leading-tight whitespace-nowrap"
-                          >
-                            Teraz
+                      >
+                        <CatAvatar
+                          style={player.cat}
+                          color={player.color}
+                          equipped={equippedGadgetsByPlayer[player.id]}
+                          gadgetMode="compact"
+                          className={`shrink-0 ${
+                            players.length === 1 ? 'w-11 h-11' : 'w-9 h-9'
+                          }`}
+                        />
+                        <div className={isThree ? '' : 'min-w-0'}>
+                          <p className="text-[clamp(12px,3.5vw,15px)] font-extrabold text-[#263038] leading-tight whitespace-nowrap truncate">
+                            {player.name}
                           </p>
-                        )}
+                          <div className={`flex items-center gap-1 leading-none mt-0.5 ${isThree ? 'justify-center' : ''}`}>
+                            {cups > 0 && (
+                              <span className="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-[#6E4500] tabular-nums">
+                                <TrophyIcon className="w-3.5 h-3.5" />
+                                {cups}
+                              </span>
+                            )}
+                            {isCurrent && (
+                              <span
+                                style={{ color: pPal.text }}
+                                className="text-[11px] font-extrabold leading-none whitespace-nowrap"
+                              >
+                                Teraz
+                              </span>
+                            )}
+                          </div>
+                        </div>
                       </div>
-                    </div>
 
-                    <div className="relative shrink-0 flex items-baseline gap-0.5">
-                      <AnimatedScore
-                        value={player.score}
-                        style={{ color: isCurrent ? pPal.text : '#263038' }}
-                        className={`font-display font-extrabold tabular-nums leading-none ${
-                          players.length === 1
-                            ? 'text-[32px]'
-                            : isThree
-                            ? 'text-[22px]'
-                            : 'text-[26px]'
-                        }`}
-                      />
-                      <span className="text-[12px] font-bold text-[#52606A]">pkt</span>
+                      <div className="relative shrink-0 flex items-baseline gap-0.5">
+                        <AnimatedScore
+                          value={player.score}
+                          style={{ color: isCurrent ? pPal.text : '#263038' }}
+                          className={`font-display font-extrabold tabular-nums leading-none ${
+                            players.length === 1
+                              ? 'text-[30px]'
+                              : isThree
+                              ? 'text-[21px]'
+                              : 'text-[25px]'
+                          }`}
+                        />
+                        <span className="text-[11px] font-bold text-[#52606A] tabular-nums">
+                          /{targetScore}
+                        </span>
 
                       {isFlashing && (
                         <span
@@ -1645,6 +1673,17 @@ export function GameScreen({
                           </span>
                         );
                       })()}
+                      </div>
+                    </div>
+
+                    <div className="w-full h-1.5 rounded-full bg-[#ECE7DE] overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{
+                          width: `${pct}%`,
+                          backgroundColor: isReadyForFinal ? '#D99B26' : pPal.accent,
+                        }}
+                      />
                     </div>
                   </div>
                 );
@@ -1703,6 +1742,8 @@ export function GameScreen({
               <CatAvatar
                 style={currentPlayer.cat}
                 color={currentPlayer.color}
+                equipped={equippedGadgetsByPlayer[currentPlayer.id]}
+                gadgetMode="full"
                 className="w-11 h-11 shrink-0"
               />
               <div className="min-w-0 flex-1">
@@ -1786,6 +1827,8 @@ export function GameScreen({
                 <CatAvatar
                   style={feedback.player.cat}
                   color={feedback.player.color}
+                  equipped={equippedGadgetsByPlayer[feedback.player.id]}
+                  gadgetMode="full"
                   className="w-24 h-24"
                 />
               </div>
@@ -1987,6 +2030,7 @@ export function GameScreen({
                     isRoundTransition ||
                     showTwoPairs ||
                     feedback ||
+                    pendingFinalPlayer ||
                     pendingChallenge ||
                     pendingSurprise ||
                     specialRoundPending ||
@@ -2043,6 +2087,18 @@ export function GameScreen({
           player={currentPlayer}
           onResolve={handleTwoPairsResolve}
           onCancel={() => setShowTwoPairs(false)}
+        />
+      )}
+
+      {isFinalMissionVisible && pendingFinalPlayer && (
+        <FinalMissionModal
+          player={pendingFinalPlayer}
+          equipped={equippedGadgetsByPlayer[pendingFinalPlayer.id]}
+          targetScore={targetScore}
+          musicEnabled={musicEnabled}
+          onToggleMusic={onToggleMusic}
+          onSuccess={onFinalMissionSuccess}
+          onFail={onFinalMissionFail}
         />
       )}
 

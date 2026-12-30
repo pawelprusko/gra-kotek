@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CatAvatar } from './CatAvatar';
-import { ACCENT_PALETTES, type Player } from '../game/types';
+import { ACCENT_PALETTES, type EquippedGadgets, type Player } from '../game/types';
 
 interface TurnTransitionOverlayProps {
   player: Player | null;
+  equipped?: EquippedGadgets;
   transitionKey: number;
   reducedMotion: boolean;
 }
@@ -16,6 +17,7 @@ interface TurnTransitionOverlayProps {
  */
 export function TurnTransitionOverlay({
   player,
+  equipped,
   transitionKey,
   reducedMotion,
 }: TurnTransitionOverlayProps) {
@@ -68,6 +70,8 @@ export function TurnTransitionOverlay({
           <CatAvatar
             style={player.cat}
             color={player.color}
+            equipped={equipped}
+            gadgetMode="full"
             className="w-[114px] h-[114px]"
           />
         </div>

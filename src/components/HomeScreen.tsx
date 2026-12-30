@@ -3,6 +3,7 @@ import { CatAvatar } from './CatAvatar';
 import { BrandMascotCluster } from './BrandMascotCluster';
 import { PWAInstallButton } from './PWAInstallButton';
 import {
+  formatMatchesPl,
   formatPlayersPl,
   GAME_MODES,
   type ActiveMatchState,
@@ -32,9 +33,10 @@ export function HomeScreen({
   const mascotCat = lastSquad?.players[0]?.cat ?? 'gules';
   const mascotColor = lastSquad?.players[0]?.color ?? 'blekit';
 
-  const lastModeLabel = lastSquad
-    ? GAME_MODES.find((m) => m.id === lastSquad.modeId)?.label ?? 'Szybka'
-    : '';
+  const lastModeMeta = lastSquad
+    ? GAME_MODES.find((m) => m.id === lastSquad.modeId) ?? GAME_MODES[1]
+    : null;
+  const lastModeLabel = lastModeMeta ? formatMatchesPl(lastModeMeta.matches) : '';
 
   // Strictly ONE primary button on HomeScreen: Resume > Quick Start > New Game
   const hasActiveMatch = Boolean(activeMatch);
@@ -112,7 +114,9 @@ export function HomeScreen({
             >
               <RotateCcw className="w-5 h-5 shrink-0" />
               <span>
-                Wznów grę (Runda {activeMatch.round} z {activeMatch.totalRounds})
+                {activeMatch.matchWinnerPhase
+                  ? `Wznów turniej (Po partii ${activeMatch.tournamentCurrentMatch}/${activeMatch.tournamentTotalMatches})`
+                  : `Wznów turniej (Partia ${activeMatch.tournamentCurrentMatch}/${activeMatch.tournamentTotalMatches} · R${activeMatch.round})`}
               </span>
             </button>
           )}

@@ -1,26 +1,80 @@
-import { ACCENT_PALETTES, type AccentColorId, type CatStyleId } from '../game/types';
+import { useId } from 'react';
+import {
+  ACCENT_PALETTES,
+  type AccentColorId,
+  type CatStyleId,
+  type EquippedGadgets,
+} from '../game/types';
+import { renderGadgetSvgLayer } from '../game/avatarGadgets';
 
 interface CatAvatarProps {
   style: CatStyleId;
   color: AccentColorId;
   className?: string;
+  equipped?: EquippedGadgets;
+  gadgetMode?: 'full' | 'compact' | 'none';
 }
 
 const INK = '#2B333C';
 const CHEEK = '#F5C6B8';
 
-export function CatAvatar({ style, color, className = 'w-14 h-14' }: CatAvatarProps) {
+export function CatAvatar({
+  style,
+  color,
+  className = 'w-14 h-14',
+  equipped,
+  gadgetMode = 'none',
+}: CatAvatarProps) {
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const palette = ACCENT_PALETTES[color];
+  const active = gadgetMode === 'none' ? undefined : equipped;
+  const showFull = gadgetMode === 'full' && Boolean(active);
+  const showBackdrop =
+    (gadgetMode === 'full' || gadgetMode === 'compact') && Boolean(active?.backdrop);
+  const showFrame =
+    (gadgetMode === 'full' || gadgetMode === 'compact') && Boolean(active?.frame);
+
+  // Outer viewBox wraps inner cat circle (center 40,41, r=34) translated by (24,22) -> outer center (64,63).
+  // full: x:-24..104, y:-22..106 (full breathing room for wings, companion, emblem)
+  // compact: x:-8..88, y:-8..88 (shows backdrop + frame cleanly at 32-36px)
+  // none: x:0..80, y:1..81 (tight framing for undecorated cats)
+  const viewBox =
+    gadgetMode === 'full'
+      ? '0 0 128 128'
+      : gadgetMode === 'compact'
+      ? '16 15 96 96'
+      : '24 23 80 80';
+
+  const bgClipId = `cat-bg-clip-${uid}`;
 
   return (
     <svg
-      viewBox="0 0 80 80"
+      viewBox={viewBox}
       className={className}
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
-      <circle cx="40" cy="41" r="34" fill={palette.softStrong} />
+      <g transform="translate(24, 22)">
+        {/* 1. Wings strictly behind the cat circle on left & right edges */}
+        {showFull && active?.wings && renderGadgetSvgLayer(active.wings, uid)}
+
+        {/* Base circle */}
+        <circle cx="40" cy="41" r="34" fill={palette.softStrong} />
+
+        {/* 2. Backdrop clipped neatly inside the circle, strictly behind cat silhouette */}
+        {showBackdrop && active?.backdrop && (
+          <g>
+            <defs>
+              <clipPath id={bgClipId}>
+                <circle cx="40" cy="41" r="34" />
+              </clipPath>
+            </defs>
+            <g clipPath={`url(#${bgClipId})`}>
+              {renderGadgetSvgLayer(active.backdrop, uid)}
+            </g>
+          </g>
+        )}
 
       {/* 1. GULES — Ginger cat with round dark glasses */}
       {style === 'gules' && (
@@ -247,6 +301,16 @@ export function CatAvatar({ style, color, className = 'w-14 h-14' }: CatAvatarPr
           <path d="M61 48.5 L67.5 47 M61 52.5 L67 53.5" stroke="#CBD4DC" strokeWidth="1.6" strokeLinecap="round" opacity="0.7" />
         </g>
       )}
+
+        {/* 3. Outer decorative frame ring (strictly outside r=34) */}
+        {showFrame && active?.frame && renderGadgetSvgLayer(active.frame, uid)}
+
+        {/* 4. Floating companion strictly outside upper rim corners */}
+        {showFull && active?.companion && renderGadgetSvgLayer(active.companion, uid)}
+
+        {/* 5. Hanging talisman strictly below bottom edge (y >= 77) */}
+        {showFull && active?.emblem && renderGadgetSvgLayer(active.emblem, uid)}
+      </g>
     </svg>
   );
 }

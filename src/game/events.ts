@@ -318,8 +318,7 @@ export function maybeDrawChallenge(
   _playerCount: number,
   opts?: {
     isSpecialRoundStart?: boolean;
-    currentRound?: number;
-    totalRounds?: number;
+    isEndgame?: boolean;
     playerCompletedTurns?: number;
     allPlayerIds?: string[];
   }
@@ -351,15 +350,12 @@ export function maybeDrawChallenge(
     };
   }
 
-  const isFinalRound =
-    typeof opts?.currentRound === 'number' &&
-    typeof opts?.totalRounds === 'number' &&
-    opts.currentRound === opts.totalRounds;
+  const isEndgame = Boolean(opts?.isEndgame);
   const playerBonusCount = bonusCounts[playerId] ?? 0;
 
-  // Give priority to a rescue Koci bonus in the final round if this player still has 0 bonuses
+  // Give priority to a rescue Koci bonus in endgame (someone at TARGET_SCORE - 4+) if this player still has 0 bonuses
   const bonusUrgent =
-    isFinalRound && playerBonusCount === 0 && turnsSinceLastBonus >= BONUS_COOLDOWN_TURNS;
+    isEndgame && playerBonusCount === 0 && turnsSinceLastBonus >= BONUS_COOLDOWN_TURNS;
 
   const blockedByCooldown = turnsSinceLastTask < TASK_COOLDOWN_TURNS;
 
@@ -388,7 +384,7 @@ export function maybeDrawChallenge(
       ? Math.min(...opts.allPlayerIds.map((id) => taskCounts[id] ?? 0))
       : 0;
 
-  const forceEndgameTask = isFinalRound && playerTaskCount === 0;
+  const forceEndgameTask = isEndgame && playerTaskCount === 0;
   const forcePity = eligibleTurnsSinceLastTask >= TASK_PITY_ELIGIBLE_TURNS;
 
   const getsTaskFairnessBoost =
@@ -460,8 +456,7 @@ export function maybeDrawSurprise(
     playerCompletedTurns: number;
     playerCount: number;
     hadTaskThisTurn?: boolean;
-    currentRound?: number;
-    totalRounds?: number;
+    isEndgame?: boolean;
   }
 ): { story: SurpriseStory | null; nextState: EventBagState } {
   const playerId = opts.playerId;
@@ -520,10 +515,7 @@ export function maybeDrawSurprise(
   const getsFairnessBoost =
     playerBonusCount === 0 && opts.playerCompletedTurns >= 2 && totalBonusesAtTable >= 1;
 
-  const isEndgameRescueWindow =
-    typeof opts.currentRound === 'number' &&
-    typeof opts.totalRounds === 'number' &&
-    opts.currentRound >= Math.max(4, opts.totalRounds - 1);
+  const isEndgameRescueWindow = Boolean(opts.isEndgame);
   const forceEndgameBonus =
     isEndgameRescueWindow && playerBonusCount === 0 && opts.playerCompletedTurns >= 2;
 

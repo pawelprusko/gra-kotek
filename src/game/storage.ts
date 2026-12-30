@@ -1,13 +1,20 @@
 import {
   ACCENT_ORDER,
   CAT_STYLES,
+  TARGET_SCORE,
+  TOURNAMENT_LENGTHS,
   type AccentColorId,
   type ActiveMatchState,
   type CatStyleId,
+  type EquippedGadgets,
+  type GadgetId,
   type GameModeId,
+  type MatchWinnerPhaseState,
   type PlayerProfile,
   type SavedSquad,
+  type TournamentLength,
 } from './types';
+import { sanitizeEquippedGadgets, sanitizeOwnedGadgets } from './avatarGadgets';
 
 const KEYS = {
   match: 'kocie-oczka-active-match-v1',
@@ -32,6 +39,8 @@ export interface PersistentEventDecks {
 }
 
 const VALID_COLOR_SET = new Set<string>(ACCENT_ORDER);
+const VALID_TOURNAMENT_LENGTHS = new Set<number>(TOURNAMENT_LENGTHS);
+const VALID_MODE_IDS = new Set<string>(['express', 'quick', 'classic', 'long']);
 
 const CAT_MAP: Record<string, CatStyleId> = {
   gules: 'gules',
@@ -128,117 +137,288 @@ export function saveAudioPrefs(prefs: AudioPrefs) {
   }
 }
 
+function isTournamentLength(value: unknown): value is TournamentLength {
+  return typeof value === 'number' && VALID_TOURNAMENT_LENGTHS.has(value);
+}
+
+function sanitizeMatchWinnerPhase(
+  raw: unknown,
+  validPlayerIds: Set<string>,
+  tournamentTotalMatches: TournamentLength
+): MatchWinnerPhaseState | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Partial<MatchWinnerPhaseState>;
+  if (!Array.isArray(obj.winnerIds) || obj.winnerIds.length === 0) return null;
+  const winnerIds = obj.winnerIds.filter(
+    (id): id is string => typeof id === 'string' && validPlayerIds.has(id)
+  );
+  if (winnerIds.length === 0) return null;
+
+  const finalScoresByPlayer: Record<string, number> = {};
+  if (obj.finalScoresByPlayer && typeof obj.finalScoresByPlayer === 'object') {
+    for (const [id, score] of Object.entries(obj.finalScoresByPlayer)) {
+      if (validPlayerIds.has(id) && typeof score === 'number') {
+        finalScoresByPlayer[id] = score;
+      }
+    }
+  }
+
+  const rewards = Array.isArray(obj.rewards)
+    ? obj.rewards
+        .filter((r) => r && typeof r.playerId === 'string' && validPlayerIds.has(r.playerId))
+        .map((r) => ({
+          playerId: r.playerId,
+          choices: sanitizeOwnedGadgets(r.choices),
+          claimedGadgetId:
+            typeof r.claimedGadgetId === 'string' &&
+            sanitizeOwnedGadgets([r.claimedGadgetId]).length === 1
+              ? (r.claimedGadgetId as GadgetId)
+              : null,
+        }))
+    : [];
+
+  const matchNumber =
+    typeof obj.matchNumber === 'number' && Number.isInteger(obj.matchNumber) && obj.matchNumber >= 1
+      ? Math.min(tournamentTotalMatches, obj.matchNumber)
+      : 1;
+
+  const currentRewardIndex =
+    typeof obj.currentRewardIndex === 'number' &&
+    Number.isInteger(obj.currentRewardIndex) &&
+    obj.currentRewardIndex >= 0
+      ? Math.min(rewards.length, obj.currentRewardIndex)
+      : 0;
+
+  return {
+    matchNumber,
+    winnerIds,
+    finalScoresByPlayer,
+    rewards,
+    currentRewardIndex,
+    isTournamentFinal: Boolean(obj.isTournamentFinal),
+  };
+}
+
+/**
+ * Pure helper for safe migration/loading of persisted match state.
+ * Legacy round-based saves (missing tournament fields) are safely rejected & cleared
+ * so the app never crashes with a white screen or JS error.
+ */
+export function parseActiveMatchRaw(raw: string | null): {
+  match: ActiveMatchState | null;
+  shouldClearLegacy: boolean;
+} {
+  if (!raw) return { match: null, shouldClearLegacy: false };
+  try {
+    const parsed = JSON.parse(raw) as Partial<ActiveMatchState> & { totalRounds?: number };
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      !Array.isArray(parsed.players) ||
+      parsed.players.length < 1 ||
+      parsed.players.length > 8 ||
+      typeof parsed.round !== 'number'
+    ) {
+      return { match: null, shouldClearLegacy: true };
+    }
+
+    // Legacy fixed-round save detection (no tournamentTotalMatches / targetScore)
+    if (!isTournamentLength(parsed.tournamentTotalMatches) || typeof parsed.tournamentCurrentMatch !== 'number') {
+      return { match: null, shouldClearLegacy: true };
+    }
+
+    const migratedPlayers = migrateUniqueColors(
+      parsed.players.map((p, idx) => ({
+        ...p,
+        color: p.color as string,
+        cat: CAT_MAP[p.cat] ?? CAT_STYLES[idx % CAT_STYLES.length].id,
+      }))
+    );
+    const validPlayerIds = new Set(migratedPlayers.map((p) => p.id));
+
+    const normalizeEventState = (es: ActiveMatchState['eventState'] | undefined) => {
+      const turnsSinceLastTask =
+        typeof es?.turnsSinceLastTask === 'number'
+          ? es.turnsSinceLastTask
+          : typeof es?.turnsSinceChallenge === 'number'
+          ? es.turnsSinceChallenge
+          : 2;
+      const turnsSinceLastBonus =
+        typeof es?.turnsSinceLastBonus === 'number' ? es.turnsSinceLastBonus : 1;
+      const eligibleTurnsSinceLastTask =
+        typeof es?.eligibleTurnsSinceLastTask === 'number'
+          ? es.eligibleTurnsSinceLastTask
+          : Math.max(0, turnsSinceLastTask - 2);
+      const hydratePerPlayer = (
+        existing: Record<string, number> | undefined,
+        fallbackValue: number
+      ): Record<string, number> => {
+        const out: Record<string, number> =
+          existing && typeof existing === 'object' ? { ...existing } : {};
+        for (const p of migratedPlayers) {
+          if (typeof out[p.id] !== 'number') {
+            out[p.id] = fallbackValue;
+          }
+        }
+        return out;
+      };
+      return {
+        challengeBag: Array.isArray(es?.challengeBag) ? es.challengeBag : [],
+        challengeLastPlayerId: es?.challengeLastPlayerId ?? null,
+        challengeGlobalCooldown: Boolean(es?.challengeGlobalCooldown),
+        turnsSinceChallenge: typeof es?.turnsSinceChallenge === 'number' ? es.turnsSinceChallenge : turnsSinceLastTask,
+        turnsSinceLastBonus,
+        turnsSinceLastTask,
+        eligibleTurnsSinceLastTask,
+        turnsSinceLastBonusByPlayer: hydratePerPlayer(
+          es?.turnsSinceLastBonusByPlayer,
+          turnsSinceLastBonus
+        ),
+        turnsSinceLastTaskByPlayer: hydratePerPlayer(
+          es?.turnsSinceLastTaskByPlayer,
+          turnsSinceLastTask
+        ),
+        eligibleTurnsSinceLastTaskByPlayer: hydratePerPlayer(
+          es?.eligibleTurnsSinceLastTaskByPlayer,
+          eligibleTurnsSinceLastTask
+        ),
+        hadTaskThisTurn: Boolean(es?.hadTaskThisTurn),
+        bonusCountByPlayer:
+          es?.bonusCountByPlayer && typeof es.bonusCountByPlayer === 'object'
+            ? es.bonusCountByPlayer
+            : {},
+        largeBonusCountByPlayer: hydratePerPlayer(es?.largeBonusCountByPlayer, 0),
+        taskCountByPlayer:
+          es?.taskCountByPlayer && typeof es.taskCountByPlayer === 'object'
+            ? es.taskCountByPlayer
+            : {},
+        smallStoryBag: Array.isArray(es?.smallStoryBag) ? es.smallStoryBag : [],
+        mediumStoryBag: Array.isArray(es?.mediumStoryBag) ? es.mediumStoryBag : [],
+        largeStoryBag: Array.isArray(es?.largeStoryBag) ? es.largeStoryBag : [],
+        consolationStoryBag: Array.isArray(es?.consolationStoryBag) ? es.consolationStoryBag : [],
+      };
+    };
+
+    const tournamentTotalMatches = parsed.tournamentTotalMatches;
+    const tournamentCurrentMatch = Math.max(
+      1,
+      Math.min(tournamentTotalMatches, Math.floor(parsed.tournamentCurrentMatch))
+    );
+
+    const tournamentWinsByPlayer: Record<string, number> = {};
+    const ownedGadgetsByPlayer: Record<string, GadgetId[]> = {};
+    const equippedGadgetsByPlayer: Record<string, EquippedGadgets> = {};
+    for (const p of migratedPlayers) {
+      const rawWin = parsed.tournamentWinsByPlayer?.[p.id];
+      tournamentWinsByPlayer[p.id] =
+        typeof rawWin === 'number' && Number.isFinite(rawWin) && rawWin >= 0 ? Math.floor(rawWin) : 0;
+      ownedGadgetsByPlayer[p.id] = sanitizeOwnedGadgets(parsed.ownedGadgetsByPlayer?.[p.id]);
+      equippedGadgetsByPlayer[p.id] = sanitizeEquippedGadgets(
+        parsed.equippedGadgetsByPlayer?.[p.id]
+      );
+    }
+
+    const completedFinalPlayerIds = Array.isArray(parsed.completedFinalPlayerIds)
+      ? Array.from(
+          new Set(
+            parsed.completedFinalPlayerIds.filter(
+              (id): id is string => typeof id === 'string' && validPlayerIds.has(id)
+            )
+          )
+        )
+      : [];
+
+    const rawPendingFinal = parsed.pendingFinalMissionPlayerId;
+    const pendingFinalMissionPlayerId =
+      typeof rawPendingFinal === 'string' && validPlayerIds.has(rawPendingFinal)
+        ? rawPendingFinal
+        : null;
+
+    const currentPlayerIndex =
+      typeof parsed.currentPlayerIndex === 'number' &&
+      Number.isInteger(parsed.currentPlayerIndex) &&
+      parsed.currentPlayerIndex >= 0 &&
+      parsed.currentPlayerIndex < migratedPlayers.length
+        ? parsed.currentPlayerIndex
+        : 0;
+
+    const modeId: GameModeId =
+      typeof parsed.modeId === 'string' && VALID_MODE_IDS.has(parsed.modeId)
+        ? (parsed.modeId as GameModeId)
+        : 'quick';
+
+    const targetScore =
+      typeof parsed.targetScore === 'number' && parsed.targetScore >= 6
+        ? Math.floor(parsed.targetScore)
+        : TARGET_SCORE;
+
+    const matchWinnerPhase = sanitizeMatchWinnerPhase(
+      parsed.matchWinnerPhase,
+      validPlayerIds,
+      tournamentTotalMatches
+    );
+
+    const match: ActiveMatchState = {
+      modeId,
+      targetScore,
+      lastTargetScore:
+        typeof parsed.lastTargetScore === 'number' && parsed.lastTargetScore >= 6
+          ? Math.floor(parsed.lastTargetScore)
+          : targetScore,
+      tournamentTotalMatches,
+      tournamentCurrentMatch,
+      tournamentWinsByPlayer,
+      ownedGadgetsByPlayer,
+      equippedGadgetsByPlayer,
+      finalRoundTriggered: Boolean(parsed.finalRoundTriggered),
+      completedFinalPlayerIds,
+      pendingFinalMissionPlayerId,
+      matchWinnerPhase,
+      players: migratedPlayers,
+      currentPlayerIndex,
+      startingPlayerIndex: 0,
+      round: Math.max(1, Math.floor(parsed.round)),
+      eventState: normalizeEventState(parsed.eventState),
+      leaderIds: Array.isArray(parsed.leaderIds)
+        ? parsed.leaderIds.filter((id): id is string => typeof id === 'string' && validPlayerIds.has(id))
+        : [],
+      triggeredSpecialRounds: Array.isArray(parsed.triggeredSpecialRounds)
+        ? parsed.triggeredSpecialRounds.filter((n): n is number => typeof n === 'number')
+        : [],
+      activeRoundEvent: parsed.activeRoundEvent ?? null,
+      lastSpecialRoundWasNegative: Boolean(parsed.lastSpecialRoundWasNegative),
+      history: Array.isArray(parsed.history)
+        ? parsed.history.map((snap) => ({
+            ...snap,
+            previousEventState: normalizeEventState(snap.previousEventState),
+            previousPlayers: Array.isArray(snap.previousPlayers)
+              ? migrateUniqueColors(
+                  snap.previousPlayers.map((p, idx) => ({
+                    ...p,
+                    color: p.color as string,
+                    cat: CAT_MAP[p.cat] ?? CAT_STYLES[idx % CAT_STYLES.length].id,
+                  }))
+                )
+              : migratedPlayers,
+          }))
+        : [],
+      updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : Date.now(),
+    };
+
+    return { match, shouldClearLegacy: false };
+  } catch {
+    return { match: null, shouldClearLegacy: true };
+  }
+}
+
 export function loadActiveMatch(): ActiveMatchState | null {
   try {
     const raw = window.localStorage.getItem(KEYS.match);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as ActiveMatchState;
-    if (
-      Array.isArray(parsed.players) &&
-      parsed.players.length >= 1 &&
-      parsed.players.length <= 8 &&
-      typeof parsed.totalRounds === 'number' &&
-      typeof parsed.round === 'number'
-    ) {
-      const migratedPlayers = migrateUniqueColors(
-        parsed.players.map((p, idx) => ({
-          ...p,
-          color: p.color as string,
-          cat: CAT_MAP[p.cat] ?? CAT_STYLES[idx % CAT_STYLES.length].id,
-        }))
-      );
-      const normalizeEventState = (es: ActiveMatchState['eventState']) => {
-        const turnsSinceLastTask =
-          typeof es?.turnsSinceLastTask === 'number'
-            ? es.turnsSinceLastTask
-            : typeof es?.turnsSinceChallenge === 'number'
-            ? es.turnsSinceChallenge
-            : 2;
-        const turnsSinceLastBonus =
-          typeof es?.turnsSinceLastBonus === 'number' ? es.turnsSinceLastBonus : 1;
-        const eligibleTurnsSinceLastTask =
-          typeof es?.eligibleTurnsSinceLastTask === 'number'
-            ? es.eligibleTurnsSinceLastTask
-            : Math.max(0, turnsSinceLastTask - 2);
-        const hydratePerPlayer = (
-          existing: Record<string, number> | undefined,
-          fallbackValue: number
-        ): Record<string, number> => {
-          const out: Record<string, number> =
-            existing && typeof existing === 'object' ? { ...existing } : {};
-          for (const p of migratedPlayers) {
-            if (typeof out[p.id] !== 'number') {
-              out[p.id] = fallbackValue;
-            }
-          }
-          return out;
-        };
-        return {
-          ...es,
-          turnsSinceLastBonus,
-          turnsSinceLastTask,
-          eligibleTurnsSinceLastTask,
-          turnsSinceLastBonusByPlayer: hydratePerPlayer(
-            es?.turnsSinceLastBonusByPlayer,
-            turnsSinceLastBonus
-          ),
-          turnsSinceLastTaskByPlayer: hydratePerPlayer(
-            es?.turnsSinceLastTaskByPlayer,
-            turnsSinceLastTask
-          ),
-          eligibleTurnsSinceLastTaskByPlayer: hydratePerPlayer(
-            es?.eligibleTurnsSinceLastTaskByPlayer,
-            eligibleTurnsSinceLastTask
-          ),
-          hadTaskThisTurn: Boolean(es?.hadTaskThisTurn),
-          bonusCountByPlayer:
-            es?.bonusCountByPlayer && typeof es.bonusCountByPlayer === 'object'
-              ? es.bonusCountByPlayer
-              : {},
-          largeBonusCountByPlayer: hydratePerPlayer(es?.largeBonusCountByPlayer, 0),
-          taskCountByPlayer:
-            es?.taskCountByPlayer && typeof es.taskCountByPlayer === 'object'
-              ? es.taskCountByPlayer
-              : {},
-        };
-      };
-
-      const rawStart = parsed.startingPlayerIndex;
-      const startingPlayerIndex =
-        typeof rawStart === 'number' &&
-        Number.isInteger(rawStart) &&
-        rawStart >= 0 &&
-        rawStart < migratedPlayers.length
-          ? rawStart
-          : 0;
-
-      return {
-        ...parsed,
-        players: migratedPlayers,
-        startingPlayerIndex,
-        eventState: normalizeEventState(parsed.eventState),
-        triggeredSpecialRounds: Array.isArray(parsed.triggeredSpecialRounds)
-          ? parsed.triggeredSpecialRounds.filter((n): n is number => typeof n === 'number')
-          : [],
-        activeRoundEvent: parsed.activeRoundEvent ?? null,
-        lastSpecialRoundWasNegative: Boolean(parsed.lastSpecialRoundWasNegative),
-        history: Array.isArray(parsed.history)
-          ? parsed.history.map((snap) => ({
-              ...snap,
-              previousEventState: normalizeEventState(snap.previousEventState),
-              previousPlayers: Array.isArray(snap.previousPlayers)
-                ? migrateUniqueColors(
-                    snap.previousPlayers.map((p, idx) => ({
-                      ...p,
-                      color: p.color as string,
-                      cat: CAT_MAP[p.cat] ?? CAT_STYLES[idx % CAT_STYLES.length].id,
-                    }))
-                  )
-                : migratedPlayers,
-            }))
-          : [],
-      };
+    const { match, shouldClearLegacy } = parseActiveMatchRaw(raw);
+    if (shouldClearLegacy) {
+      window.localStorage.removeItem(KEYS.match);
     }
+    return match;
   } catch {
     // Ignore corrupt data
   }
@@ -268,18 +448,13 @@ export function loadLastSquad(): LastSquadData | null {
     const parsed = JSON.parse(raw) as LastSquadData;
     if (Array.isArray(parsed.players) && parsed.players.length >= 1 && parsed.players.length <= 8) {
       const normalizedPlayers = normalizeProfiles(parsed.players);
-      const rawStart = parsed.lastStartingPlayerIndex;
-      const lastStartingPlayerIndex =
-        typeof rawStart === 'number' &&
-        Number.isInteger(rawStart) &&
-        rawStart >= 0 &&
-        rawStart < normalizedPlayers.length
-          ? rawStart
-          : undefined;
+      const modeId: GameModeId =
+        typeof parsed.modeId === 'string' && VALID_MODE_IDS.has(parsed.modeId)
+          ? (parsed.modeId as GameModeId)
+          : 'quick';
       return {
-        ...parsed,
         players: normalizedPlayers,
-        ...(lastStartingPlayerIndex !== undefined ? { lastStartingPlayerIndex } : {}),
+        modeId,
       };
     }
   } catch {

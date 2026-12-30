@@ -3,6 +3,7 @@ import { SplashScreen, type SplashStage } from './components/SplashScreen';
 import { HomeScreen } from './components/HomeScreen';
 import { WizardScreen } from './components/WizardScreen';
 import { GameScreen } from './components/GameScreen';
+import { MatchWinnerScreen } from './components/MatchWinnerScreen';
 import { SummaryScreen } from './components/SummaryScreen';
 import { RulesModal } from './components/RulesModal';
 import { PawTransitionOverlay, usePawTransition } from './components/PawTransition';
@@ -13,16 +14,20 @@ import {
   GAME_MODES,
   JACKPOT_BONUS,
   profilesToPlayers,
+  TARGET_SCORE,
   type ActiveMatchState,
   type ActiveRoundEvent,
   type AppScreen,
   type ChallengeCard,
   type ComboType,
+  type EquippedGadgets,
+  type GadgetId,
   type GameModeId,
   type Player,
   type PlayerProfile,
   type SavedSquad,
   type SurpriseStory,
+  type TournamentLength,
   type TurnSnapshot,
 } from './game/types';
 import {
@@ -36,6 +41,12 @@ import {
   resolveSpecialRoundEvent,
 } from './game/specialRounds';
 import {
+  buildMatchWinnerUpdate,
+  isEndgameState,
+  needsFinalMission,
+} from './game/tournament';
+import { equipGadget } from './game/avatarGadgets';
+import {
   clearActiveMatch,
   loadActiveMatch,
   loadAudioPrefs,
@@ -48,6 +59,8 @@ import {
   type LastSquadData,
 } from './game/storage';
 import {
+  playFinalMissionFail,
+  playFinalMissionSuccess,
   playPawWhoosh,
   playPlayerTurnChange,
   playSpecialRoundApply,
@@ -96,7 +109,9 @@ export default function App() {
   } = usePawTransition();
 
   // Keep screen awake once user enters the app and throughout gameplay
-  const { requestWakeLock } = useWakeLock(hasEnteredApp || screen === 'PLAYING');
+  const { requestWakeLock } = useWakeLock(
+    hasEnteredApp || screen === 'PLAYING' || screen === 'MATCH_WINNER'
+  );
 
   const [musicEnabled, setMusicEnabled] = useState(initialPrefs.musicEnabled);
   const [sfxEnabled, setSfxEnabled] = useState(initialPrefs.sfxEnabled);
@@ -106,11 +121,14 @@ export default function App() {
   const [lastSquad, setLastSquad] = useState<LastSquadData | null>(initialLast);
   const [savedSquads, setSavedSquads] = useState<SavedSquad[]>(initialSquads);
 
-  // Summary snapshot after clearing activeMatch
+  // Summary snapshot after clearing activeMatch at the end of a tournament
   const [summaryData, setSummaryData] = useState<{
     players: Player[];
-    roundsPlayed: number;
     modeId: GameModeId;
+    tournamentTotalMatches: TournamentLength;
+    tournamentWinsByPlayer: Record<string, number>;
+    ownedGadgetsByPlayer: Record<string, GadgetId[]>;
+    equippedGadgetsByPlayer: Record<string, EquippedGadgets>;
   } | null>(null);
 
   // Active turn transient overlays
@@ -119,6 +137,10 @@ export default function App() {
   const [pendingSurprise, setPendingSurprise] = useState<SurpriseStory | null>(null);
   const [pendingSurpriseBasePoints, setPendingSurpriseBasePoints] = useState(0);
   const [pendingSnapshotRef, setPendingSnapshotRef] = useState<TurnSnapshot | null>(null);
+  const [finalMissionToast, setFinalMissionToast] = useState<{
+    text: string;
+    key: number;
+  } | null>(null);
   const [specialRoundPending, setSpecialRoundPending] = useState<{
     event: ActiveRoundEvent;
     stage: 'intro' | 'modal';
@@ -130,6 +152,7 @@ export default function App() {
   const turnAdvanceTimerRef = useRef<number | null>(null);
   const turnOverlayTimerRef = useRef<number | null>(null);
   const catSoundTimerRef = useRef<number | null>(null);
+  const finalToastTimerRef = useRef<number | null>(null);
   const specialIntroTimerRef = useRef<number | null>(null);
   const specialMusicBridgeTimerRef = useRef<number | null>(null);
   const specialPostCloseTimerRef = useRef<number | null>(null);
@@ -142,6 +165,8 @@ export default function App() {
   specialRoundPendingRef.current = specialRoundPending;
   const pendingChallengeRef = useRef<ChallengeCard | null>(null);
   pendingChallengeRef.current = pendingChallenge;
+  const pendingFinalMissionRef = useRef<string | null>(null);
+  pendingFinalMissionRef.current = activeMatch?.pendingFinalMissionPlayerId ?? null;
   const screenRef = useRef<AppScreen>(screen);
   screenRef.current = screen;
   const surpriseAcceptedRef = useRef(false);
@@ -149,6 +174,7 @@ export default function App() {
 
   const [turnOverlay, setTurnOverlay] = useState<{
     player: Player;
+    equipped?: EquippedGadgets;
     key: number;
     reducedMotion: boolean;
   } | null>(null);
@@ -182,7 +208,10 @@ export default function App() {
   }, []);
 
   const runTurnTransition = useCallback(
-    (nextPlayer: Player, opts?: { suppressCatSound?: boolean }) => {
+    (
+      nextPlayer: Player,
+      opts?: { suppressCatSound?: boolean; equipped?: EquippedGadgets }
+    ) => {
       if (turnOverlayTimerRef.current !== null) {
         window.clearTimeout(turnOverlayTimerRef.current);
         turnOverlayTimerRef.current = null;
@@ -200,6 +229,7 @@ export default function App() {
       playPlayerTurnChange();
       setTurnOverlay((prev) => ({
         player: nextPlayer,
+        equipped: opts?.equipped,
         key: (prev?.key ?? 0) + 1,
         reducedMotion: prefersReduced,
       }));
@@ -213,7 +243,8 @@ export default function App() {
             if (
               screenRef.current === 'PLAYING' &&
               !pendingChallengeRef.current &&
-              !specialRoundPendingRef.current
+              !specialRoundPendingRef.current &&
+              !pendingFinalMissionRef.current
             ) {
               maybePlayTurnCatSound();
             }
@@ -235,7 +266,7 @@ export default function App() {
   useEffect(() => {
     if (screen === 'PLAYING') {
       setMusicMood('game');
-    } else if (screen === 'SUMMARY') {
+    } else if (screen === 'SUMMARY' || screen === 'MATCH_WINNER') {
       setMusicMood('summary');
     } else {
       setModalMusicMode('none');
@@ -243,30 +274,24 @@ export default function App() {
     }
   }, [screen]);
 
-  // Cleanup turn timers on unmount
+  // Cleanup timers on unmount
   useEffect(() => {
     return () => {
-      if (turnAdvanceTimerRef.current !== null) {
-        window.clearTimeout(turnAdvanceTimerRef.current);
-      }
-      if (turnOverlayTimerRef.current !== null) {
-        window.clearTimeout(turnOverlayTimerRef.current);
-      }
-      if (catSoundTimerRef.current !== null) {
-        window.clearTimeout(catSoundTimerRef.current);
-      }
+      if (turnAdvanceTimerRef.current !== null) window.clearTimeout(turnAdvanceTimerRef.current);
+      if (turnOverlayTimerRef.current !== null) window.clearTimeout(turnOverlayTimerRef.current);
+      if (catSoundTimerRef.current !== null) window.clearTimeout(catSoundTimerRef.current);
+      if (finalToastTimerRef.current !== null) window.clearTimeout(finalToastTimerRef.current);
       clearSpecialRoundTimers();
     };
   }, [clearSpecialRoundTimers]);
 
-  // Persist active match on every change
+  // Persist active tournament state on every change in PLAYING and MATCH_WINNER
   useEffect(() => {
-    if (activeMatch && screen === 'PLAYING') {
+    if (activeMatch && (screen === 'PLAYING' || screen === 'MATCH_WINNER')) {
       saveActiveMatch(activeMatch);
     }
   }, [activeMatch, screen]);
 
-  // Triggered synchronously inside the "Zaczynamy!" click gesture
   const handleSplashEnter = useCallback(() => {
     setHasEnteredApp(true);
     playPawWhoosh();
@@ -301,6 +326,10 @@ export default function App() {
       window.clearTimeout(turnAdvanceTimerRef.current);
       turnAdvanceTimerRef.current = null;
     }
+    if (finalToastTimerRef.current !== null) {
+      window.clearTimeout(finalToastTimerRef.current);
+      finalToastTimerRef.current = null;
+    }
     if (!opts?.keepLongSpeech) {
       stopLongSpeech();
     }
@@ -312,6 +341,7 @@ export default function App() {
     setIsRoundTransition(false);
     setSpecialRoundPending(null);
     setShowRound1Ribbon(false);
+    setFinalMissionToast(null);
     setModalMusicMode('none');
     setPendingChallenge(null);
     setHadChallengeThisTurn(false);
@@ -320,7 +350,7 @@ export default function App() {
     setPendingSnapshotRef(null);
   };
 
-  const finishToSummary = (players: Player[], roundReached: number, modeId: GameModeId) => {
+  const finishToTournamentSummary = (match: ActiveMatchState) => {
     setModalMusicMode('none');
     clearTurnOverlay();
     runPawTransition(
@@ -328,7 +358,14 @@ export default function App() {
         clearPendingTurnOverlays();
         clearActiveMatch();
         setActiveMatch(null);
-        setSummaryData({ players, roundsPlayed: roundReached, modeId });
+        setSummaryData({
+          players: match.players,
+          modeId: match.modeId,
+          tournamentTotalMatches: match.tournamentTotalMatches,
+          tournamentWinsByPlayer: match.tournamentWinsByPlayer,
+          ownedGadgetsByPlayer: match.ownedGadgetsByPlayer,
+          equippedGadgetsByPlayer: match.equippedGadgetsByPlayer,
+        });
         setScreen('SUMMARY');
       },
       {
@@ -339,63 +376,52 @@ export default function App() {
     );
   };
 
+  const enterMatchWinnerScreen = (match: ActiveMatchState) => {
+    const { nextWinsByPlayer, phase } = buildMatchWinnerUpdate(match);
+    const updatedMatch: ActiveMatchState = {
+      ...match,
+      tournamentWinsByPlayer: nextWinsByPlayer,
+      pendingFinalMissionPlayerId: null,
+      matchWinnerPhase: phase,
+      updatedAt: Date.now(),
+    };
+
+    setModalMusicMode('none');
+    clearTurnOverlay();
+    runPawTransition(() => {
+      clearPendingTurnOverlays();
+      setActiveMatch(updatedMatch);
+      saveActiveMatch(updatedMatch);
+      setScreen('MATCH_WINNER');
+    });
+  };
+
   const advanceTurnAfterScoring = (
     match: ActiveMatchState,
-    opts?: { fromBonus?: boolean }
+    opts?: { fromBonus?: boolean; forceAdvance?: boolean }
   ) => {
-    // Hard guard: never advance the same completed roll twice (prevents double TurnTransitionOverlay)
-    if (lastAdvancedHistoryLenRef.current === match.history.length) return;
+    // Hard guard: never advance the same completed roll twice (unless explicitly advancing after Final Mission)
+    if (!opts?.forceAdvance && lastAdvancedHistoryLenRef.current === match.history.length) return;
     lastAdvancedHistoryLenRef.current = match.history.length;
 
     const playerCount = match.players.length;
-    const startIdx =
-      typeof match.startingPlayerIndex === 'number' &&
-      Number.isInteger(match.startingPlayerIndex) &&
-      match.startingPlayerIndex >= 0 &&
-      match.startingPlayerIndex < playerCount
-        ? match.startingPlayerIndex
-        : 0;
     const nextIdx = (match.currentPlayerIndex + 1) % playerCount;
-    const isWrapping = nextIdx === startIdx;
+    const isWrapping = nextIdx === 0; // Always start every match and round from G1 (index 0)
     const nextRound = isWrapping ? match.round + 1 : match.round;
 
-    // Auto-finish when planned rounds are completed (NO turn transition overlay!)
-    if (isWrapping && match.round >= match.totalRounds) {
-      finishToSummary(match.players, match.totalRounds, match.modeId);
+    // Equal-turns finish: when the round wraps AND at least one player finished Final Mission, resolve match winners!
+    if (isWrapping && match.completedFinalPlayerIds.length > 0) {
+      enterMatchWinnerScreen(match);
       return;
     }
 
-    const nextRoundsLeft = match.totalRounds - nextRound + 1;
     const triggeredSpecials = match.triggeredSpecialRounds ?? [];
     const startsSpecialRound =
       isWrapping &&
-      isSpecialRound(nextRound, match.totalRounds) &&
+      isSpecialRound(nextRound) &&
       !triggeredSpecials.includes(nextRound);
-    const startsFinalRound =
-      match.totalRounds >= 4 && isWrapping && nextRoundsLeft >= 1 && nextRoundsLeft <= 3;
 
     const nextPlayer = match.players[nextIdx];
-    const { challenge, nextState } = maybeDrawChallenge(
-      match.eventState,
-      nextPlayer.id,
-      match.players.length,
-      {
-        isSpecialRoundStart: startsSpecialRound,
-        currentRound: nextRound,
-        totalRounds: match.totalRounds,
-        playerCompletedTurns: nextPlayer.turnsPlayed,
-        allPlayerIds: match.players.map((p) => p.id),
-      }
-    );
-
-    const updatedMatch: ActiveMatchState = {
-      ...match,
-      currentPlayerIndex: nextIdx,
-      round: nextRound,
-      eventState: nextState,
-      updatedAt: Date.now(),
-    };
-    const startsNormalRound = isWrapping && !startsSpecialRound && !startsFinalRound;
 
     if (startsSpecialRound) {
       const card = drawSpecialRoundCard(
@@ -408,14 +434,40 @@ export default function App() {
         match.players
       );
       const newLeaders = computeLeaderIds(updatedPlayers);
+      const updatedNextPlayer = updatedPlayers[nextIdx];
+
+      // Check if Special Round puts G1 at >= TARGET_SCORE (or a penalty drops them below!)
+      const nextNeedsFinal = needsFinalMission(
+        updatedNextPlayer,
+        match.targetScore,
+        match.completedFinalPlayerIds
+      );
+
+      // Keep Turn 1 of Special Round free of Zadanie
+      const { challenge, nextState } = maybeDrawChallenge(
+        match.eventState,
+        updatedNextPlayer.id,
+        updatedPlayers.length,
+        {
+          isSpecialRoundStart: true,
+          isEndgame: isEndgameState(updatedPlayers, match.targetScore),
+          playerCompletedTurns: updatedNextPlayer.turnsPlayed,
+          allPlayerIds: updatedPlayers.map((p) => p.id),
+        }
+      );
 
       const specialMatch: ActiveMatchState = {
-        ...updatedMatch,
+        ...match,
         players: updatedPlayers,
+        currentPlayerIndex: nextIdx,
+        round: nextRound,
+        eventState: nextState,
         leaderIds: newLeaders,
         triggeredSpecialRounds: [...triggeredSpecials, nextRound],
         activeRoundEvent: event,
         lastSpecialRoundWasNegative: card.tone === 'negative',
+        pendingFinalMissionPlayerId: nextNeedsFinal ? updatedNextPlayer.id : null,
+        updatedAt: Date.now(),
       };
 
       clearSpecialRoundTimers();
@@ -425,7 +477,6 @@ export default function App() {
       playSpecialRoundIntro(card.tone);
       setSpecialRoundPending({ event, stage: 'intro' });
 
-      // Smoothly crossfade from Stage 1 sting into the card soundtrack halfway through the 2s intro
       const modalModeForTone =
         card.tone === 'positive' ? 'special_positive' : 'special_negative';
       specialMusicBridgeTimerRef.current = window.setTimeout(() => {
@@ -435,18 +486,15 @@ export default function App() {
         }
       }, 1000);
 
-      // Hold Stage 1 clearly for ~2000ms (both normal and prefers-reduced-motion)
-      const introMs = 2000;
       specialIntroTimerRef.current = window.setTimeout(() => {
         specialIntroTimerRef.current = null;
         setSpecialRoundPending((cur) =>
           cur && cur.event.round === nextRound ? { ...cur, stage: 'modal' } : cur
         );
-      }, introMs);
+      }, 2000);
 
       if (match.players.length > 1) {
-        // Sequence: Neutral board + Special Round Intro (2s) -> Modal -> Score pops -> Turn Transition -> Player 1 theme
-        queuedTurnOverlayPlayerRef.current = nextPlayer;
+        queuedTurnOverlayPlayerRef.current = updatedNextPlayer;
       }
 
       setActiveMatch(specialMatch);
@@ -455,31 +503,63 @@ export default function App() {
       return;
     }
 
-    const finalMatch: ActiveMatchState = isWrapping
-      ? { ...updatedMatch, activeRoundEvent: null }
-      : updatedMatch;
+    // Check if nextPlayer already has >= TARGET_SCORE (e.g. from an earlier Special Round or failed attempt)
+    const nextNeedsFinal = needsFinalMission(
+      nextPlayer,
+      match.targetScore,
+      match.completedFinalPlayerIds
+    );
 
-    if (startsFinalRound || startsNormalRound) {
-      // Enter calm neutral board theme during round announcement (multiplayer & solo)
-      roundTransitionKindRef.current = startsFinalRound ? 'final' : 'normal';
+    let challenge: ChallengeCard | null = null;
+    let nextState = match.eventState;
+    if (!nextNeedsFinal) {
+      const drawn = maybeDrawChallenge(
+        match.eventState,
+        nextPlayer.id,
+        match.players.length,
+        {
+          isSpecialRoundStart: false,
+          isEndgame: isEndgameState(match.players, match.targetScore),
+          playerCompletedTurns: nextPlayer.turnsPlayed,
+          allPlayerIds: match.players.map((p) => p.id),
+        }
+      );
+      challenge = drawn.challenge;
+      nextState = drawn.nextState;
+    } else {
+      nextState = { ...match.eventState, hadTaskThisTurn: false };
+    }
+
+    const updatedMatch: ActiveMatchState = {
+      ...match,
+      currentPlayerIndex: nextIdx,
+      round: nextRound,
+      eventState: nextState,
+      pendingFinalMissionPlayerId: nextNeedsFinal ? nextPlayer.id : null,
+      activeRoundEvent: isWrapping ? null : match.activeRoundEvent,
+      updatedAt: Date.now(),
+    };
+
+    if (isWrapping) {
+      roundTransitionKindRef.current = 'normal';
       setIsRoundTransition(true);
       if (match.players.length > 1) {
-        // Sequence: Neutral board + Round-start toast/ribbon FIRST -> Turn Transition (switches theme) -> Zadanie (if any)
         queuedTurnOverlayPlayerRef.current = nextPlayer;
       }
     } else if (match.players.length > 1) {
-      // Within the same round: direct player-to-player transition unchanged
       roundTransitionKindRef.current = 'none';
       setIsRoundTransition(false);
       if (opts?.fromBonus) {
         setModalMusicMode('hold');
       }
-      runTurnTransition(nextPlayer);
+      runTurnTransition(nextPlayer, {
+        equipped: match.equippedGadgetsByPlayer[nextPlayer.id],
+      });
     } else if (opts?.fromBonus) {
       setModalMusicMode(challenge ? 'challenge' : 'none');
     }
 
-    setActiveMatch(finalMatch);
+    setActiveMatch(updatedMatch);
     setHadChallengeThisTurn(Boolean(challenge));
     setPendingChallenge(challenge);
   };
@@ -505,7 +585,9 @@ export default function App() {
       if (queuedTurnOverlayPlayerRef.current) {
         const queued = queuedTurnOverlayPlayerRef.current;
         queuedTurnOverlayPlayerRef.current = null;
-        runTurnTransition(queued);
+        runTurnTransition(queued, {
+          equipped: activeMatch?.equippedGadgetsByPlayer[queued.id],
+        });
       }
     }, popDelayMs);
   };
@@ -519,10 +601,28 @@ export default function App() {
     const startingPlayerIndex = 0;
     const eventState = createInitialEventState(players.map((p) => p.id));
 
-    // Hard opening rule: first player in Round 1 never gets a Zadanie (starts from 2nd player in turn order, or Round 2 in solo mode)
+    const tournamentWinsByPlayer: Record<string, number> = {};
+    const ownedGadgetsByPlayer: Record<string, GadgetId[]> = {};
+    const equippedGadgetsByPlayer: Record<string, EquippedGadgets> = {};
+    for (const p of players) {
+      tournamentWinsByPlayer[p.id] = 0;
+      ownedGadgetsByPlayer[p.id] = [];
+      equippedGadgetsByPlayer[p.id] = {};
+    }
+
     const newMatch: ActiveMatchState = {
       modeId: modeMeta.id,
-      totalRounds: modeMeta.rounds,
+      targetScore: TARGET_SCORE,
+      lastTargetScore: TARGET_SCORE,
+      tournamentTotalMatches: modeMeta.matches,
+      tournamentCurrentMatch: 1,
+      tournamentWinsByPlayer,
+      ownedGadgetsByPlayer,
+      equippedGadgetsByPlayer,
+      finalRoundTriggered: false,
+      completedFinalPlayerIds: [],
+      pendingFinalMissionPlayerId: null,
+      matchWinnerPhase: null,
       players,
       currentPlayerIndex: startingPlayerIndex,
       startingPlayerIndex,
@@ -606,7 +706,13 @@ export default function App() {
 
   const handleSubmitTurn = (combo: ComboType, fromTwoPairs: boolean) => {
     if (!activeMatch) {
-      return { hasSurprise: false, totalEarned: 0, isJackpot: false, leaderChanged: false };
+      return {
+        hasSurprise: false,
+        totalEarned: 0,
+        isJackpot: false,
+        leaderChanged: false,
+        triggersFinalMission: false,
+      };
     }
 
     if (turnAdvanceTimerRef.current !== null) {
@@ -619,18 +725,6 @@ export default function App() {
     const basePoints = combo === 'none' ? 0 : COMBO_META[combo].points;
     const jackpotPoints = combo === 'quad' ? JACKPOT_BONUS : 0;
     const totalEarned = basePoints + jackpotPoints;
-
-    // Balanced Koci bonus draw (hard rule: never alongside Zadanie in the same turn!)
-    const { story, nextState } = maybeDrawSurprise(activeMatch.eventState, {
-      isMiss: combo === 'none',
-      isQuad: combo === 'quad',
-      playerId: curPlayer.id,
-      playerCompletedTurns: curPlayer.turnsPlayed + 1,
-      playerCount: activeMatch.players.length,
-      hadTaskThisTurn: Boolean(hadChallengeThisTurn || activeMatch.eventState.hadTaskThisTurn),
-      currentRound: activeMatch.round,
-      totalRounds: activeMatch.totalRounds,
-    });
 
     const updatedPlayers = activeMatch.players.map((p, idx) => {
       if (idx !== curIdx) return p;
@@ -650,8 +744,26 @@ export default function App() {
       };
     });
 
+    // Balanced Koci bonus draw (hard rule: never alongside Zadanie in the same turn!)
+    const { story, nextState } = maybeDrawSurprise(activeMatch.eventState, {
+      isMiss: combo === 'none',
+      isQuad: combo === 'quad',
+      playerId: curPlayer.id,
+      playerCompletedTurns: curPlayer.turnsPlayed + 1,
+      playerCount: activeMatch.players.length,
+      hadTaskThisTurn: Boolean(hadChallengeThisTurn || activeMatch.eventState.hadTaskThisTurn),
+      isEndgame: isEndgameState(updatedPlayers, activeMatch.targetScore),
+    });
+
     const newLeaders = computeLeaderIds(updatedPlayers);
     const leaderChanged = newLeaders.join(',') !== activeMatch.leaderIds.join(',');
+    const triggersFinalMission =
+      !story &&
+      needsFinalMission(
+        updatedPlayers[curIdx],
+        activeMatch.targetScore,
+        activeMatch.completedFinalPlayerIds
+      );
 
     const snapshot: TurnSnapshot = {
       playerId: curPlayer.id,
@@ -672,6 +784,9 @@ export default function App() {
       previousTriggeredSpecialRounds: activeMatch.triggeredSpecialRounds ?? [],
       previousActiveRoundEvent: activeMatch.activeRoundEvent ?? null,
       previousLastSpecialRoundWasNegative: Boolean(activeMatch.lastSpecialRoundWasNegative),
+      previousFinalRoundTriggered: activeMatch.finalRoundTriggered,
+      previousCompletedFinalPlayerIds: activeMatch.completedFinalPlayerIds,
+      previousPendingFinalMissionPlayerId: activeMatch.pendingFinalMissionPlayerId ?? null,
     };
 
     const nextMatch: ActiveMatchState = {
@@ -680,16 +795,15 @@ export default function App() {
       history: [...activeMatch.history, snapshot],
       eventState: nextState,
       leaderIds: newLeaders,
+      pendingFinalMissionPlayerId: triggersFinalMission ? curPlayer.id : null,
       updatedAt: Date.now(),
     };
 
     setActiveMatch(nextMatch);
 
     if (story) {
-      // Score current player ONLY, do NOT advance active player or trigger TurnTransitionOverlay yet!
       surpriseAcceptedRef.current = false;
       setPendingSurprise(story);
-      // Story #34 doubles ONLY base points (not +2 Czwórka bonus): e.g. 4*2 + 2 = 10
       setPendingSurpriseBasePoints(basePoints);
       setPendingSnapshotRef(snapshot);
       return {
@@ -697,6 +811,18 @@ export default function App() {
         totalEarned,
         isJackpot: combo === 'quad',
         leaderChanged,
+        triggersFinalMission: false,
+      };
+    }
+
+    if (triggersFinalMission) {
+      // Immediately open FinalMissionModal in this exact same turn!
+      return {
+        hasSurprise: false,
+        totalEarned,
+        isJackpot: combo === 'quad',
+        leaderChanged,
+        triggersFinalMission: true,
       };
     }
 
@@ -711,6 +837,7 @@ export default function App() {
       totalEarned,
       isJackpot: combo === 'quad',
       leaderChanged,
+      triggersFinalMission: false,
     };
   };
 
@@ -755,14 +882,20 @@ export default function App() {
       );
     }
 
+    const triggersFinalMission = needsFinalMission(
+      updatedPlayers[curIdx],
+      activeMatch.targetScore,
+      activeMatch.completedFinalPlayerIds
+    );
+
     const nextMatch: ActiveMatchState = {
       ...activeMatch,
       players: updatedPlayers,
       leaderIds: computeLeaderIds(updatedPlayers),
+      pendingFinalMissionPlayerId: triggersFinalMission ? updatedPlayers[curIdx].id : null,
       updatedAt: Date.now(),
     };
 
-    // Note: keep previousPlayers in history untouched so Undo reverts the whole turn cleanly
     if (pendingSnapshotRef) {
       void pendingSnapshotRef;
     }
@@ -770,7 +903,149 @@ export default function App() {
     setPendingSurprise(null);
     setPendingSurpriseBasePoints(0);
     setPendingSnapshotRef(null);
+
+    if (triggersFinalMission) {
+      // Open FinalMissionModal immediately in this same turn right after accepting the bonus!
+      setModalMusicMode('hold');
+      setActiveMatch(nextMatch);
+      return;
+    }
+
     advanceTurnAfterScoring(nextMatch, { fromBonus: true });
+  };
+
+  const handleFinalMissionSuccess = () => {
+    if (!activeMatch) return;
+    const playerId = activeMatch.pendingFinalMissionPlayerId ?? activeMatch.players[activeMatch.currentPlayerIndex]?.id;
+    if (!playerId) return;
+
+    playFinalMissionSuccess();
+    const nextCompleted = activeMatch.completedFinalPlayerIds.includes(playerId)
+      ? activeMatch.completedFinalPlayerIds
+      : [...activeMatch.completedFinalPlayerIds, playerId];
+
+    const updatedMatch: ActiveMatchState = {
+      ...activeMatch,
+      finalRoundTriggered: true,
+      completedFinalPlayerIds: nextCompleted,
+      pendingFinalMissionPlayerId: null,
+      updatedAt: Date.now(),
+    };
+
+    setActiveMatch(updatedMatch);
+    setFinalMissionToast({ text: 'Cel osiągnięty!', key: Date.now() });
+
+    if (finalToastTimerRef.current !== null) {
+      window.clearTimeout(finalToastTimerRef.current);
+    }
+    finalToastTimerRef.current = window.setTimeout(() => {
+      finalToastTimerRef.current = null;
+      setFinalMissionToast(null);
+      advanceTurnAfterScoring(updatedMatch, { forceAdvance: true });
+    }, 1500);
+  };
+
+  const handleFinalMissionFail = () => {
+    if (!activeMatch) return;
+    playFinalMissionFail();
+    const updatedMatch: ActiveMatchState = {
+      ...activeMatch,
+      pendingFinalMissionPlayerId: null,
+      updatedAt: Date.now(),
+    };
+    setActiveMatch(updatedMatch);
+    advanceTurnAfterScoring(updatedMatch, { forceAdvance: true });
+  };
+
+  const handleClaimGadgetReward = (playerId: string, gadgetId: GadgetId) => {
+    if (!activeMatch || !activeMatch.matchWinnerPhase) return;
+    const phase = activeMatch.matchWinnerPhase;
+
+    const currentOwned = activeMatch.ownedGadgetsByPlayer[playerId] ?? [];
+    const nextOwned = currentOwned.includes(gadgetId)
+      ? currentOwned
+      : [...currentOwned, gadgetId];
+    const nextEquipped = equipGadget(activeMatch.equippedGadgetsByPlayer[playerId], gadgetId);
+
+    const nextRewards = phase.rewards.map((entry, idx) =>
+      idx === phase.currentRewardIndex && entry.playerId === playerId
+        ? { ...entry, claimedGadgetId: gadgetId }
+        : entry
+    );
+
+    const nextMatch: ActiveMatchState = {
+      ...activeMatch,
+      ownedGadgetsByPlayer: {
+        ...activeMatch.ownedGadgetsByPlayer,
+        [playerId]: nextOwned,
+      },
+      equippedGadgetsByPlayer: {
+        ...activeMatch.equippedGadgetsByPlayer,
+        [playerId]: nextEquipped,
+      },
+      matchWinnerPhase: {
+        ...phase,
+        rewards: nextRewards,
+        currentRewardIndex: phase.currentRewardIndex + 1,
+      },
+      updatedAt: Date.now(),
+    };
+
+    setActiveMatch(nextMatch);
+    saveActiveMatch(nextMatch);
+  };
+
+  const handleStartNextMatch = () => {
+    if (!activeMatch) return;
+    unlockAudio();
+    playRandomStartGame();
+
+    const resetPlayers = profilesToPlayers(
+      activeMatch.players.map((p) => ({
+        id: p.id,
+        name: p.name,
+        color: p.color,
+        cat: p.cat,
+      }))
+    );
+
+    const nextMatchNumber = Math.min(
+      activeMatch.tournamentTotalMatches,
+      activeMatch.tournamentCurrentMatch + 1
+    );
+
+    const nextMatch: ActiveMatchState = {
+      ...activeMatch,
+      tournamentCurrentMatch: nextMatchNumber,
+      players: resetPlayers,
+      currentPlayerIndex: 0,
+      startingPlayerIndex: 0,
+      round: 1,
+      history: [],
+      eventState: createInitialEventState(resetPlayers.map((p) => p.id)),
+      leaderIds: [],
+      triggeredSpecialRounds: [],
+      activeRoundEvent: null,
+      lastSpecialRoundWasNegative: false,
+      finalRoundTriggered: false,
+      completedFinalPlayerIds: [],
+      pendingFinalMissionPlayerId: null,
+      matchWinnerPhase: null,
+      updatedAt: Date.now(),
+    };
+
+    runPawTransition(() => {
+      clearPendingTurnOverlays({ keepLongSpeech: true });
+      roundTransitionKindRef.current = 'round1';
+      setIsRoundTransition(true);
+      if (resetPlayers.length > 1) {
+        queuedTurnOverlayPlayerRef.current = resetPlayers[0];
+      }
+      setShowRound1Ribbon(true);
+      setActiveMatch(nextMatch);
+      saveActiveMatch(nextMatch);
+      setScreen('PLAYING');
+    });
   };
 
   const handleUndo = () => {
@@ -789,6 +1064,9 @@ export default function App() {
       triggeredSpecialRounds: last.previousTriggeredSpecialRounds ?? [],
       activeRoundEvent: last.previousActiveRoundEvent ?? null,
       lastSpecialRoundWasNegative: Boolean(last.previousLastSpecialRoundWasNegative),
+      finalRoundTriggered: Boolean(last.previousFinalRoundTriggered),
+      completedFinalPlayerIds: last.previousCompletedFinalPlayerIds ?? [],
+      pendingFinalMissionPlayerId: last.previousPendingFinalMissionPlayerId ?? null,
       history: activeMatch.history.slice(0, -1),
       updatedAt: Date.now(),
     });
@@ -796,7 +1074,7 @@ export default function App() {
 
   const handleFinishEarly = () => {
     if (!activeMatch) return;
-    finishToSummary(activeMatch.players, activeMatch.round, activeMatch.modeId);
+    finishToTournamentSummary(activeMatch);
   };
 
   const handlePlayAgainSameSquad = () => {
@@ -821,7 +1099,6 @@ export default function App() {
 
   return (
     <>
-      {/* Underlying full-viewport screen container (locked while splash covers viewport) */}
       <div
         className="relative w-full min-h-[100dvh] h-[100dvh] overflow-hidden"
         aria-hidden={splashStage === 'visible'}
@@ -836,9 +1113,14 @@ export default function App() {
               unlockAudio();
               runPawTransition(() => {
                 clearPendingTurnOverlays();
-                setHadChallengeThisTurn(Boolean(activeMatch?.eventState.hadTaskThisTurn));
-                setHomeSlideBack(false);
-                setScreen('PLAYING');
+                if (activeMatch?.matchWinnerPhase) {
+                  setHomeSlideBack(false);
+                  setScreen('MATCH_WINNER');
+                } else {
+                  setHadChallengeThisTurn(Boolean(activeMatch?.eventState.hadTaskThisTurn));
+                  setHomeSlideBack(false);
+                  setScreen('PLAYING');
+                }
               });
             }}
             onQuickStartLastSquad={() => {
@@ -893,9 +1175,17 @@ export default function App() {
           <GameScreen
             players={activeMatch.players}
             currentPlayerIndex={activeMatch.currentPlayerIndex}
-            startingPlayerIndex={activeMatch.startingPlayerIndex ?? 0}
+            startingPlayerIndex={0}
             round={activeMatch.round}
-            totalRounds={activeMatch.totalRounds}
+            targetScore={activeMatch.targetScore}
+            tournamentCurrentMatch={activeMatch.tournamentCurrentMatch}
+            tournamentTotalMatches={activeMatch.tournamentTotalMatches}
+            tournamentWinsByPlayer={activeMatch.tournamentWinsByPlayer}
+            equippedGadgetsByPlayer={activeMatch.equippedGadgetsByPlayer}
+            finalRoundTriggered={activeMatch.finalRoundTriggered}
+            completedFinalPlayerIds={activeMatch.completedFinalPlayerIds}
+            pendingFinalMissionPlayerId={activeMatch.pendingFinalMissionPlayerId ?? null}
+            finalMissionToast={finalMissionToast}
             leaderIds={activeMatch.leaderIds}
             canUndo={activeMatch.history.length > 0}
             musicEnabled={musicEnabled}
@@ -920,7 +1210,9 @@ export default function App() {
                 if (!specialRoundPendingRef.current && queuedTurnOverlayPlayerRef.current) {
                   const queued = queuedTurnOverlayPlayerRef.current;
                   queuedTurnOverlayPlayerRef.current = null;
-                  runTurnTransition(queued);
+                  runTurnTransition(queued, {
+                    equipped: activeMatch.equippedGadgetsByPlayer[queued.id],
+                  });
                 }
               }
             }}
@@ -936,7 +1228,10 @@ export default function App() {
                 if (!specialRoundPendingRef.current && queuedTurnOverlayPlayerRef.current) {
                   const queued = queuedTurnOverlayPlayerRef.current;
                   queuedTurnOverlayPlayerRef.current = null;
-                  runTurnTransition(queued, isRound1 ? { suppressCatSound: true } : undefined);
+                  runTurnTransition(queued, {
+                    suppressCatSound: isRound1,
+                    equipped: activeMatch.equippedGadgetsByPlayer[queued.id],
+                  });
                 }
               }
             }}
@@ -948,6 +1243,8 @@ export default function App() {
             onResolveChallenge={handleResolveChallenge}
             onSubmitTurn={handleSubmitTurn}
             onAcceptSurprise={handleAcceptSurprise}
+            onFinalMissionSuccess={handleFinalMissionSuccess}
+            onFinalMissionFail={handleFinalMissionFail}
             onUndo={handleUndo}
             onGoHome={() => {
               saveActiveMatch(activeMatch);
@@ -963,10 +1260,27 @@ export default function App() {
           />
         )}
 
+        {screen === 'MATCH_WINNER' && activeMatch && activeMatch.matchWinnerPhase && (
+          <MatchWinnerScreen
+            players={activeMatch.players}
+            phase={activeMatch.matchWinnerPhase}
+            tournamentTotalMatches={activeMatch.tournamentTotalMatches}
+            tournamentWinsByPlayer={activeMatch.tournamentWinsByPlayer}
+            equippedGadgetsByPlayer={activeMatch.equippedGadgetsByPlayer}
+            isRevealed={!isTransitioning}
+            onClaimReward={handleClaimGadgetReward}
+            onNextMatch={handleStartNextMatch}
+            onFinishTournament={() => finishToTournamentSummary(activeMatch)}
+          />
+        )}
+
         {screen === 'SUMMARY' && summaryData && (
           <SummaryScreen
             players={summaryData.players}
-            roundsPlayed={summaryData.roundsPlayed}
+            tournamentTotalMatches={summaryData.tournamentTotalMatches}
+            tournamentWinsByPlayer={summaryData.tournamentWinsByPlayer}
+            ownedGadgetsByPlayer={summaryData.ownedGadgetsByPlayer}
+            equippedGadgetsByPlayer={summaryData.equippedGadgetsByPlayer}
             isRevealed={!isTransitioning}
             onPlayAgain={handlePlayAgainSameSquad}
             onNewGame={() => {
@@ -1011,6 +1325,7 @@ export default function App() {
 
       <TurnTransitionOverlay
         player={turnOverlay?.player ?? null}
+        equipped={turnOverlay?.equipped}
         transitionKey={turnOverlay?.key ?? 0}
         reducedMotion={turnOverlay?.reducedMotion ?? false}
       />
