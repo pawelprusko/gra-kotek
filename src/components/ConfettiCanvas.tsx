@@ -7,6 +7,8 @@ interface ConfettiCanvasProps {
   activeKey: number;
   durationMs?: number;
   variant?: ConfettiVariant;
+  inline?: boolean;
+  zIndexClass?: string;
 }
 
 const PASTEL_COLORS = [
@@ -179,6 +181,8 @@ export function ConfettiCanvas({
   activeKey,
   durationMs = 2400,
   variant = 'default',
+  inline = false,
+  zIndexClass = 'z-[9600]',
 }: ConfettiCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [mountedKey, setMountedKey] = useState(0);
@@ -336,12 +340,13 @@ export function ConfettiCanvas({
     return null;
   }
 
-  return createPortal(
+  const canvas = (
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="fixed inset-0 z-[9600] pointer-events-none w-full h-full"
-    />,
-    document.body
+      className={`${inline ? 'absolute' : 'fixed'} inset-0 ${zIndexClass} pointer-events-none w-full h-full`}
+    />
   );
+
+  return inline ? canvas : createPortal(canvas, document.body);
 }

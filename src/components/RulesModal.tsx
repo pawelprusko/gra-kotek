@@ -128,7 +128,7 @@ export function RulesModal({
         </div>
 
         <p className="text-sm font-semibold text-[#4B5560] leading-[1.35]">
-          Kto pierwszy zdobędzie <strong className="text-[#453870]">{TARGET_SCORE} pkt</strong>, wykonuje <strong className="text-[#6E4500]">Misję Finałową</strong> (wybrana para w 2 próbach). Wygrywający zgarnia puchar i gadżet dla kotka! Czasem pojawi się też <strong className="text-[#8E4417]">Zadanie</strong> lub <strong className="text-[#1E5A40]">Koci bonus</strong>.
+          Kto pierwszy zdobędzie <strong className="text-[#453870]">{TARGET_SCORE} pkt</strong>, wykonuje <strong className="text-[#6E4500]">Misję Finałową</strong> (wybrana szczęśliwa liczba w 1 rzucie). Wygrywający zgarnia puchar i gadżet dla kotka! Czasem pojawi się też <strong className="text-[#8E4417]">Zadanie</strong> lub <strong className="text-[#1E5A40]">Koci bonus</strong>.
         </p>
 
         <button

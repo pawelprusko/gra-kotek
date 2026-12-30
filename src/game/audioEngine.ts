@@ -2048,11 +2048,22 @@ export function playFinalMissionOpen() {
   scheduleCelestaBell(ac, dest, NOTE_FREQ.E5, now + 0.18, 0.52, 0.052, true);
 }
 
-/** Joyful triumphant chord when completing the Final Mission ("Mam parę!") */
+/** Soft tactile xylophone tick when choosing a lucky die value (1-6) in FinalMissionModal */
+export function playFinalMissionDieSelect(value: number) {
+  if (!sfxEnabled) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  const scale = [392.0, 440.0, 493.88, 523.25, 587.33, 659.25];
+  const idx = Math.min(Math.max(0, Math.round(value) - 1), scale.length - 1);
+  const f = scale[idx];
+  woodNote(f, 0, 0.13, 0.068);
+  warmTone(f * 1.5, 0.015, 0.14, 0.022, 'sine', undefined, 0.008);
+}
+
+/** Joyful triumphant chord when completing the Final Mission ("Wypadła!") */
 export function playFinalMissionSuccess() {
   if (!sfxEnabled) return;
   if (typeof document !== 'undefined' && document.hidden) return;
-  duckTemporarily(1200, 0.22);
+  duckTemporarily(1350, 0.22);
   const ac = getCtx();
   if (!ac) return;
   const dest = ensureSfxBus(ac);
@@ -2069,10 +2080,83 @@ export function playFinalMissionSuccess() {
   scheduleCelestaBell(ac, dest, NOTE_FREQ.B5, now + 0.28, 0.72, 0.062, true);
 }
 
-/** Warm, gentle, non-sad encouraging sound for Final Mission "Nie wyszło" */
+/** Warm, gentle, non-sad encouraging sound for Final Mission "Nie wypadła" */
 export function playFinalMissionFail() {
   if (!sfxEnabled) return;
   if (typeof document !== 'undefined' && document.hidden) return;
   warmTone(NOTE_FREQ.E4, 0, 0.16, 0.052, 'sine', NOTE_FREQ.D4, 0.014);
   warmTone(NOTE_FREQ.D4, 0.13, 0.24, 0.048, 'triangle', NOTE_FREQ.B3, 0.016);
 }
+
+/** Short, joyful match victory fanfare played once on MatchWinnerScreen entry */
+export function playMatchVictoryFanfare() {
+  if (!sfxEnabled) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  duckTemporarily(1300, 0.22);
+  const ac = getCtx();
+  if (!ac) return;
+  const dest = ensureSfxBus(ac);
+  const now = ac.currentTime;
+  woodNote(NOTE_FREQ.C4, 0, 0.14, 0.076);
+  woodNote(NOTE_FREQ.E4, 0.075, 0.14, 0.078);
+  woodNote(NOTE_FREQ.G4, 0.15, 0.18, 0.084);
+  woodNote(NOTE_FREQ.C5, 0.23, 0.42, 0.092);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.E5, now + 0.26, 0.52, 0.058, true);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.G5, now + 0.34, 0.64, 0.054, true);
+}
+
+/** Soft playful preview pop/click with gentle upward pitch when tapping a gadget tile */
+export function playGadgetPreviewPop(tileIndex = 0) {
+  if (!sfxEnabled) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  const lifts = [1.0, 1.12, 1.25];
+  const mult = lifts[Math.min(Math.max(0, tileIndex), lifts.length - 1)];
+  warmTone(280 * mult, 0, 0.075, 0.056, 'sine', 420 * mult, 0.008);
+  woodNote(523.25 * mult, 0.018, 0.1, 0.042);
+}
+
+/** Joyful magical sparkle / level-up chord when equipping a new gadget ("Zakładam i dalej!") */
+export function playGadgetEquipSparkle() {
+  if (!sfxEnabled) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  const ac = getCtx();
+  if (!ac) return;
+  const dest = ensureSfxBus(ac);
+  const now = ac.currentTime;
+  woodNote(NOTE_FREQ.D4, 0, 0.16, 0.072);
+  woodNote(NOTE_FREQ['F#4'], 0.06, 0.18, 0.076);
+  woodNote(NOTE_FREQ.A4, 0.12, 0.22, 0.082);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.D5, now + 0.16, 0.48, 0.062, true);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ['F#5'], now + 0.22, 0.54, 0.06, true);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.A5, now + 0.28, 0.64, 0.064, true);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.D6, now + 0.35, 0.78, 0.052, true);
+}
+
+/** Longer, warm tournament champion fanfare played once on SummaryScreen entry */
+export function playTournamentChampionFanfare() {
+  if (!sfxEnabled) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  duckTemporarily(1950, 0.18);
+  const ac = getCtx();
+  if (!ac) return;
+  const dest = ensureSfxBus(ac);
+  const now = ac.currentTime;
+  // Warm rising brass-like organ bed in F major
+  ['F3', 'A3', 'C4'].forEach((n, idx) => {
+    if (NOTE_FREQ[n]) {
+      scheduleStoryOrganTone(ac, dest, NOTE_FREQ[n], now + idx * 0.03, 1.35, 0.04, 0.05);
+    }
+  });
+  // Celebratory melodic flourish
+  woodNote(NOTE_FREQ.F4, 0, 0.18, 0.08);
+  woodNote(NOTE_FREQ.A4, 0.1, 0.18, 0.082);
+  woodNote(NOTE_FREQ.C5, 0.2, 0.22, 0.086);
+  woodNote(NOTE_FREQ.F5, 0.32, 0.44, 0.094);
+  woodNote(NOTE_FREQ.E5, 0.46, 0.18, 0.078);
+  woodNote(NOTE_FREQ.F5, 0.56, 0.68, 0.096);
+  // Shimmering upper celesta crown
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.A5, now + 0.56, 0.78, 0.062, true);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.C6, now + 0.64, 0.92, 0.064, true);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.F6, now + 0.74, 1.05, 0.05, true);
+}
+

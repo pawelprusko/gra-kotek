@@ -795,6 +795,86 @@ const SPECIAL_ROUND_VOICE_MANIFEST: readonly VoiceClipEntry[] = SPECIAL_ROUNDS.m
   };
 });
 
+const TOURNAMENT_AND_FINAL_VOICE_MANIFEST: readonly VoiceClipEntry[] = [
+  {
+    id: 'final_mission_start',
+    category: 'events',
+    filename: 'final_mission_start.wav',
+    parts: [
+      {
+        text: 'Misja finałowa! Wybierz szczęśliwą liczbę i rzuć kostkami. Jeśli wypadnie, kończysz partię!',
+        style: 'warm, magical, gently exciting announcement for kids',
+      },
+    ],
+  },
+  {
+    id: 'final_mission_success',
+    category: 'events',
+    filename: 'final_mission_success.wav',
+    parts: [
+      {
+        text: 'Brawo! Szczęśliwa liczba wypadła!',
+        style: 'joyful, celebratory, warm and enthusiastic',
+      },
+    ],
+  },
+  {
+    id: 'final_mission_fail',
+    category: 'events',
+    filename: 'final_mission_fail.wav',
+    parts: [
+      {
+        text: 'Tym razem się nie udało. Następnym razem na pewno wypadnie!',
+        style: 'gentle, encouraging, warm and smiling, never sad',
+      },
+    ],
+  },
+  {
+    id: 'match_winner',
+    category: 'events',
+    filename: 'match_winner.wav',
+    parts: [
+      {
+        text: 'Brawo! Wygrywasz partię i zdobywasz puchar. Wybierz nowy gadżet dla swojego kotka!',
+        style: 'joyful, triumphant, playful and warm for children',
+      },
+    ],
+  },
+  {
+    id: 'match_tie',
+    category: 'events',
+    filename: 'match_tie.wav',
+    parts: [
+      {
+        text: 'Remis! Każdy zwycięzca dostaje puchar i wybiera gadżet!',
+        style: 'cheerful, surprised, warm and fair celebration',
+      },
+    ],
+  },
+  {
+    id: 'tournament_champion',
+    category: 'events',
+    filename: 'tournament_champion.wav',
+    parts: [
+      {
+        text: 'Koniec turnieju! Poznajcie mistrza!',
+        style: 'grand, warm, joyful finale announcement',
+      },
+    ],
+  },
+  {
+    id: 'tournament_tie',
+    category: 'events',
+    filename: 'tournament_tie.wav',
+    parts: [
+      {
+        text: 'Remis na szczycie! Mamy współmistrzów turnieju!',
+        style: 'grand, warm, delighted shared-victory finale announcement',
+      },
+    ],
+  },
+];
+
 /**
  * Central static manifest of pre-generated mascot WAV clips in public/audio/voice/.
  * All categories share immutable IDs — never renumber existing clips after removing an entry.
@@ -806,6 +886,7 @@ export const VOICE_MANIFEST: readonly VoiceClipEntry[] = [
   ...CELEBRATION_VOICE_MANIFEST,
   TWO_PAIRS_VOICE_CLIP,
   ...SPECIAL_ROUND_VOICE_MANIFEST,
+  ...TOURNAMENT_AND_FINAL_VOICE_MANIFEST,
 ];
 
 export const CELEBRATION_CLIP_IDS: readonly string[] = CELEBRATION_VOICE_MANIFEST.map((c) => c.id);

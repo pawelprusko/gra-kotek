@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Sparkles } from 'lucide-react';
 import { CatAvatar } from './CatAvatar';
 import { ConfettiCanvas } from './ConfettiCanvas';
@@ -16,7 +16,13 @@ import {
   GadgetPreviewIcon,
   TrophyIcon,
 } from '../game/avatarGadgets';
-import { playCatSelect, playClick, playVictoryFanfare } from '../game/audioEngine';
+import {
+  playClick,
+  playGadgetEquipSparkle,
+  playGadgetPreviewPop,
+  playMatchVictoryFanfare,
+} from '../game/audioEngine';
+import { playVoiceClip, stopLongSpeech } from '../audio/mascotVoiceEngine';
 
 interface MatchWinnerScreenProps {
   players: Player[];
@@ -49,6 +55,7 @@ export function MatchWinnerScreen({
 }: MatchWinnerScreenProps) {
   const [confettiKey, setConfettiKey] = useState(0);
   const [selectedGadgetId, setSelectedGadgetId] = useState<GadgetId | null>(null);
+  const claimingRef = useRef(false);
 
   const rewardQueue = phase.pendingRewardPlayerIds ?? [];
   const nextPickerId = rewardQueue[0] ?? null;
@@ -64,18 +71,39 @@ export function MatchWinnerScreen({
     Math.max(1, phase.winnerIds.length - rewardQueue.length + 1)
   );
 
+  const fanfarePlayedRef = useRef(false);
+  const voicePlayedRef = useRef(false);
+
   useEffect(() => {
     setSelectedGadgetId(null);
+    claimingRef.current = false;
   }, [activeReward?.playerId, rewardQueue.length]);
 
   useEffect(() => {
     if (!isRevealed) return;
-    const t = window.setTimeout(() => {
+    const isTie = phase.winnerIds.length > 1;
+    const fanfareTimer = window.setTimeout(() => {
+      if (fanfarePlayedRef.current) return;
+      fanfarePlayedRef.current = true;
       setConfettiKey(1);
-      playVictoryFanfare();
-    }, 140);
-    return () => window.clearTimeout(t);
-  }, [isRevealed]);
+      playMatchVictoryFanfare();
+    }, 120);
+    const voiceTimer = window.setTimeout(() => {
+      if (voicePlayedRef.current) return;
+      voicePlayedRef.current = true;
+      playVoiceClip(isTie ? 'match_tie' : 'match_winner');
+    }, 820);
+    return () => {
+      window.clearTimeout(fanfareTimer);
+      window.clearTimeout(voiceTimer);
+    };
+  }, [isRevealed, phase.winnerIds.length]);
+
+  useEffect(() => {
+    return () => {
+      stopLongSpeech();
+    };
+  }, []);
 
   const winnerPlayers = phase.winnerIds
     .map((id) => players.find((p) => p.id === id))
@@ -101,16 +129,23 @@ export function MatchWinnerScreen({
       : undefined;
 
   const handleConfirmGadget = () => {
-    if (!rewardPlayer || !selectedGadgetId) return;
-    playCatSelect();
+    if (!rewardPlayer || !selectedGadgetId || claimingRef.current) return;
+    claimingRef.current = true;
+    playGadgetEquipSparkle();
     onClaimReward(rewardPlayer.id, selectedGadgetId);
   };
 
   return (
-    <div className="h-[100dvh] w-full overflow-hidden board-canvas paper-grain flex flex-col">
-      <ConfettiCanvas activeKey={confettiKey} durationMs={3000} variant="victory" />
+    <div className="relative h-[100dvh] w-full overflow-hidden board-canvas paper-grain flex flex-col">
+      <ConfettiCanvas
+        activeKey={confettiKey}
+        durationMs={2600}
+        variant="victory"
+        inline
+        zIndexClass="z-0"
+      />
 
-      <div className="app-shell flex-1 min-h-0 safe-pt safe-pb flex flex-col justify-between gap-2.5">
+      <div className="relative z-10 app-shell flex-1 min-h-0 safe-pt safe-pb flex flex-col justify-between gap-2.5">
         {/* Top match header */}
         <header className="shrink-0 text-center">
           <p className="text-sm font-extrabold text-[#453870] tabular-nums">
@@ -167,7 +202,7 @@ export function MatchWinnerScreen({
 
               {/* 3 random unowned gadget tiles */}
               <div className="grid grid-cols-3 gap-2 w-full">
-                {activeReward.choices.map((gid) => {
+                {activeReward.choices.map((gid, tileIdx) => {
                   const meta = GADGET_BY_ID[gid];
                   const isSelected = selectedGadgetId === gid;
                   return (
@@ -175,7 +210,7 @@ export function MatchWinnerScreen({
                       key={gid}
                       type="button"
                       onClick={() => {
-                        playClick();
+                        playGadgetPreviewPop(tileIdx);
                         setSelectedGadgetId(gid);
                       }}
                       aria-pressed={isSelected}
@@ -193,7 +228,7 @@ export function MatchWinnerScreen({
                       )}
                       <GadgetPreviewIcon
                         gadgetId={gid}
-                        className="w-16 h-16 sm:w-[72px] sm:h-[72px] shrink-0"
+                        className="w-[68px] h-[68px] sm:w-[72px] sm:h-[72px] shrink-0"
                       />
                       <div className="leading-tight">
                         <p className="text-[11px] font-extrabold text-[#263038] leading-tight">

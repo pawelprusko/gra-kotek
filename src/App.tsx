@@ -65,7 +65,6 @@ import {
   playPlayerTurnChange,
   playSpecialRoundApply,
   playSpecialRoundIntro,
-  playVictoryFanfare,
   setAudioPreferences,
   setModalMusicMode,
   setMusicMood,
@@ -74,8 +73,8 @@ import {
 } from './game/audioEngine';
 import {
   maybePlayTurnCatSound,
-  playRandomStartGame,
   playRandomWelcome,
+  playVoiceClip,
   preloadCoreVoices,
   setVoiceEnabled,
   stopLongSpeech,
@@ -153,6 +152,7 @@ export default function App() {
   const turnOverlayTimerRef = useRef<number | null>(null);
   const catSoundTimerRef = useRef<number | null>(null);
   const finalToastTimerRef = useRef<number | null>(null);
+  const finalVoiceTimerRef = useRef<number | null>(null);
   const specialIntroTimerRef = useRef<number | null>(null);
   const specialMusicBridgeTimerRef = useRef<number | null>(null);
   const specialPostCloseTimerRef = useRef<number | null>(null);
@@ -169,6 +169,8 @@ export default function App() {
   pendingFinalMissionRef.current = activeMatch?.pendingFinalMissionPlayerId ?? null;
   const screenRef = useRef<AppScreen>(screen);
   screenRef.current = screen;
+  const activeMatchRef = useRef<ActiveMatchState | null>(activeMatch);
+  activeMatchRef.current = activeMatch;
   const surpriseAcceptedRef = useRef(false);
   const lastAdvancedHistoryLenRef = useRef(-1);
 
@@ -281,6 +283,7 @@ export default function App() {
       if (turnOverlayTimerRef.current !== null) window.clearTimeout(turnOverlayTimerRef.current);
       if (catSoundTimerRef.current !== null) window.clearTimeout(catSoundTimerRef.current);
       if (finalToastTimerRef.current !== null) window.clearTimeout(finalToastTimerRef.current);
+      if (finalVoiceTimerRef.current !== null) window.clearTimeout(finalVoiceTimerRef.current);
       clearSpecialRoundTimers();
     };
   }, [clearSpecialRoundTimers]);
@@ -330,6 +333,10 @@ export default function App() {
       window.clearTimeout(finalToastTimerRef.current);
       finalToastTimerRef.current = null;
     }
+    if (finalVoiceTimerRef.current !== null) {
+      window.clearTimeout(finalVoiceTimerRef.current);
+      finalVoiceTimerRef.current = null;
+    }
     if (!opts?.keepLongSpeech) {
       stopLongSpeech();
     }
@@ -351,29 +358,24 @@ export default function App() {
   };
 
   const finishToTournamentSummary = (match: ActiveMatchState) => {
+    const latestMatch = activeMatchRef.current ?? match;
     setModalMusicMode('none');
     clearTurnOverlay();
-    runPawTransition(
-      () => {
-        clearPendingTurnOverlays();
-        clearActiveMatch();
-        setActiveMatch(null);
-        setSummaryData({
-          players: match.players,
-          modeId: match.modeId,
-          tournamentTotalMatches: match.tournamentTotalMatches,
-          tournamentWinsByPlayer: match.tournamentWinsByPlayer,
-          ownedGadgetsByPlayer: match.ownedGadgetsByPlayer,
-          equippedGadgetsByPlayer: match.equippedGadgetsByPlayer,
-        });
-        setScreen('SUMMARY');
-      },
-      {
-        onRevealed: () => {
-          playVictoryFanfare();
-        },
-      }
-    );
+    runPawTransition(() => {
+      clearPendingTurnOverlays();
+      clearActiveMatch();
+      setActiveMatch(null);
+      activeMatchRef.current = null;
+      setSummaryData({
+        players: latestMatch.players,
+        modeId: latestMatch.modeId,
+        tournamentTotalMatches: latestMatch.tournamentTotalMatches,
+        tournamentWinsByPlayer: latestMatch.tournamentWinsByPlayer,
+        ownedGadgetsByPlayer: latestMatch.ownedGadgetsByPlayer,
+        equippedGadgetsByPlayer: latestMatch.equippedGadgetsByPlayer,
+      });
+      setScreen('SUMMARY');
+    });
   };
 
   const enterMatchWinnerScreen = (match: ActiveMatchState) => {
@@ -597,7 +599,6 @@ export default function App() {
 
   const startNewMatch = (modeId: GameModeId, profiles: PlayerProfile[]) => {
     unlockAudio();
-    playRandomStartGame();
 
     const modeMeta = GAME_MODES.find((m) => m.id === modeId) ?? GAME_MODES[1];
     const players = profilesToPlayers(profiles);
@@ -923,6 +924,14 @@ export default function App() {
     if (!playerId) return;
 
     playFinalMissionSuccess();
+    if (finalVoiceTimerRef.current !== null) {
+      window.clearTimeout(finalVoiceTimerRef.current);
+    }
+    finalVoiceTimerRef.current = window.setTimeout(() => {
+      finalVoiceTimerRef.current = null;
+      playVoiceClip('final_mission_success');
+    }, 240);
+
     const nextCompleted = activeMatch.completedFinalPlayerIds.includes(playerId)
       ? activeMatch.completedFinalPlayerIds
       : [...activeMatch.completedFinalPlayerIds, playerId];
@@ -945,12 +954,19 @@ export default function App() {
       finalToastTimerRef.current = null;
       setFinalMissionToast(null);
       advanceTurnAfterScoring(updatedMatch, { forceAdvance: true });
-    }, 1500);
+    }, 2200);
   };
 
   const handleFinalMissionFail = () => {
     if (!activeMatch) return;
     playFinalMissionFail();
+    if (finalVoiceTimerRef.current !== null) {
+      window.clearTimeout(finalVoiceTimerRef.current);
+    }
+    finalVoiceTimerRef.current = window.setTimeout(() => {
+      finalVoiceTimerRef.current = null;
+      playVoiceClip('final_mission_fail');
+    }, 240);
     const updatedMatch: ActiveMatchState = {
       ...activeMatch,
       pendingFinalMissionPlayerId: null,
@@ -1020,6 +1036,7 @@ export default function App() {
       updatedAt: Date.now(),
     };
 
+    activeMatchRef.current = nextMatch;
     setActiveMatch(nextMatch);
     saveActiveMatch(nextMatch);
   };
@@ -1027,7 +1044,6 @@ export default function App() {
   const handleStartNextMatch = () => {
     if (!activeMatch) return;
     unlockAudio();
-    playRandomStartGame();
 
     const resetPlayers = profilesToPlayers(
       activeMatch.players.map((p) => ({
@@ -1312,12 +1328,16 @@ export default function App() {
             equippedGadgetsByPlayer={summaryData.equippedGadgetsByPlayer}
             isRevealed={!isTransitioning}
             onPlayAgain={handlePlayAgainSameSquad}
-            onNewGame={() => {
+            onGoHome={() => {
               setModalMusicMode('none');
+              clearActiveMatch();
+              setActiveMatch(null);
+              activeMatchRef.current = null;
               runPawTransition(() => {
+                clearPendingTurnOverlays();
+                setSummaryData(null);
                 setHomeSlideBack(false);
-                setWizardStartMode('full');
-                setScreen('WIZARD');
+                setScreen('HOME');
               });
             }}
           />

@@ -26,7 +26,7 @@ export type AppScreen = 'HOME' | 'WIZARD' | 'PLAYING' | 'MATCH_WINNER' | 'SUMMAR
 
 export type AudioMood = 'menu' | 'game' | 'summary';
 
-export const TARGET_SCORE = 12;
+export const TARGET_SCORE = 10;
 
 export type TournamentLength = 3 | 5 | 7 | 9;
 
@@ -237,10 +237,10 @@ export interface GameModeMeta {
 }
 
 export const GAME_MODES: GameModeMeta[] = [
-  { id: 'express', label: 'Krótki', matches: 3, estMinutes: 15 },
-  { id: 'quick', label: 'Klasyczny', matches: 5, estMinutes: 25 },
-  { id: 'classic', label: 'Długi', matches: 7, estMinutes: 35 },
-  { id: 'long', label: 'Maraton', matches: 9, estMinutes: 45 },
+  { id: 'express', label: 'Krótki', matches: 3, estMinutes: 12 },
+  { id: 'quick', label: 'Klasyczny', matches: 5, estMinutes: 20 },
+  { id: 'classic', label: 'Długi', matches: 7, estMinutes: 28 },
+  { id: 'long', label: 'Maraton', matches: 9, estMinutes: 36 },
 ];
 
 export const COMBO_META: Record<

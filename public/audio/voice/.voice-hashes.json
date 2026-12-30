@@ -407,6 +407,46 @@
     "bytes": 164720,
     "updatedAt": "2026-12-21T20:20:18.397Z"
   },
+  "final_mission_fail": {
+    "hash": "5d9a172c9aaa8c61def621f213ecbe7a7f7ce625ad4a998a60fd27e4c70829f4",
+    "filename": "final_mission_fail.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 221840,
+    "updatedAt": "2026-12-30T23:17:12.144Z"
+  },
+  "final_mission_start": {
+    "hash": "a91fee39078c80d3cc0640a915c0f8913a9ad292b6598fc9987492064b83720a",
+    "filename": "final_mission_start.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 458960,
+    "updatedAt": "2026-12-30T23:42:52.860Z"
+  },
+  "final_mission_success": {
+    "hash": "c37868631349503ce4fde1c4574abb0732e5bec0021fd50beb857c16be03862b",
+    "filename": "final_mission_success.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 146000,
+    "updatedAt": "2026-12-30T23:17:02.598Z"
+  },
+  "match_tie": {
+    "hash": "d9e3d77860392b07779adc790d4086388f8eaab818c241767d45640f6904c234",
+    "filename": "match_tie.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 246800,
+    "updatedAt": "2026-12-30T23:17:31.914Z"
+  },
+  "match_winner": {
+    "hash": "5f37c3528d5fdde89bc538288dc3b82706864acb6e9e176238eb3c77d81c4a91",
+    "filename": "match_winner.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 326000,
+    "updatedAt": "2026-12-30T23:17:22.018Z"
+  },
   "round_01": {
     "hash": "745db8a2bde4098ddff22ec9e8da4b6f43d9a32e2da494fc7aa3af67b9082ff7",
     "filename": "round_01.wav",
@@ -1270,6 +1310,22 @@
     "model": "gemini-3.8-flash-tts",
     "bytes": 249200,
     "updatedAt": "2026-12-22T08:44:40.291Z"
+  },
+  "tournament_champion": {
+    "hash": "d04ea830b392fdb91a80a73b444ae96feadf74c664310cd095a18be056d638d0",
+    "filename": "tournament_champion.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 183920,
+    "updatedAt": "2026-12-30T23:17:41.380Z"
+  },
+  "tournament_tie": {
+    "hash": "c4b5f748530eb54b3145dc518502c976e7f9763cc4384fda31c584eaae2a0ec5",
+    "filename": "tournament_tie.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 188240,
+    "updatedAt": "2026-12-30T23:17:50.805Z"
   },
   "two_pairs": {
     "hash": "4efc721f95b69005a56dd7ccbc50bd90c2b0ae7c49020103098d2744980b4b01",

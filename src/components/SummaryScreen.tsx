@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { RotateCcw, Sparkles, Users } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Home, RotateCcw, Sparkles } from 'lucide-react';
 import { CatAvatar } from './CatAvatar';
 import { ConfettiCanvas } from './ConfettiCanvas';
 import {
@@ -11,7 +11,11 @@ import {
   type TournamentLength,
 } from '../game/types';
 import { TrophyIcon } from '../game/avatarGadgets';
-import { playClick, setModalMusicMode } from '../game/audioEngine';
+import {
+  playClick,
+  playTournamentChampionFanfare,
+  setModalMusicMode,
+} from '../game/audioEngine';
 import { playVoiceClip, stopLongSpeech } from '../audio/mascotVoiceEngine';
 
 interface SummaryScreenProps {
@@ -21,7 +25,7 @@ interface SummaryScreenProps {
   ownedGadgetsByPlayer: Record<string, GadgetId[]>;
   equippedGadgetsByPlayer: Record<string, EquippedGadgets>;
   onPlayAgain: () => void;
-  onNewGame: () => void;
+  onGoHome: () => void;
   isRevealed?: boolean;
 }
 
@@ -94,23 +98,39 @@ export function SummaryScreen({
   ownedGadgetsByPlayer,
   equippedGadgetsByPlayer,
   onPlayAgain,
-  onNewGame,
+  onGoHome,
   isRevealed = true,
 }: SummaryScreenProps) {
   const [confettiKey, setConfettiKey] = useState(0);
+  const fanfarePlayedRef = useRef(false);
+  const voicePlayedRef = useRef(false);
+
+  const { champions, rows, topCups } = computeTournamentStandings(
+    players,
+    tournamentWinsByPlayer,
+    ownedGadgetsByPlayer
+  );
+  const isTie = champions.length > 1;
 
   useEffect(() => {
     if (!isRevealed) return;
     setModalMusicMode('victory');
-    const confettiTimer = window.setTimeout(() => setConfettiKey(1), 160);
+    const fanfareTimer = window.setTimeout(() => {
+      if (fanfarePlayedRef.current) return;
+      fanfarePlayedRef.current = true;
+      setConfettiKey(1);
+      playTournamentChampionFanfare();
+    }, 120);
     const voiceTimer = window.setTimeout(() => {
-      playVoiceClip('victory_1');
-    }, 320);
+      if (voicePlayedRef.current) return;
+      voicePlayedRef.current = true;
+      playVoiceClip(isTie ? 'tournament_tie' : 'tournament_champion');
+    }, 870);
     return () => {
-      window.clearTimeout(confettiTimer);
+      window.clearTimeout(fanfareTimer);
       window.clearTimeout(voiceTimer);
     };
-  }, [isRevealed]);
+  }, [isRevealed, isTie]);
 
   useEffect(() => {
     return () => {
@@ -118,14 +138,6 @@ export function SummaryScreen({
       setModalMusicMode('none');
     };
   }, []);
-
-  const { champions, rows, topCups } = computeTournamentStandings(
-    players,
-    tournamentWinsByPlayer,
-    ownedGadgetsByPlayer
-  );
-
-  const isTie = champions.length > 1;
   const headline =
     players.length === 1
       ? 'Koniec turnieju!'
@@ -242,7 +254,7 @@ export function SummaryScreen({
                       style={player.cat}
                       color={player.color}
                       equipped={equippedGadgetsByPlayer[player.id]}
-                      gadgetMode="full"
+                      gadgetMode="compact"
                       className="w-11 h-11 shrink-0"
                     />
                     <div className="min-w-0">
@@ -290,12 +302,12 @@ export function SummaryScreen({
             type="button"
             onClick={() => {
               playClick();
-              onNewGame();
+              onGoHome();
             }}
             className="w-full h-12 rounded-2xl token-btn token-secondary text-base font-extrabold flex items-center justify-center gap-2 cursor-pointer"
           >
-            <Users className="w-5 h-5" />
-            <span>Zmień grupę</span>
+            <Home className="w-5 h-5" />
+            <span>Zakończ rozgrywkę</span>
           </button>
         </footer>
       </div>

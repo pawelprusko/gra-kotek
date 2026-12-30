@@ -376,7 +376,7 @@ export function parseActiveMatchRaw(raw: string | null): {
         ? (parsed.modeId as GameModeId)
         : 'quick';
 
-    // Always migrate legacy target scores (e.g. old 18-pt saves) cleanly to current TARGET_SCORE
+    // Always migrate legacy target scores (e.g. old 12-pt or 18-pt saves) cleanly to current TARGET_SCORE
     const targetScore = TARGET_SCORE;
 
     const matchWinnerPhase = sanitizeMatchWinnerPhase(
