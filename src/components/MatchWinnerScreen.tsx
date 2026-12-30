@@ -50,16 +50,23 @@ export function MatchWinnerScreen({
   const [confettiKey, setConfettiKey] = useState(0);
   const [selectedGadgetId, setSelectedGadgetId] = useState<GadgetId | null>(null);
 
-  const activeReward =
-    phase.currentRewardIndex < phase.rewards.length
-      ? phase.rewards[phase.currentRewardIndex]
-      : null;
+  const rewardQueue = phase.pendingRewardPlayerIds ?? [];
+  const nextPickerId = rewardQueue[0] ?? null;
+  const activeReward = nextPickerId
+    ? phase.rewards.find((r) => r.playerId === nextPickerId && !r.claimedGadgetId) ?? null
+    : null;
 
-  const isPickingReward = Boolean(activeReward && activeReward.choices.length > 0 && !activeReward.claimedGadgetId);
+  const isPickingReward = Boolean(
+    rewardQueue.length > 0 && activeReward && activeReward.choices.length > 0
+  );
+  const pickerStep = Math.min(
+    phase.winnerIds.length,
+    Math.max(1, phase.winnerIds.length - rewardQueue.length + 1)
+  );
 
   useEffect(() => {
     setSelectedGadgetId(null);
-  }, [phase.currentRewardIndex, activeReward?.playerId]);
+  }, [activeReward?.playerId, rewardQueue.length]);
 
   useEffect(() => {
     if (!isRevealed) return;
@@ -129,12 +136,11 @@ export function MatchWinnerScreen({
             >
               <div className="text-center">
                 <p className="text-xs font-extrabold text-[#6E4500] uppercase tracking-wide flex items-center justify-center gap-1">
-                  <Sparkles className="w-3.5 h-3.5 text-[#C98A18]" />
+                  <Sparkles className="w-3.5 h-3.5 text-[#C98A18] shrink-0" />
                   <span>
-                    Nagroda dla: {rewardPlayer.name}
                     {phase.winnerIds.length > 1
-                      ? ` (${phase.currentRewardIndex + 1}/${phase.winnerIds.length})`
-                      : ''}
+                      ? `Remis w partii! Wybiera: ${rewardPlayer.name} (${pickerStep}/${phase.winnerIds.length})`
+                      : `Nagroda dla: ${rewardPlayer.name}`}
                   </span>
                 </p>
                 <p className="text-sm font-bold text-[#3D4A54] mt-0.5 leading-snug">
@@ -148,7 +154,7 @@ export function MatchWinnerScreen({
                   borderColor: ACCENT_PALETTES[rewardPlayer.color].accent,
                   backgroundColor: ACCENT_PALETTES[rewardPlayer.color].soft,
                 }}
-                className="w-[126px] h-[126px] sm:w-[138px] sm:h-[138px] rounded-full border-[3px] flex items-center justify-center p-1 shadow-inner"
+                className="w-[148px] h-[148px] sm:w-[158px] sm:h-[158px] rounded-full border-[3px] flex items-center justify-center p-0.5 shadow-inner"
               >
                 <CatAvatar
                   style={rewardPlayer.cat}
@@ -173,7 +179,7 @@ export function MatchWinnerScreen({
                         setSelectedGadgetId(gid);
                       }}
                       aria-pressed={isSelected}
-                      className={`relative rounded-2xl border-2 border-b-[4px] p-2 flex flex-col items-center justify-between gap-1 text-center cursor-pointer transition-all active:translate-y-[1px] min-h-[108px] ${
+                      className={`relative rounded-2xl border-2 border-b-[4px] p-1.5 sm:p-2 flex flex-col items-center justify-between gap-1 text-center cursor-pointer transition-all active:translate-y-[1px] min-h-[120px] ${
                         isSelected
                           ? 'bg-[#FFF5CC] border-[#C98A18] border-b-[#9E6E08] ring-2 ring-[#6B5AA6]'
                           : 'bg-[#FAF8FD] border-[#D6CEE8] border-b-[#BDB2D8] hover:bg-[#F2EEF9]'
@@ -185,7 +191,10 @@ export function MatchWinnerScreen({
                           Wybrane
                         </span>
                       )}
-                      <GadgetPreviewIcon gadgetId={gid} className="w-12 h-12 shrink-0" />
+                      <GadgetPreviewIcon
+                        gadgetId={gid}
+                        className="w-16 h-16 sm:w-[72px] sm:h-[72px] shrink-0"
+                      />
                       <div className="leading-tight">
                         <p className="text-[11px] font-extrabold text-[#263038] leading-tight">
                           {meta.name}
@@ -223,7 +232,13 @@ export function MatchWinnerScreen({
                         borderColor: ACCENT_PALETTES[w.color].accent,
                         backgroundColor: ACCENT_PALETTES[w.color].soft,
                       }}
-                      className="w-[104px] h-[104px] rounded-full border-[3px] flex items-center justify-center p-1"
+                      className={`${
+                        winnerPlayers.length === 1
+                          ? 'w-[136px] h-[136px]'
+                          : winnerPlayers.length === 2
+                          ? 'w-[116px] h-[116px]'
+                          : 'w-[96px] h-[96px]'
+                      } rounded-full border-[3px] flex items-center justify-center p-0.5`}
                     >
                       <CatAvatar
                         style={w.cat}

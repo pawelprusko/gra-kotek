@@ -44,6 +44,14 @@ export function buildMatchWinnerUpdate(match: ActiveMatchState): {
   nextWinsByPlayer: Record<string, number>;
   phase: MatchWinnerPhaseState;
 } {
+  // Idempotency guard: never award +1 cup a second time if this match already resolved winners
+  if (match.matchWinnerPhase?.matchWinsAwarded) {
+    return {
+      nextWinsByPlayer: { ...match.tournamentWinsByPlayer },
+      phase: match.matchWinnerPhase,
+    };
+  }
+
   const winnerIds = resolveMatchWinnerIds(match.players, match.completedFinalPlayerIds);
   const nextWinsByPlayer: Record<string, number> = { ...match.tournamentWinsByPlayer };
   for (const id of winnerIds) {
@@ -61,12 +69,18 @@ export function buildMatchWinnerUpdate(match: ActiveMatchState): {
     claimedGadgetId: null,
   }));
 
+  const pendingRewardPlayerIds = rewards
+    .filter((entry) => entry.choices.length > 0)
+    .map((entry) => entry.playerId);
+
   const phase: MatchWinnerPhaseState = {
     matchNumber: match.tournamentCurrentMatch,
     winnerIds,
     finalScoresByPlayer,
     rewards,
     currentRewardIndex: 0,
+    pendingRewardPlayerIds,
+    matchWinsAwarded: true,
     isTournamentFinal: match.tournamentCurrentMatch >= match.tournamentTotalMatches,
   };
 

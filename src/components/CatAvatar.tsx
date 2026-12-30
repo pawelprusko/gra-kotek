@@ -34,16 +34,16 @@ export function CatAvatar({
   const showFrame =
     (gadgetMode === 'full' || gadgetMode === 'compact') && Boolean(active?.frame);
 
-  // Outer viewBox wraps inner cat circle (center 40,41, r=34) translated by (24,22) -> outer center (64,63).
-  // full: x:-24..104, y:-22..106 (full breathing room for wings, companion, emblem)
-  // compact: x:-8..88, y:-8..88 (shows backdrop + frame cleanly at 32-36px)
-  // none: x:0..80, y:1..81 (tight framing for undecorated cats)
+  // Tight, balanced viewBox: circle (center 40,41, r=34, dia 68) shifted by (20,19) -> outer center (60,60).
+  // full: 0 0 120 120 (dia 68 = 57%, 26 units actively filled by bold outer ornaments on all 4 sides)
+  // compact: 10 9 100 100 (backdrop + frame crisp even at 32-36px)
+  // none: 20 19 80 80 (tight framing for undecorated cats)
   const viewBox =
     gadgetMode === 'full'
-      ? '0 0 128 128'
+      ? '0 0 120 120'
       : gadgetMode === 'compact'
-      ? '16 15 96 96'
-      : '24 23 80 80';
+      ? '10 9 100 100'
+      : '20 19 80 80';
 
   const bgClipId = `cat-bg-clip-${uid}`;
 
@@ -55,7 +55,7 @@ export function CatAvatar({
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
-      <g transform="translate(24, 22)">
+      <g transform="translate(20, 19)">
         {/* 1. Wings strictly behind the cat circle on left & right edges */}
         {showFull && active?.wings && renderGadgetSvgLayer(active.wings, uid)}
 

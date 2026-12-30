@@ -26,7 +26,7 @@ export type AppScreen = 'HOME' | 'WIZARD' | 'PLAYING' | 'MATCH_WINNER' | 'SUMMAR
 
 export type AudioMood = 'menu' | 'game' | 'summary';
 
-export const TARGET_SCORE = 18;
+export const TARGET_SCORE = 12;
 
 export type TournamentLength = 3 | 5 | 7 | 9;
 
@@ -56,7 +56,7 @@ export type GadgetId =
   | 'comp-notes'
   | 'comp-balloon'
   // emblem (4)
-  | 'emblem-trophy'
+  | 'emblem-clover'
   | 'emblem-yarn'
   | 'emblem-rosette'
   | 'emblem-fish';
@@ -237,10 +237,10 @@ export interface GameModeMeta {
 }
 
 export const GAME_MODES: GameModeMeta[] = [
-  { id: 'express', label: 'Krótki', matches: 3, estMinutes: 20 },
-  { id: 'quick', label: 'Klasyczny', matches: 5, estMinutes: 30 },
-  { id: 'classic', label: 'Długi', matches: 7, estMinutes: 45 },
-  { id: 'long', label: 'Maraton', matches: 9, estMinutes: 55 },
+  { id: 'express', label: 'Krótki', matches: 3, estMinutes: 15 },
+  { id: 'quick', label: 'Klasyczny', matches: 5, estMinutes: 25 },
+  { id: 'classic', label: 'Długi', matches: 7, estMinutes: 35 },
+  { id: 'long', label: 'Maraton', matches: 9, estMinutes: 45 },
 ];
 
 export const COMBO_META: Record<
@@ -403,7 +403,9 @@ export interface MatchWinnerPhaseState {
   winnerIds: string[];
   finalScoresByPlayer: Record<string, number>;
   rewards: MatchWinnerRewardEntry[];
+  pendingRewardPlayerIds: string[];
   currentRewardIndex: number;
+  matchWinsAwarded: boolean;
   isTournamentFinal: boolean;
 }
 

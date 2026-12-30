@@ -183,7 +183,7 @@ export function SummaryScreen({
               </span>
             </div>
 
-            <div className="flex items-center justify-center gap-3 flex-wrap mt-0.5">
+            <div className="flex items-center justify-center gap-2.5 flex-wrap mt-0.5">
               {champions.map((champ) => (
                 <div key={champ.id} className="flex flex-col items-center gap-1">
                   <div
@@ -193,11 +193,11 @@ export function SummaryScreen({
                     }}
                     className={`${
                       champions.length === 1
-                        ? 'w-[126px] h-[126px]'
+                        ? 'w-[156px] h-[156px] sm:w-[172px] sm:h-[172px]'
                         : champions.length === 2
-                        ? 'w-[104px] h-[104px]'
-                        : 'w-[84px] h-[84px]'
-                    } rounded-full border-[4px] flex items-center justify-center p-1 shadow-md`}
+                        ? 'w-[116px] h-[116px] sm:w-[124px] sm:h-[124px]'
+                        : 'w-[96px] h-[96px]'
+                    } rounded-full border-[4px] flex items-center justify-center p-0.5 shadow-md`}
                   >
                     <CatAvatar
                       style={champ.cat}

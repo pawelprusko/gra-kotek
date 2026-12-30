@@ -377,7 +377,10 @@ export default function App() {
   };
 
   const enterMatchWinnerScreen = (match: ActiveMatchState) => {
-    const { nextWinsByPlayer, phase } = buildMatchWinnerUpdate(match);
+    const alreadyAwarded = Boolean(match.matchWinnerPhase?.matchWinsAwarded);
+    const { nextWinsByPlayer, phase } = alreadyAwarded
+      ? { nextWinsByPlayer: match.tournamentWinsByPlayer, phase: match.matchWinnerPhase! }
+      : buildMatchWinnerUpdate(match);
     const updatedMatch: ActiveMatchState = {
       ...match,
       tournamentWinsByPlayer: nextWinsByPlayer,
@@ -960,6 +963,16 @@ export default function App() {
   const handleClaimGadgetReward = (playerId: string, gadgetId: GadgetId) => {
     if (!activeMatch || !activeMatch.matchWinnerPhase) return;
     const phase = activeMatch.matchWinnerPhase;
+    const queue = phase.pendingRewardPlayerIds ?? [];
+    const expectedPlayerId = queue[0] ?? phase.rewards[phase.currentRewardIndex]?.playerId;
+    if (!expectedPlayerId || expectedPlayerId !== playerId) return;
+
+    const targetRewardIndex = phase.rewards.findIndex(
+      (entry) => entry.playerId === playerId && !entry.claimedGadgetId
+    );
+    if (targetRewardIndex === -1) return;
+    const targetReward = phase.rewards[targetRewardIndex];
+    if (!targetReward.choices.includes(gadgetId)) return;
 
     const currentOwned = activeMatch.ownedGadgetsByPlayer[playerId] ?? [];
     const nextOwned = currentOwned.includes(gadgetId)
@@ -968,10 +981,25 @@ export default function App() {
     const nextEquipped = equipGadget(activeMatch.equippedGadgetsByPlayer[playerId], gadgetId);
 
     const nextRewards = phase.rewards.map((entry, idx) =>
-      idx === phase.currentRewardIndex && entry.playerId === playerId
-        ? { ...entry, claimedGadgetId: gadgetId }
-        : entry
+      idx === targetRewardIndex ? { ...entry, claimedGadgetId: gadgetId } : entry
     );
+
+    const nextPendingQueue =
+      queue.length > 0
+        ? queue.slice(1)
+        : nextRewards
+            .filter((entry) => !entry.claimedGadgetId && entry.choices.length > 0)
+            .map((entry) => entry.playerId);
+
+    const nextRewardIndex =
+      nextPendingQueue.length > 0
+        ? Math.max(
+            0,
+            nextRewards.findIndex(
+              (entry) => entry.playerId === nextPendingQueue[0] && !entry.claimedGadgetId
+            )
+          )
+        : nextRewards.length;
 
     const nextMatch: ActiveMatchState = {
       ...activeMatch,
@@ -986,7 +1014,8 @@ export default function App() {
       matchWinnerPhase: {
         ...phase,
         rewards: nextRewards,
-        currentRewardIndex: phase.currentRewardIndex + 1,
+        pendingRewardPlayerIds: nextPendingQueue,
+        currentRewardIndex: nextRewardIndex,
       },
       updatedAt: Date.now(),
     };

@@ -1275,7 +1275,7 @@ export function GameScreen({
       )}
 
       <div className="app-shell flex-1 min-h-0 safe-pt safe-pb flex flex-col gap-1.5">
-        {/* Clean Top HUD Bar: Partia X/Y · Cel: 18 pkt · Runda N (+ Finał! / Specjalna badge) | Cofnij | ? | Pauza */}
+        {/* Clean Top HUD Bar: Partia X/Y · Cel: TARGET_SCORE pkt · Runda N (+ Finał! / Specjalna badge) | Cofnij | ? | Pauza */}
         <header className="shrink-0 flex justify-between items-start gap-2 min-h-[50px]">
           <div className="flex flex-col items-start justify-center gap-1 min-w-0">
             <div className="flex items-baseline gap-2 min-w-0 flex-wrap">

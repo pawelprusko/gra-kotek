@@ -869,7 +869,7 @@ export function WizardScreen({
                     </p>
                     <p className="text-sm font-bold text-[#52606A] flex items-center gap-1 tabular-nums leading-none">
                       <Clock className="w-4 h-4" />
-                      ok. {m.estMinutes} min
+                      ~{m.estMinutes} min
                     </p>
                   </button>
                 );

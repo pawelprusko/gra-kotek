@@ -65,14 +65,14 @@ export function TurnTransitionOverlay({
             borderColor: pal.accent,
             boxShadow: `0 18px 34px -12px ${pal.edge}88, 0 0 0 6px #FFFFFFCC`,
           }}
-          className="w-[128px] h-[128px] rounded-full bg-white border-[4px] flex items-center justify-center p-1.5"
+          className="w-[134px] h-[134px] rounded-full bg-white border-[4px] flex items-center justify-center p-0.5"
         >
           <CatAvatar
             style={player.cat}
             color={player.color}
             equipped={equipped}
             gadgetMode="full"
-            className="w-[114px] h-[114px]"
+            className="w-[126px] h-[126px]"
           />
         </div>
 

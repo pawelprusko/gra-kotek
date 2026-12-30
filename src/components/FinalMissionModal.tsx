@@ -121,7 +121,7 @@ export function FinalMissionModal({
           <p className="text-[13px] sm:text-[14px] font-extrabold text-[#453870] text-center leading-none">
             {selectedDie === null
               ? 'Wybierz liczbę oczek'
-              : `Wybierz oczka (wybrano: ${selectedDie})`}
+              : `Wybrana liczba: ${selectedDie}`}
           </p>
           <div className="grid grid-cols-3 gap-2.5" role="group" aria-label="Wybierz liczbę oczek">
             {DIE_VALUES.map((val) => {

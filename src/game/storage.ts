@@ -149,8 +149,12 @@ function sanitizeMatchWinnerPhase(
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Partial<MatchWinnerPhaseState>;
   if (!Array.isArray(obj.winnerIds) || obj.winnerIds.length === 0) return null;
-  const winnerIds = obj.winnerIds.filter(
-    (id): id is string => typeof id === 'string' && validPlayerIds.has(id)
+  const winnerIds = Array.from(
+    new Set(
+      obj.winnerIds.filter(
+        (id): id is string => typeof id === 'string' && validPlayerIds.has(id)
+      )
+    )
   );
   if (winnerIds.length === 0) return null;
 
@@ -177,17 +181,40 @@ function sanitizeMatchWinnerPhase(
         }))
     : [];
 
+  const unclaimedEligibleIds = rewards
+    .filter((r) => !r.claimedGadgetId && r.choices.length > 0)
+    .map((r) => r.playerId);
+  const unclaimedSet = new Set(unclaimedEligibleIds);
+
+  const pendingRewardPlayerIds = Array.isArray(obj.pendingRewardPlayerIds)
+    ? Array.from(
+        new Set(
+          obj.pendingRewardPlayerIds.filter(
+            (id): id is string =>
+              typeof id === 'string' && validPlayerIds.has(id) && unclaimedSet.has(id)
+          )
+        )
+      )
+    : unclaimedEligibleIds;
+
   const matchNumber =
     typeof obj.matchNumber === 'number' && Number.isInteger(obj.matchNumber) && obj.matchNumber >= 1
       ? Math.min(tournamentTotalMatches, obj.matchNumber)
       : 1;
 
+  const derivedRewardIndex =
+    pendingRewardPlayerIds.length > 0
+      ? rewards.findIndex((r) => r.playerId === pendingRewardPlayerIds[0] && !r.claimedGadgetId)
+      : rewards.length;
+
   const currentRewardIndex =
-    typeof obj.currentRewardIndex === 'number' &&
-    Number.isInteger(obj.currentRewardIndex) &&
-    obj.currentRewardIndex >= 0
+    derivedRewardIndex >= 0
+      ? derivedRewardIndex
+      : typeof obj.currentRewardIndex === 'number' &&
+        Number.isInteger(obj.currentRewardIndex) &&
+        obj.currentRewardIndex >= 0
       ? Math.min(rewards.length, obj.currentRewardIndex)
-      : 0;
+      : rewards.length;
 
   return {
     matchNumber,
@@ -195,6 +222,8 @@ function sanitizeMatchWinnerPhase(
     finalScoresByPlayer,
     rewards,
     currentRewardIndex,
+    pendingRewardPlayerIds,
+    matchWinsAwarded: obj.matchWinsAwarded !== false,
     isTournamentFinal: Boolean(obj.isTournamentFinal),
   };
 }
@@ -347,10 +376,8 @@ export function parseActiveMatchRaw(raw: string | null): {
         ? (parsed.modeId as GameModeId)
         : 'quick';
 
-    const targetScore =
-      typeof parsed.targetScore === 'number' && parsed.targetScore >= 6
-        ? Math.floor(parsed.targetScore)
-        : TARGET_SCORE;
+    // Always migrate legacy target scores (e.g. old 18-pt saves) cleanly to current TARGET_SCORE
+    const targetScore = TARGET_SCORE;
 
     const matchWinnerPhase = sanitizeMatchWinnerPhase(
       parsed.matchWinnerPhase,
@@ -361,10 +388,7 @@ export function parseActiveMatchRaw(raw: string | null): {
     const match: ActiveMatchState = {
       modeId,
       targetScore,
-      lastTargetScore:
-        typeof parsed.lastTargetScore === 'number' && parsed.lastTargetScore >= 6
-          ? Math.floor(parsed.lastTargetScore)
-          : targetScore,
+      lastTargetScore: TARGET_SCORE,
       tournamentTotalMatches,
       tournamentCurrentMatch,
       tournamentWinsByPlayer,
