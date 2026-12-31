@@ -21,6 +21,8 @@ const KEYS = {
   lastSquad: 'kocie-oczka-last-squad-v1',
   squads: 'kocie-oczka-squads-v1',
   prefs: 'kocie-oczka-prefs-v1',
+  persistentDecks: 'kocie-oczka-persistent-decks-v2',
+  // Legacy keys kept solely for one-time migration into KEYS.persistentDecks
   eventDecks: 'kocie-oczka-event-decks-v2',
   specialRounds: 'kocie-oczka-special-rounds-v1',
 };
@@ -36,6 +38,10 @@ export interface PersistentEventDecks {
   consolation: PersistentDeck;
   medium: PersistentDeck;
   large: PersistentDeck;
+}
+
+export interface PersistentAllDecks extends PersistentEventDecks {
+  specialRounds: PersistentDeck;
 }
 
 const VALID_COLOR_SET = new Set<string>(ACCENT_ORDER);
@@ -539,47 +545,164 @@ function parseDeck(value: unknown): PersistentDeck {
   return { bag: [], recentIds: [] };
 }
 
-export function loadPersistentEventDecks(): PersistentEventDecks | null {
+function emptyDeck(): PersistentDeck {
+  return { bag: [], recentIds: [] };
+}
+
+function cloneDeck(deck: PersistentDeck): PersistentDeck {
+  return { bag: [...deck.bag], recentIds: [...deck.recentIds] };
+}
+
+function cloneAllDecks(decks: PersistentAllDecks): PersistentAllDecks {
+  return {
+    challenges: cloneDeck(decks.challenges),
+    small: cloneDeck(decks.small),
+    consolation: cloneDeck(decks.consolation),
+    medium: cloneDeck(decks.medium),
+    large: cloneDeck(decks.large),
+    specialRounds: cloneDeck(decks.specialRounds),
+  };
+}
+
+// Module-level fallback cache so decks never reshuffle on every draw if localStorage throws/fails (e.g. restricted WebView).
+let memoryPersistentDecks: PersistentAllDecks | null = null;
+let lastPersistentSaveFailed = false;
+
+function readStorageItem(key: string): { ok: boolean; value: string | null } {
   try {
-    const raw = window.localStorage.getItem(KEYS.eventDecks);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<PersistentEventDecks>;
-    if (!parsed || typeof parsed !== 'object') return null;
-    return {
-      challenges: parseDeck(parsed.challenges),
-      small: parseDeck(parsed.small),
-      consolation: parseDeck(parsed.consolation),
-      medium: parseDeck(parsed.medium),
-      large: parseDeck(parsed.large),
-    };
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return { ok: false, value: null };
+    }
+    return { ok: true, value: window.localStorage.getItem(key) };
   } catch {
-    return null;
+    return { ok: false, value: null };
   }
+}
+
+function writeStorageItem(key: string, value: string): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return false;
+    }
+    window.localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function loadPersistentDecks(): PersistentAllDecks | null {
+  const unified = readStorageItem(KEYS.persistentDecks);
+  if (unified.ok && unified.value !== null) {
+    try {
+      const parsed = JSON.parse(unified.value) as Partial<PersistentAllDecks>;
+      if (parsed && typeof parsed === 'object') {
+        const result: PersistentAllDecks = {
+          challenges: parseDeck(parsed.challenges),
+          small: parseDeck(parsed.small),
+          consolation: parseDeck(parsed.consolation),
+          medium: parseDeck(parsed.medium),
+          large: parseDeck(parsed.large),
+          specialRounds: parseDeck(parsed.specialRounds),
+        };
+        memoryPersistentDecks = cloneAllDecks(result);
+        lastPersistentSaveFailed = false;
+        return result;
+      }
+    } catch {
+      // Fall through to legacy migration / memory cache
+    }
+  }
+
+  // If localStorage is unavailable/throwing, or last write failed, rely on in-memory cache.
+  if ((!unified.ok || lastPersistentSaveFailed) && memoryPersistentDecks) {
+    return cloneAllDecks(memoryPersistentDecks);
+  }
+
+  // One-time migration from legacy split keys
+  if (unified.ok) {
+    const legacyEvents = readStorageItem(KEYS.eventDecks);
+    const legacySpecial = readStorageItem(KEYS.specialRounds);
+    if (
+      (legacyEvents.ok && legacyEvents.value !== null) ||
+      (legacySpecial.ok && legacySpecial.value !== null)
+    ) {
+      let parsedEvents: Partial<PersistentEventDecks> = {};
+      if (legacyEvents.ok && legacyEvents.value) {
+        try {
+          const obj = JSON.parse(legacyEvents.value) as Partial<PersistentEventDecks>;
+          if (obj && typeof obj === 'object') parsedEvents = obj;
+        } catch {
+          parsedEvents = {};
+        }
+      }
+      let parsedSpecial: PersistentDeck = emptyDeck();
+      if (legacySpecial.ok && legacySpecial.value) {
+        try {
+          parsedSpecial = parseDeck(JSON.parse(legacySpecial.value));
+        } catch {
+          parsedSpecial = emptyDeck();
+        }
+      }
+      const migrated: PersistentAllDecks = {
+        challenges: parseDeck(parsedEvents.challenges),
+        small: parseDeck(parsedEvents.small),
+        consolation: parseDeck(parsedEvents.consolation),
+        medium: parseDeck(parsedEvents.medium),
+        large: parseDeck(parsedEvents.large),
+        specialRounds: parsedSpecial,
+      };
+      savePersistentDecks(migrated);
+      return cloneAllDecks(migrated);
+    }
+  }
+
+  return null;
+}
+
+export function savePersistentDecks(decks: PersistentAllDecks) {
+  const cloned = cloneAllDecks(decks);
+  memoryPersistentDecks = cloned;
+  lastPersistentSaveFailed = !writeStorageItem(KEYS.persistentDecks, JSON.stringify(cloned));
+}
+
+export function loadPersistentEventDecks(): PersistentEventDecks | null {
+  const all = loadPersistentDecks();
+  if (!all) return null;
+  return {
+    challenges: all.challenges,
+    small: all.small,
+    consolation: all.consolation,
+    medium: all.medium,
+    large: all.large,
+  };
 }
 
 export function savePersistentEventDecks(decks: PersistentEventDecks) {
-  try {
-    window.localStorage.setItem(KEYS.eventDecks, JSON.stringify(decks));
-  } catch {
-    // Ignore storage write errors
-  }
+  const existing = loadPersistentDecks();
+  savePersistentDecks({
+    challenges: decks.challenges,
+    small: decks.small,
+    consolation: decks.consolation,
+    medium: decks.medium,
+    large: decks.large,
+    specialRounds: existing ? existing.specialRounds : emptyDeck(),
+  });
 }
 
 export function loadPersistentSpecialDeck(): PersistentDeck | null {
-  try {
-    const raw = window.localStorage.getItem(KEYS.specialRounds);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    return parseDeck(parsed);
-  } catch {
-    return null;
-  }
+  const all = loadPersistentDecks();
+  return all ? all.specialRounds : null;
 }
 
 export function savePersistentSpecialDeck(deck: PersistentDeck) {
-  try {
-    window.localStorage.setItem(KEYS.specialRounds, JSON.stringify(deck));
-  } catch {
-    // Ignore storage write errors
-  }
+  const existing = loadPersistentDecks();
+  savePersistentDecks({
+    challenges: existing ? existing.challenges : emptyDeck(),
+    small: existing ? existing.small : emptyDeck(),
+    consolation: existing ? existing.consolation : emptyDeck(),
+    medium: existing ? existing.medium : emptyDeck(),
+    large: existing ? existing.large : emptyDeck(),
+    specialRounds: deck,
+  });
 }

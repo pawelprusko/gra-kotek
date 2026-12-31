@@ -61,7 +61,15 @@ export type GadgetId =
   | 'emblem-rosette'
   | 'emblem-fish';
 
-export type EquippedGadgets = Partial<Record<GadgetSlot, GadgetId>>;
+export interface EquippedGadgets {
+  backdrop?: GadgetId;
+  frame?: GadgetId;
+  wings?: GadgetId;
+  /** Up to 4 simultaneous corner buddies (10:30, 1:30 mirrored, 7:30, 4:30 mirrored; notes never flipped). */
+  companions?: GadgetId[];
+  /** Up to 4 simultaneous bottom-arc talismans. */
+  emblems?: GadgetId[];
+}
 
 export interface AccentPalette {
   id: AccentColorId;

@@ -15,6 +15,7 @@ import {
   GADGET_BY_ID,
   GadgetPreviewIcon,
   TrophyIcon,
+  willGadgetReplaceExisting,
 } from '../game/avatarGadgets';
 import {
   playClick,
@@ -205,6 +206,10 @@ export function MatchWinnerScreen({
                 {activeReward.choices.map((gid, tileIdx) => {
                   const meta = GADGET_BY_ID[gid];
                   const isSelected = selectedGadgetId === gid;
+                  const replaces = willGadgetReplaceExisting(
+                    equippedGadgetsByPlayer[rewardPlayer.id],
+                    gid
+                  );
                   return (
                     <button
                       key={gid}
@@ -214,7 +219,7 @@ export function MatchWinnerScreen({
                         setSelectedGadgetId(gid);
                       }}
                       aria-pressed={isSelected}
-                      className={`relative rounded-2xl border-2 border-b-[4px] p-1.5 sm:p-2 flex flex-col items-center justify-between gap-1 text-center cursor-pointer transition-all active:translate-y-[1px] min-h-[120px] ${
+                      className={`relative rounded-2xl border-2 border-b-[4px] p-1.5 sm:p-2 flex flex-col items-center justify-between gap-1 text-center cursor-pointer transition-all active:translate-y-[1px] min-h-[126px] ${
                         isSelected
                           ? 'bg-[#FFF5CC] border-[#C98A18] border-b-[#9E6E08] ring-2 ring-[#6B5AA6]'
                           : 'bg-[#FAF8FD] border-[#D6CEE8] border-b-[#BDB2D8] hover:bg-[#F2EEF9]'
@@ -236,6 +241,13 @@ export function MatchWinnerScreen({
                         </p>
                         <p className="text-[10px] font-bold text-[#6B5AA6] leading-tight mt-0.5">
                           {meta.slotLabel}
+                        </p>
+                        <p
+                          className={`text-[9.5px] font-extrabold leading-tight mt-0.5 ${
+                            replaces ? 'text-[#8E4417]' : 'text-[#1E5A40]'
+                          }`}
+                        >
+                          {replaces ? 'Zamieni obecny' : 'Dodaje się!'}
                         </p>
                       </div>
                     </button>

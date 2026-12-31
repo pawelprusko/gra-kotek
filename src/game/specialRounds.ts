@@ -299,49 +299,72 @@ export const SPECIAL_ROUNDS: SpecialRoundCard[] = [
   },
 ];
 
-const SPECIAL_RECENT_LIMIT = Math.min(
-  SPECIAL_ROUNDS.length - 2,
-  Math.round(SPECIAL_ROUNDS.length * 0.35)
-); // 11 of 30
+const SPECIAL_RECENT_LIMIT = Math.min(4, Math.floor(SPECIAL_ROUNDS.length / 2)); // 4 of 30
+
+function getRandomUnit(): number {
+  const cryptoObj = globalThis.crypto;
+  if (cryptoObj && typeof cryptoObj.getRandomValues === 'function') {
+    const buf = new Uint32Array(1);
+    cryptoObj.getRandomValues(buf);
+    return buf[0] / 0x100000000;
+  }
+  return Math.random();
+}
 
 function shuffleFisherYates<T>(arr: readonly T[]): T[] {
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(getRandomUnit() * (i + 1));
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   return copy;
 }
 
-function buildFreshSpecialDeck(recentIds: string[]): string[] {
-  const allIds = SPECIAL_ROUNDS.map((c) => c.id);
+function buildMissingSpecialCards(existingIds: readonly string[], recentIds: string[]): string[] {
+  const existingSet = new Set(existingIds);
+  const remainingAll = SPECIAL_ROUNDS.map((c) => c.id).filter((id) => !existingSet.has(id));
   const recentSet = new Set(recentIds);
-  const fresh = shuffleFisherYates(allIds.filter((id) => !recentSet.has(id)));
-  const deferred = shuffleFisherYates(allIds.filter((id) => recentSet.has(id)));
+  const fresh = shuffleFisherYates(remainingAll.filter((id) => !recentSet.has(id)));
+  const deferred = shuffleFisherYates(remainingAll.filter((id) => recentSet.has(id)));
   return [...fresh, ...deferred];
 }
 
-function sanitizeSpecialDeck(raw: PersistentDeck | null): PersistentDeck {
+function buildFreshSpecialDeck(recentIds: string[]): string[] {
+  return buildMissingSpecialCards([], recentIds);
+}
+
+function sanitizeSpecialDeck(raw: PersistentDeck | null): {
+  deck: PersistentDeck;
+  changed: boolean;
+} {
   const validSet = new Set(SPECIAL_ROUNDS.map((c) => c.id));
+  const rawBag = Array.isArray(raw?.bag) ? raw.bag : [];
+  const rawRecent = Array.isArray(raw?.recentIds) ? raw.recentIds : [];
+
   const seen = new Set<string>();
   const bag: string[] = [];
-  for (const id of raw?.bag ?? []) {
+  for (const id of rawBag) {
     if (validSet.has(id) && !seen.has(id)) {
       seen.add(id);
       bag.push(id);
     }
   }
-  const recentIds = (raw?.recentIds ?? [])
+  const recentIds = rawRecent
     .filter((id) => validSet.has(id))
     .slice(-SPECIAL_RECENT_LIMIT);
 
   if (bag.length === 0) {
     return {
-      bag: buildFreshSpecialDeck(recentIds),
-      recentIds,
+      deck: {
+        bag: buildFreshSpecialDeck(recentIds),
+        recentIds,
+      },
+      changed: true,
     };
   }
-  return { bag, recentIds };
+  const changed =
+    !raw || bag.length !== rawBag.length || recentIds.length !== rawRecent.length;
+  return { deck: { bag, recentIds }, changed };
 }
 
 function isCardAllowed(
@@ -359,25 +382,27 @@ function isCardAllowed(
 }
 
 /**
- * Draws the next allowed Special Round card using persistent Fisher-Yates bag + recentIds (limit 10).
- * Skipped cards due to safety guards stay inside `bag` so none are ever lost!
+ * Draws the next allowed Special Round card using persistent Fisher-Yates bag + recentIds.
+ * Skipped negative cards due to safety guards stay inside `bag` even when refilling!
  */
 export function drawSpecialRoundCard(
   players: Player[],
   lastWasNegative: boolean
 ): SpecialRoundCard {
-  const deck = sanitizeSpecialDeck(loadPersistentSpecialDeck());
+  const rawDeck = loadPersistentSpecialDeck();
+  const { deck, changed } = sanitizeSpecialDeck(rawDeck);
   const byId = new Map(SPECIAL_ROUNDS.map((c) => [c.id, c]));
 
-  let pickIdx = deck.bag.findIndex((id) => {
+  let bag = [...deck.bag];
+  let pickIdx = bag.findIndex((id) => {
     const card = byId.get(id);
     return card ? isCardAllowed(card, players, lastWasNegative) : false;
   });
 
-  let bag = deck.bag;
   if (pickIdx === -1) {
-    // Only reshuffle if no allowed card remains in current bag
-    bag = buildFreshSpecialDeck(deck.recentIds);
+    // Preserve any unplayed negative cards remaining in `bag` instead of discarding them.
+    const refill = buildMissingSpecialCards(bag, deck.recentIds);
+    bag = [...bag, ...refill];
     pickIdx = bag.findIndex((id) => {
       const card = byId.get(id);
       return card ? isCardAllowed(card, players, lastWasNegative) : false;

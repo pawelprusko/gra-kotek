@@ -819,6 +819,7 @@ const TOURNAMENT_AND_FINAL_VOICE_MANIFEST: readonly VoiceClipEntry[] = [
     ],
   },
   {
+    // Playback intentionally disabled in App.tsx (handleFinalMissionFail uses gentle SFX only); WAV & hash preserved.
     id: 'final_mission_fail',
     category: 'events',
     filename: 'final_mission_fail.wav',

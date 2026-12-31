@@ -8,6 +8,7 @@ import {
   HelpCircle,
   Lock,
   Play,
+  RefreshCw,
   Sparkles,
   Trash2,
   Users,
@@ -36,7 +37,7 @@ import {
   stopLongSpeech,
 } from '../audio/mascotVoiceEngine';
 
-const NAME_POOL: readonly string[] = [
+export const NAME_POOL: readonly string[] = [
   'Gules',
   'Mruczek',
   'Karmel',
@@ -134,6 +135,76 @@ function computeSlotChips(
   }
 
   return shuffledPool.slice(0, 2);
+}
+
+/**
+ * Draws the next pair of 2 suggested names from NAME_POOL without repeating until
+ * the free pool is exhausted, skipping names occupied by other players (case-insensitive),
+ * and ensuring the newly returned pair differs from `currentPair` whenever possible.
+ */
+export function pickNextNamePair(
+  pool: readonly string[],
+  remainingBag: string[],
+  currentPair: readonly string[],
+  occupiedNames: ReadonlySet<string>,
+  shuffleFn: (arr: readonly string[]) => string[] = shuffleNames
+): { pair: string[]; nextBag: string[] } {
+  const freeAll = pool.filter((n) => !occupiedNames.has(normalizeName(n)));
+  const currentNormSet = new Set(currentPair.map(normalizeName));
+
+  // Filter current bag to valid free names (never emit occupied names)
+  let bag = remainingBag.filter((n) => !occupiedNames.has(normalizeName(n)));
+  const picked: string[] = [];
+  const pickedNorms = new Set<string>();
+
+  const takeFromBag = (skipCurrentPair: boolean) => {
+    const keep: string[] = [];
+    for (const candidate of bag) {
+      const norm = normalizeName(candidate);
+      if (
+        picked.length < 2 &&
+        !pickedNorms.has(norm) &&
+        (!skipCurrentPair || !currentNormSet.has(norm))
+      ) {
+        picked.push(candidate);
+        pickedNorms.add(norm);
+      } else {
+        keep.push(candidate);
+      }
+    }
+    bag = keep;
+  };
+
+  takeFromBag(true);
+
+  if (picked.length < Math.min(2, freeAll.length)) {
+    // Free pool exhausted — reshuffle free names excluding ones already picked this turn
+    const rest = shuffleFn(
+      freeAll.filter((n) => !pickedNorms.has(normalizeName(n)))
+    );
+    // Keep names from the immediately preceding pair at the back so we never repeat the same pair back-to-back
+    const nonCurrent = rest.filter((n) => !currentNormSet.has(normalizeName(n)));
+    const prevCurrent = rest.filter((n) => currentNormSet.has(normalizeName(n)));
+    bag = [...nonCurrent, ...prevCurrent];
+    takeFromBag(true);
+  }
+
+  // Edge case: <= 3 free names remain so we must reuse one of the previous names to fill 2 chips
+  if (picked.length < Math.min(2, freeAll.length)) {
+    takeFromBag(false);
+    if (picked.length < Math.min(2, freeAll.length)) {
+      for (const candidate of shuffleFn(freeAll)) {
+        const norm = normalizeName(candidate);
+        if (!pickedNorms.has(norm)) {
+          picked.push(candidate);
+          pickedNorms.add(norm);
+          if (picked.length === 2) break;
+        }
+      }
+    }
+  }
+
+  return { pair: picked, nextBag: bag };
 }
 
 function getUsedCatsByConfiguredOthers(
@@ -311,6 +382,9 @@ export function WizardScreen({
 
   // Shuffled copy of the 16-name pool (created once per wizard session, never mutates constant)
   const [shuffledPool] = useState<string[]>(() => shuffleNames(NAME_POOL));
+  // Per-slot manual suggestion overrides + exhausted bag so clicking "Inne" cycles without repeats
+  const [customSuggestionsBySlot, setCustomSuggestionsBySlot] = useState<Record<number, string[]>>({});
+  const suggestionBagRef = useRef<string[]>([]);
 
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const lastVoiceTriggerKeyRef = useRef<string>('');
@@ -363,7 +437,22 @@ export function WizardScreen({
     );
   };
 
-  const nameSuggestions = computeSlotChips(shuffledPool, activeSlots, playerIndex);
+  const occupiedNamesByOthers = new Set<string>();
+  activeSlots.forEach((p, idx) => {
+    if (idx !== playerIndex) {
+      const norm = normalizeName(p.name);
+      if (norm) occupiedNamesByOthers.add(norm);
+    }
+  });
+
+  const baseSuggestions = computeSlotChips(shuffledPool, activeSlots, playerIndex);
+  const customSuggestions = customSuggestionsBySlot[playerIndex];
+  const nameSuggestions =
+    customSuggestions &&
+    customSuggestions.length > 0 &&
+    customSuggestions.every((n) => !occupiedNamesByOthers.has(normalizeName(n)))
+      ? customSuggestions
+      : baseSuggestions;
 
   const handleLoadSquad = (squad: SavedSquad, editImmediately: boolean) => {
     playClick();
@@ -447,6 +536,21 @@ export function WizardScreen({
   const handlePickSuggestion = (suggestion: string) => {
     playClick();
     updateCurrentSlot({ name: suggestion.slice(0, MAX_NAME_LENGTH) });
+  };
+
+  const handleShuffleSuggestions = () => {
+    playClick();
+    const { pair, nextBag } = pickNextNamePair(
+      NAME_POOL,
+      suggestionBagRef.current,
+      nameSuggestions,
+      occupiedNamesByOthers
+    );
+    suggestionBagRef.current = nextBag;
+    setCustomSuggestionsBySlot((prev) => ({
+      ...prev,
+      [playerIndex]: pair,
+    }));
   };
 
   const handleJumpToSlot = (targetIdx: number) => {
@@ -1113,9 +1217,20 @@ export function WizardScreen({
 
                 {/* Labeled pair of big 3D-token name suggestion chips */}
                 <div className="flex flex-col gap-1 px-0.5">
-                  <p className="text-[14px] font-bold text-[#453870] leading-none">
-                    Gotowe imię:
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[14px] font-bold text-[#453870] leading-none">
+                      Gotowe imię:
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleShuffleSuggestions}
+                      aria-label="Inne podpowiedzi imion"
+                      className="min-h-[34px] px-2.5 rounded-xl bg-[#F8F6FC] border-2 border-[#D2C9E8] border-b-[3px] border-b-[#B5A8D4] text-[#453870] text-[13px] font-extrabold leading-none inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#EFEAF8] active:translate-y-[1px] active:border-b-2 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B5AA6] shrink-0"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Inne</span>
+                    </button>
+                  </div>
                   <div className="grid grid-cols-2 gap-2" aria-label="Podpowiedzi imion">
                     {nameSuggestions.map((suggestion) => {
                       const isPicked =

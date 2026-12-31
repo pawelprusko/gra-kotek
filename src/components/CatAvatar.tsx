@@ -5,7 +5,11 @@ import {
   type CatStyleId,
   type EquippedGadgets,
 } from '../game/types';
-import { renderGadgetSvgLayer } from '../game/avatarGadgets';
+import {
+  renderCompanionAtAnchor,
+  renderEmblemAtArc,
+  renderGadgetSvgLayer,
+} from '../game/avatarGadgets';
 
 interface CatAvatarProps {
   style: CatStyleId;
@@ -35,12 +39,12 @@ export function CatAvatar({
     (gadgetMode === 'full' || gadgetMode === 'compact') && Boolean(active?.frame);
 
   // Tight, balanced viewBox: circle (center 40,41, r=34, dia 68) shifted by (20,19) -> outer center (60,60).
-  // full: 0 0 120 120 (dia 68 = 57%, 26 units actively filled by bold outer ornaments on all 4 sides)
+  // full: -10 -6 140 136 (room for wings, frame, 4 corner companions, and 4 bottom-arc emblems with zero clipping)
   // compact: 10 9 100 100 (backdrop + frame crisp even at 32-36px)
   // none: 20 19 80 80 (tight framing for undecorated cats)
   const viewBox =
     gadgetMode === 'full'
-      ? '0 0 120 120'
+      ? '-10 -6 140 136'
       : gadgetMode === 'compact'
       ? '10 9 100 100'
       : '20 19 80 80';
@@ -305,11 +309,17 @@ export function CatAvatar({
         {/* 3. Outer decorative frame ring (strictly outside r=34) */}
         {showFrame && active?.frame && renderGadgetSvgLayer(active.frame, uid)}
 
-        {/* 4. Floating companion strictly outside upper rim corners */}
-        {showFull && active?.companion && renderGadgetSvgLayer(active.companion, uid)}
+        {/* 4. Floating corner companions (up to 4 simultaneous, mirrored except notes) */}
+        {showFull &&
+          active?.companions?.map((cid, idx) =>
+            renderCompanionAtAnchor(cid, idx, uid)
+          )}
 
-        {/* 5. Hanging talisman strictly below bottom edge (y >= 77) */}
-        {showFull && active?.emblem && renderGadgetSvgLayer(active.emblem, uid)}
+        {/* 5. Hanging talismans arranged on a symmetrical bottom arc (1–4 simultaneous) */}
+        {showFull &&
+          active?.emblems?.map((eid, idx, list) =>
+            renderEmblemAtArc(eid, idx, list.length, uid)
+          )}
       </g>
     </svg>
   );

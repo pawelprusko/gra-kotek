@@ -88,36 +88,68 @@ function shuffle<T>(arr: readonly T[]): T[] {
   return copy;
 }
 
+export const MAX_EQUIPPED_COMPANIONS = 4;
+export const MAX_EQUIPPED_EMBLEMS = 4;
+
+/** True if equipping `gadgetId` would overwrite an already-occupied single slot (backdrop/frame/wings). */
+export function willGadgetReplaceExisting(
+  equipped: EquippedGadgets | undefined,
+  gadgetId: GadgetId
+): boolean {
+  const meta = GADGET_BY_ID[gadgetId];
+  if (!meta) return false;
+  if (meta.slot === 'backdrop') return Boolean(equipped?.backdrop && equipped.backdrop !== gadgetId);
+  if (meta.slot === 'frame') return Boolean(equipped?.frame && equipped.frame !== gadgetId);
+  if (meta.slot === 'wings') return Boolean(equipped?.wings && equipped.wings !== gadgetId);
+  if (meta.slot === 'companion') {
+    const list = equipped?.companions ?? [];
+    return !list.includes(gadgetId) && list.length >= MAX_EQUIPPED_COMPANIONS;
+  }
+  if (meta.slot === 'emblem') {
+    const list = equipped?.emblems ?? [];
+    return !list.includes(gadgetId) && list.length >= MAX_EQUIPPED_EMBLEMS;
+  }
+  return false;
+}
+
 /**
- * Picks up to `count` random unowned gadgets for a player, strongly preferring distinct slots.
- * Guaranteed to return 3 unique unowned items even after 9 wins (20 total - 9 owned = 11 left).
+ * Picks up to `count` random unowned gadgets for a player.
+ * Strongly prioritizes ADDITIVE gadgets that do not replace any currently equipped item,
+ * preferring distinct slots so every win visibly enriches the cat (9 wins in a row without replacing!).
  */
-export function pickRewardChoices(ownedIds: readonly GadgetId[], count = 3): GadgetId[] {
+export function pickRewardChoices(
+  ownedIds: readonly GadgetId[],
+  equipped?: EquippedGadgets,
+  count = 3
+): GadgetId[] {
   const ownedSet = new Set(ownedIds);
   const available = shuffle(AVATAR_GADGETS.filter((g) => !ownedSet.has(g.id)));
   if (available.length === 0) return [];
 
+  const additive = available.filter((g) => !willGadgetReplaceExisting(equipped, g.id));
+  const replacing = available.filter((g) => willGadgetReplaceExisting(equipped, g.id));
+
   const picked: GadgetMeta[] = [];
+  const pickedIds = new Set<GadgetId>();
   const usedSlots = new Set<GadgetSlot>();
 
-  for (const item of available) {
-    if (picked.length >= count) break;
-    if (!usedSlots.has(item.slot)) {
+  const takePass = (pool: GadgetMeta[], distinctSlotsOnly: boolean) => {
+    for (const item of pool) {
+      if (picked.length >= count) break;
+      if (pickedIds.has(item.id)) continue;
+      if (distinctSlotsOnly && usedSlots.has(item.slot)) continue;
       picked.push(item);
+      pickedIds.add(item.id);
       usedSlots.add(item.slot);
     }
-  }
+  };
 
-  if (picked.length < count) {
-    const pickedSet = new Set(picked.map((p) => p.id));
-    for (const item of available) {
-      if (picked.length >= count) break;
-      if (!pickedSet.has(item.id)) {
-        picked.push(item);
-        pickedSet.add(item.id);
-      }
-    }
-  }
+  // Pass 1 & 2: Additive items first (distinct slots, then any remaining additive)
+  takePass(additive, true);
+  takePass(additive, false);
+  // Pass 3 & 4: Replacing items only if fewer than `count` additive options remain
+  takePass(replacing, true);
+  takePass(replacing, false);
 
   return picked.map((p) => p.id);
 }
@@ -127,9 +159,35 @@ export function equipGadget(
   gadgetId: GadgetId
 ): EquippedGadgets {
   const meta = GADGET_BY_ID[gadgetId];
-  if (!meta) return { ...(equipped ?? {}) };
+  const base: EquippedGadgets = {
+    ...(equipped?.backdrop ? { backdrop: equipped.backdrop } : {}),
+    ...(equipped?.frame ? { frame: equipped.frame } : {}),
+    ...(equipped?.wings ? { wings: equipped.wings } : {}),
+    ...(equipped?.companions && equipped.companions.length > 0
+      ? { companions: [...equipped.companions] }
+      : {}),
+    ...(equipped?.emblems && equipped.emblems.length > 0
+      ? { emblems: [...equipped.emblems] }
+      : {}),
+  };
+  if (!meta) return base;
+
+  if (meta.slot === 'companion') {
+    const current = base.companions ?? [];
+    if (current.includes(gadgetId)) return base;
+    const next = [...current, gadgetId].slice(-MAX_EQUIPPED_COMPANIONS);
+    return { ...base, companions: next };
+  }
+
+  if (meta.slot === 'emblem') {
+    const current = base.emblems ?? [];
+    if (current.includes(gadgetId)) return base;
+    const next = [...current, gadgetId].slice(-MAX_EQUIPPED_EMBLEMS);
+    return { ...base, emblems: next };
+  }
+
   return {
-    ...(equipped ?? {}),
+    ...base,
     [meta.slot]: gadgetId,
   };
 }
@@ -152,21 +210,57 @@ export function sanitizeEquippedGadgets(raw: unknown): EquippedGadgets {
   if (!raw || typeof raw !== 'object') return {};
   const obj = raw as Record<string, unknown>;
   const out: EquippedGadgets = {};
-  const slotKeys: Array<{ key: string; targetSlot: GadgetSlot }> = [
+
+  const singleKeys: Array<{ key: string; targetSlot: 'backdrop' | 'frame' | 'wings' }> = [
     { key: 'backdrop', targetSlot: 'backdrop' },
     { key: 'frame', targetSlot: 'frame' },
     { key: 'wings', targetSlot: 'wings' },
-    { key: 'companion', targetSlot: 'companion' },
-    { key: 'emblem', targetSlot: 'emblem' },
     { key: 'aura', targetSlot: 'backdrop' },
   ];
-  for (const { key, targetSlot } of slotKeys) {
+  for (const { key, targetSlot } of singleKeys) {
     if (out[targetSlot]) continue;
     const id = normalizeGadgetId(obj[key]);
     if (id && GADGET_BY_ID[id]?.slot === targetSlot) {
       out[targetSlot] = id;
     }
   }
+
+  // Additive migration for companions: merge array `companions` + legacy single `companion`
+  const compSeen = new Set<GadgetId>();
+  const compList: GadgetId[] = [];
+  const pushComp = (candidate: unknown) => {
+    const id = normalizeGadgetId(candidate);
+    if (id && GADGET_BY_ID[id]?.slot === 'companion' && !compSeen.has(id) && compList.length < MAX_EQUIPPED_COMPANIONS) {
+      compSeen.add(id);
+      compList.push(id);
+    }
+  };
+  if (Array.isArray(obj.companions)) {
+    for (const item of obj.companions) pushComp(item);
+  }
+  if (obj.companion !== undefined) {
+    pushComp(obj.companion);
+  }
+  if (compList.length > 0) out.companions = compList;
+
+  // Additive migration for emblems: merge array `emblems` + legacy single `emblem`
+  const embSeen = new Set<GadgetId>();
+  const embList: GadgetId[] = [];
+  const pushEmb = (candidate: unknown) => {
+    const id = normalizeGadgetId(candidate);
+    if (id && GADGET_BY_ID[id]?.slot === 'emblem' && !embSeen.has(id) && embList.length < MAX_EQUIPPED_EMBLEMS) {
+      embSeen.add(id);
+      embList.push(id);
+    }
+  };
+  if (Array.isArray(obj.emblems)) {
+    for (const item of obj.emblems) pushEmb(item);
+  }
+  if (obj.emblem !== undefined) {
+    pushEmb(obj.emblem);
+  }
+  if (embList.length > 0) out.emblems = embList;
+
   return out;
 }
 
@@ -574,16 +668,16 @@ export function renderGadgetSvgLayer(id: GadgetId, uid = 'pv'): ReactNode {
         </g>
       );
 
-    /* ===== COMPANION (bold felt-tip buddy matching Serduszka weight) ===== */
+    /* ===== COMPANION (normalized around local 0,0 for 4 collision-free corner anchors) ===== */
     case 'comp-butterfly':
       return (
-        <g transform="translate(78, 7) rotate(10)" strokeLinejoin="round" strokeLinecap="round">
-          <ellipse cx="-8.5" cy="-5.5" rx="8.5" ry="5.8" transform="rotate(-22 -8.5 -5.5)" fill="#CBB4F5" stroke={GADGET_STROKE} strokeWidth={OUTLINE_W} />
-          <ellipse cx="8.5" cy="-5.5" rx="8.5" ry="5.8" transform="rotate(22 8.5 -5.5)" fill="#CBB4F5" stroke={GADGET_STROKE} strokeWidth={OUTLINE_W} />
-          <ellipse cx="-6.5" cy="4.2" rx="5.8" ry="4.4" transform="rotate(20 -6.5 4.2)" fill="#F79DC4" stroke={GADGET_STROKE} strokeWidth={OUTLINE_W} />
-          <ellipse cx="6.5" cy="4.2" rx="5.8" ry="4.4" transform="rotate(-20 6.5 4.2)" fill="#F79DC4" stroke={GADGET_STROKE} strokeWidth={OUTLINE_W} />
-          <ellipse cx="0" cy="-0.5" rx="2.8" ry="7.6" fill="#4F4085" stroke={GADGET_STROKE} strokeWidth="2.4" />
-          <path d="M-1.5 -8 Q-5 -13.5 -8 -12.5 M1.5 -8 Q5 -13.5 8 -12.5" stroke={GADGET_STROKE} strokeWidth="2.3" fill="none" />
+        <g transform="rotate(-8)" strokeLinejoin="round" strokeLinecap="round">
+          <ellipse cx="-8.5" cy="-5.2" rx="8.2" ry="5.6" transform="rotate(-22 -8.5 -5.2)" fill="#CBB4F5" stroke={GADGET_STROKE} strokeWidth={OUTLINE_W} />
+          <ellipse cx="8.5" cy="-5.2" rx="8.2" ry="5.6" transform="rotate(22 8.5 -5.2)" fill="#CBB4F5" stroke={GADGET_STROKE} strokeWidth={OUTLINE_W} />
+          <ellipse cx="-6.2" cy="4.2" rx="5.6" ry="4.2" transform="rotate(20 -6.2 4.2)" fill="#F79DC4" stroke={GADGET_STROKE} strokeWidth={OUTLINE_W} />
+          <ellipse cx="6.2" cy="4.2" rx="5.6" ry="4.2" transform="rotate(-20 6.2 4.2)" fill="#F79DC4" stroke={GADGET_STROKE} strokeWidth={OUTLINE_W} />
+          <ellipse cx="0" cy="-0.4" rx="2.7" ry="7.4" fill="#4F4085" stroke={GADGET_STROKE} strokeWidth="2.4" />
+          <path d="M-1.5 -7.8 Q-5 -13 -8 -12 M1.5 -7.8 Q5 -13 8 -12" stroke={GADGET_STROKE} strokeWidth="2.3" fill="none" />
         </g>
       );
 
@@ -591,53 +685,53 @@ export function renderGadgetSvgLayer(id: GadgetId, uid = 'pv'): ReactNode {
       return (
         <g strokeLinejoin="round" strokeLinecap="round">
           <path
-            d="M0 6.6 C-8.6 -0.2 -11.4 -5.8 -7.8 -9.8 C-4.6 -13.2 -1.2 -10.9 0 -7.7 C1.2 -10.9 4.6 -13.2 7.8 -9.8 C11.4 -5.8 8.6 -0.2 0 6.6 Z"
+            d="M0 6.4 C-8.2 -0.2 -10.8 -5.5 -7.4 -9.3 C-4.3 -12.6 -1.1 -10.3 0 -7.3 C1.1 -10.3 4.3 -12.6 7.4 -9.3 C10.8 -5.5 8.2 -0.2 0 6.4 Z"
             fill="#F482AD"
             stroke={GADGET_STROKE_BERRY}
             strokeWidth={OUTLINE_W}
-            transform="translate(76, 10) rotate(-10)"
+            transform="translate(-3, 2) rotate(-10)"
           />
           <path
-            d="M0 4.6 C-6 -0.2 -8 -4.1 -5.5 -6.9 C-3.2 -9.3 -0.8 -7.6 0 -5.4 C0.8 -7.6 3.2 -9.3 5.5 -6.9 C8 -4.1 6 -0.2 0 4.6 Z"
+            d="M0 4.5 C-5.8 -0.2 -7.7 -3.9 -5.3 -6.6 C-3.1 -8.9 -0.8 -7.3 0 -5.2 C0.8 -7.3 3.1 -8.9 5.3 -6.6 C7.7 -3.9 5.8 -0.2 0 4.5 Z"
             fill="#FFB2C1"
             stroke={GADGET_STROKE_BERRY}
             strokeWidth="2.6"
-            transform="translate(89, -3) rotate(14)"
+            transform="translate(8.5, -8) rotate(14)"
           />
           <path
-            d="M0 3.8 C-4.8 -0.1 -6.4 -3.2 -4.4 -5.5 C-2.6 -7.4 -0.6 -6.1 0 -4.4 C0.6 -6.1 2.6 -7.4 4.4 -5.5 C6.4 -3.2 4.8 -0.1 0 3.8 Z"
+            d="M0 3.7 C-4.6 -0.1 -6.1 -3.1 -4.2 -5.3 C-2.4 -7.1 -0.6 -5.8 0 -4.2 C0.6 -5.8 2.4 -7.1 4.2 -5.3 C6.1 -3.1 4.6 -0.1 0 3.7 Z"
             fill="#FDB17E"
             stroke="#8F4B24"
             strokeWidth="2.5"
-            transform="translate(90, 22) rotate(16)"
+            transform="translate(9.5, 11) rotate(16)"
           />
         </g>
       );
 
     case 'comp-notes':
       return (
-        <g transform="translate(78, 8)" strokeLinejoin="round" strokeLinecap="round">
-          <path d="M-6 10 L-6 -11 L11 -15 L11 6" stroke={GADGET_STROKE} strokeWidth="3.2" fill="none" />
-          <path d="M-6 -5 L11 -9" stroke="#6B5AA6" strokeWidth="3.8" />
-          <ellipse cx="-10.5" cy="10.5" rx="5.8" ry="4.2" transform="rotate(-18 -10.5 10.5)" fill="#6B5AA6" stroke={GADGET_STROKE} strokeWidth={OUTLINE_W} />
-          <ellipse cx="6.5" cy="6.5" rx="5.8" ry="4.2" transform="rotate(-18 6.5 6.5)" fill="#F482AD" stroke={GADGET_STROKE} strokeWidth={OUTLINE_W} />
+        <g transform="translate(-1, 1)" strokeLinejoin="round" strokeLinecap="round">
+          <path d="M-5.5 9.5 L-5.5 -10.5 L10.5 -14 L10.5 5.5" stroke={GADGET_STROKE} strokeWidth="3.2" fill="none" />
+          <path d="M-5.5 -4.8 L10.5 -8.2" stroke="#6B5AA6" strokeWidth="3.8" />
+          <ellipse cx="-10" cy="10" rx="5.6" ry="4.1" transform="rotate(-18 -10 10)" fill="#6B5AA6" stroke={GADGET_STROKE} strokeWidth={OUTLINE_W} />
+          <ellipse cx="6" cy="6" rx="5.6" ry="4.1" transform="rotate(-18 6 6)" fill="#F482AD" stroke={GADGET_STROKE} strokeWidth={OUTLINE_W} />
         </g>
       );
 
     case 'comp-balloon':
       return (
         <g strokeLinejoin="round" strokeLinecap="round">
-          <path d="M-3 17 C-8 26 2 32 -2 42" stroke={GADGET_STROKE} strokeWidth="2.6" fill="none" />
-          <path d="M-6.8 14.5 L0.8 14.5 L-3 19.2 Z" fill="#EC6F9A" stroke={GADGET_STROKE_BERRY} strokeWidth="2.5" />
-          <ellipse cx="-3" cy="1" rx="13.5" ry="15" fill="#F9A1C3" stroke={GADGET_STROKE_BERRY} strokeWidth={OUTLINE_W} />
-          <ellipse cx="-7.8" cy="-4.8" rx="3.4" ry="5.8" transform="rotate(20 -7.8 -4.8)" fill="#FFF5F8" opacity="0.88" />
+          <path d="M0 10 C-4 17 4 21 0 27" stroke={GADGET_STROKE} strokeWidth="2.6" fill="none" />
+          <path d="M-3.6 7.8 L3.6 7.8 L0 12.2 Z" fill="#EC6F9A" stroke={GADGET_STROKE_BERRY} strokeWidth="2.5" />
+          <ellipse cx="0" cy="-4.5" rx="11.8" ry="13.2" fill="#F9A1C3" stroke={GADGET_STROKE_BERRY} strokeWidth={OUTLINE_W} />
+          <ellipse cx="-4.2" cy="-9.5" rx="3" ry="5" transform="rotate(20 -4.2 -9.5)" fill="#FFF5F8" opacity="0.88" />
         </g>
       );
 
-    /* ===== EMBLEM (prominent talisman below bottom edge y >= 76, zero trophy!) ===== */
+    /* ===== EMBLEM (normalized around local 0,0 for symmetrical bottom-arc fan) ===== */
     case 'emblem-clover':
       return (
-        <g transform="translate(40, 86)" strokeLinejoin="round" strokeLinecap="round">
+        <g strokeLinejoin="round" strokeLinecap="round">
           <circle cx="0" cy="-10.2" r="2.8" fill="#FFE58A" stroke={GADGET_STROKE_GREEN} strokeWidth="2.4" />
           <path d="M0 1 C0 7 3 11 7 12" stroke={GADGET_STROKE_GREEN} strokeWidth="3.6" fill="none" />
           <path d="M0 -1 C-4 -6 -6 -10 0 -10.5 C6 -10 4 -6 0 -1 Z" fill="#5EC46D" stroke={GADGET_STROKE_GREEN} strokeWidth={OUTLINE_W} />
@@ -650,7 +744,7 @@ export function renderGadgetSvgLayer(id: GadgetId, uid = 'pv'): ReactNode {
 
     case 'emblem-yarn':
       return (
-        <g transform="translate(40, 86.5)" strokeLinejoin="round" strokeLinecap="round">
+        <g strokeLinejoin="round" strokeLinecap="round">
           <circle cx="0" cy="-11" r="2.7" fill="#FFFDF5" stroke={GADGET_STROKE_BERRY} strokeWidth="2.4" />
           <path d="M8.5 6 C15 9 18 3 15 -2" stroke="#EC6F9A" strokeWidth="3" fill="none" />
           <circle cx="0" cy="0" r="11.5" fill="#F9A1C3" stroke={GADGET_STROKE_BERRY} strokeWidth={OUTLINE_W} />
@@ -663,7 +757,7 @@ export function renderGadgetSvgLayer(id: GadgetId, uid = 'pv'): ReactNode {
 
     case 'emblem-rosette':
       return (
-        <g transform="translate(40, 84.5)" strokeLinejoin="round" strokeLinecap="round">
+        <g strokeLinejoin="round" strokeLinecap="round">
           <path d="M-5 3.5 L-10.5 16.5 L-4 13.5 L0 16.8 L0 5 Z" fill="#8B72C9" stroke={GADGET_STROKE_PLUM} strokeWidth={OUTLINE_W} />
           <path d="M5 3.5 L10.5 16.5 L4 13.5 L0 16.8 L0 5 Z" fill="#6B5AA6" stroke={GADGET_STROKE_PLUM} strokeWidth={OUTLINE_W} />
           <circle cx="0" cy="-1.2" r="11" fill="#F9CE4E" stroke={GADGET_STROKE_GOLD} strokeWidth={OUTLINE_W} />
@@ -674,7 +768,7 @@ export function renderGadgetSvgLayer(id: GadgetId, uid = 'pv'): ReactNode {
 
     case 'emblem-fish':
       return (
-        <g transform="translate(40, 86.5) rotate(-6)" strokeLinejoin="round" strokeLinecap="round">
+        <g transform="rotate(-6)" strokeLinejoin="round" strokeLinecap="round">
           <circle cx="0" cy="-10.8" r="2.6" fill="#FFE58A" stroke={GADGET_STROKE_OCEAN} strokeWidth="2.3" />
           <path d="M8.5 0 L17.5 -7.2 L15 0 L17.5 7.2 Z" fill="#78D0FA" stroke={GADGET_STROKE_OCEAN} strokeWidth={OUTLINE_W} />
           <path d="M-2.5 -7 C0 -12 5 -11 6 -5.5" fill="#F9CE4E" stroke={GADGET_STROKE_GOLD} strokeWidth="2.5" />
@@ -686,6 +780,80 @@ export function renderGadgetSvgLayer(id: GadgetId, uid = 'pv'): ReactNode {
         </g>
       );
   }
+}
+
+/**
+ * 4 collision-free outer corner anchors for `companion` buddies:
+ * - 0: top-left (~10:30), normal orientation
+ * - 1: top-right (~1:30), mirrored horizontally (except `comp-notes` which is NEVER flipped!)
+ * - 2: bottom-left (~7:30), below left wing and clear of bottom-arc emblems
+ * - 3: bottom-right (~4:30), mirrored horizontally (except `comp-notes`)
+ */
+export const COMPANION_ANCHORS: ReadonlyArray<{ x: number; y: number; flipX: boolean }> = [
+  { x: -2, y: 2, flipX: false },
+  { x: 82, y: 2, flipX: true },
+  { x: -7, y: 81, flipX: false },
+  { x: 87, y: 81, flipX: true },
+];
+
+export function renderCompanionAtAnchor(
+  id: GadgetId,
+  slotIndex: number,
+  uid = 'av'
+): ReactNode {
+  const anchor = COMPANION_ANCHORS[slotIndex % COMPANION_ANCHORS.length];
+  // Musical notes must never be mirrored horizontally so they remain readable.
+  const shouldFlip = anchor.flipX && id !== 'comp-notes';
+  const transform = shouldFlip
+    ? `translate(${anchor.x}, ${anchor.y}) scale(-1, 1)`
+    : `translate(${anchor.x}, ${anchor.y})`;
+  return (
+    <g key={`comp-${slotIndex}-${id}`} transform={transform}>
+      {renderGadgetSvgLayer(id, `${uid}-c${slotIndex}`)}
+    </g>
+  );
+}
+
+/** Symmetrical bottom-arc fan coordinates for 1–4 simultaneous talisman emblems (strictly below y >= 75). */
+export const EMBLEM_ARC_LAYOUTS: Record<
+  1 | 2 | 3 | 4,
+  ReadonlyArray<{ x: number; y: number; scale: number; rot: number }>
+> = {
+  1: [{ x: 40, y: 88, scale: 1.0, rot: 0 }],
+  2: [
+    { x: 25, y: 86, scale: 0.9, rot: -10 },
+    { x: 55, y: 86, scale: 0.9, rot: 10 },
+  ],
+  3: [
+    { x: 18, y: 85, scale: 0.82, rot: -14 },
+    { x: 40, y: 90, scale: 0.84, rot: 0 },
+    { x: 62, y: 85, scale: 0.82, rot: 14 },
+  ],
+  4: [
+    { x: 17, y: 86, scale: 0.7, rot: -16 },
+    { x: 32, y: 91, scale: 0.72, rot: -5 },
+    { x: 48, y: 91, scale: 0.72, rot: 5 },
+    { x: 63, y: 86, scale: 0.7, rot: 16 },
+  ],
+};
+
+export function renderEmblemAtArc(
+  id: GadgetId,
+  index: number,
+  total: number,
+  uid = 'av'
+): ReactNode {
+  const clampedTotal = Math.min(Math.max(1, total), 4) as 1 | 2 | 3 | 4;
+  const slots = EMBLEM_ARC_LAYOUTS[clampedTotal];
+  const slot = slots[Math.min(Math.max(0, index), slots.length - 1)];
+  return (
+    <g
+      key={`emb-${index}-${id}`}
+      transform={`translate(${slot.x}, ${slot.y}) rotate(${slot.rot}) scale(${slot.scale})`}
+    >
+      {renderGadgetSvgLayer(id, `${uid}-e${index}`)}
+    </g>
+  );
 }
 
 /**
@@ -708,10 +876,10 @@ export function GadgetPreviewIcon({
       : meta.slot === 'wings'
       ? '-24 12 128 60'
       : meta.slot === 'emblem'
-      ? '14 68 52 44'
+      ? '-22 -20 44 42'
       : gadgetId === 'comp-balloon'
-      ? '-29 -19 52 66'
-      : '56 -17 52 52';
+      ? '-22 -22 44 54'
+      : '-22 -22 44 44';
 
   return (
     <svg

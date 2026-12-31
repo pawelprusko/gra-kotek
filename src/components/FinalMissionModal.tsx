@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Sparkles, Volume2, VolumeX, X } from 'lucide-react';
+import { Volume2, VolumeX, X } from 'lucide-react';
 import { CatAvatar } from './CatAvatar';
 import { DieFace } from './DieFace';
 import {
@@ -43,6 +43,7 @@ export function FinalMissionModal({
   onSuccess,
   onFail,
 }: FinalMissionModalProps) {
+  void targetScore;
   const [selectedDie, setSelectedDie] = useState<number | null>(null);
 
   useEffect(() => {
@@ -69,7 +70,7 @@ export function FinalMissionModal({
       aria-modal="true"
       aria-labelledby="final-mission-title"
     >
-      <div className="relative w-full max-w-[396px] max-h-[calc(100dvh-20px)] overflow-y-auto no-scrollbar bg-white rounded-3xl border-2 border-[#E6BD5A] border-b-[5px] border-b-[#C99B2E] p-3.5 sm:p-4 shadow-[0_22px_48px_-14px_rgba(69,56,112,0.34)] flex flex-col gap-3 animate-modal-spring">
+      <div className="relative w-full max-w-[396px] max-h-[calc(100dvh-20px)] overflow-y-auto no-scrollbar bg-white rounded-3xl border-2 border-[#E6BD5A] border-b-[5px] border-b-[#C99B2E] p-4 sm:p-5 shadow-[0_22px_48px_-14px_rgba(69,56,112,0.34)] flex flex-col gap-3.5 animate-modal-spring">
         {/* Top-right sound mute toggle */}
         <button
           type="button"
@@ -79,7 +80,7 @@ export function FinalMissionModal({
           }}
           aria-label={musicEnabled ? 'Wycisz muzykę w tle' : 'Włącz muzykę w tle'}
           aria-pressed={!musicEnabled}
-          className="absolute top-3 right-3 z-10 w-9 h-9 rounded-full border-2 border-[#D2C9E8] bg-[#F2EEF9] hover:bg-[#EAE4F5] text-[#453870] flex items-center justify-center transition-colors active:scale-95 cursor-pointer"
+          className="absolute top-3.5 right-3.5 z-10 w-9 h-9 rounded-full border-2 border-[#D2C9E8] bg-[#F2EEF9] hover:bg-[#EAE4F5] text-[#453870] flex items-center justify-center transition-colors active:scale-95 cursor-pointer"
         >
           {musicEnabled ? (
             <Volume2 className="w-4 h-4" />
@@ -88,44 +89,33 @@ export function FinalMissionModal({
           )}
         </button>
 
-        {/* Top identity strip */}
-        <div className="flex flex-col items-center text-center gap-1.5 pr-7 pl-1">
-          <div className="flex items-center justify-center gap-2">
-            <div className="w-12 h-12 rounded-full bg-[#F2EEF9] border-2 border-[#B9ACD9] flex items-center justify-center p-0.5 shrink-0">
+        {/* Clean header: [Avatar] MISJA FINAŁOWA [Mute] */}
+        <div className="flex flex-col items-center text-center gap-2.5">
+          <div className="flex items-center justify-center gap-2.5 px-8">
+            <div className="w-12 h-12 sm:w-13 sm:h-13 rounded-full bg-[#F2EEF9] border-2 border-[#B9ACD9] flex items-center justify-center p-0.5 shrink-0">
               <CatAvatar
                 style={player.cat}
                 color={player.color}
                 equipped={equipped}
                 gadgetMode="full"
-                className="w-11 h-11"
+                className="w-11 h-11 sm:w-12 sm:h-12"
               />
             </div>
-            <div className="text-left min-w-0">
-              <p className="text-[12px] font-extrabold text-[#453870] flex items-center gap-1 leading-none uppercase tracking-wide">
-                <Sparkles className="w-3.5 h-3.5 text-[#C98A18] shrink-0" />
-                <span>{player.name} · {player.score}/{targetScore} pkt</span>
-              </p>
-              <h2
-                id="final-mission-title"
-                className="font-display font-extrabold text-[23px] sm:text-[26px] text-[#263038] leading-tight"
-              >
-                MISJA FINAŁOWA
-              </h2>
-            </div>
+            <h2
+              id="final-mission-title"
+              className="font-display font-extrabold text-[23px] sm:text-[26px] text-[#263038] leading-tight text-left"
+            >
+              MISJA FINAŁOWA
+            </h2>
           </div>
 
-          <p className="text-[14px] sm:text-[15px] font-bold text-[#3D4A54] leading-[1.35]">
+          <p className="text-[18px] font-bold text-[#263038] leading-[1.35]">
             Wybierz szczęśliwą liczbę i rzuć kostkami. Jeśli wypadnie — kończysz partię!
           </p>
         </div>
 
         {/* Choose lucky die value (2 × 3 large tactile grid) */}
-        <div className="bg-[#F2EEF9] border-2 border-[#B9ACD9] rounded-2xl p-2.5 flex flex-col gap-2">
-          <p className="text-[13px] sm:text-[14px] font-extrabold text-[#453870] text-center leading-none">
-            {selectedDie === null
-              ? 'Wybierz szczęśliwą liczbę'
-              : `Szczęśliwa liczba: ${selectedDie}`}
-          </p>
+        <div className="bg-[#F2EEF9] border-2 border-[#B9ACD9] rounded-2xl p-3 flex flex-col gap-2">
           <div className="grid grid-cols-3 gap-2.5" role="group" aria-label="Wybierz szczęśliwą liczbę">
             {DIE_VALUES.map((val) => {
               const isPicked = selectedDie === val;

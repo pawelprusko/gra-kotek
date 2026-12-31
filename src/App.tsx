@@ -959,14 +959,8 @@ export default function App() {
 
   const handleFinalMissionFail = () => {
     if (!activeMatch) return;
+    // Intentionally SFX-only (no TTS) so failure never overlaps the start of the next turn.
     playFinalMissionFail();
-    if (finalVoiceTimerRef.current !== null) {
-      window.clearTimeout(finalVoiceTimerRef.current);
-    }
-    finalVoiceTimerRef.current = window.setTimeout(() => {
-      finalVoiceTimerRef.current = null;
-      playVoiceClip('final_mission_fail');
-    }, 240);
     const updatedMatch: ActiveMatchState = {
       ...activeMatch,
       pendingFinalMissionPlayerId: null,

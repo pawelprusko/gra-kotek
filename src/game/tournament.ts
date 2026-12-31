@@ -65,7 +65,11 @@ export function buildMatchWinnerUpdate(match: ActiveMatchState): {
 
   const rewards: MatchWinnerRewardEntry[] = winnerIds.map((playerId) => ({
     playerId,
-    choices: pickRewardChoices(match.ownedGadgetsByPlayer[playerId] ?? [], 3),
+    choices: pickRewardChoices(
+      match.ownedGadgetsByPlayer[playerId] ?? [],
+      match.equippedGadgetsByPlayer[playerId],
+      3
+    ),
     claimedGadgetId: null,
   }));
 

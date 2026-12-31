@@ -101,24 +101,31 @@ export const ACTIVE_LARGE_STORIES: SurpriseStory[] = LARGE_STORIES.filter(
   (s) => !EXCLUDED_BONUS_IDS.has(s.id)
 );
 
+function getRandomUnit(): number {
+  const cryptoObj = globalThis.crypto;
+  if (cryptoObj && typeof cryptoObj.getRandomValues === 'function') {
+    const buf = new Uint32Array(1);
+    cryptoObj.getRandomValues(buf);
+    return buf[0] / 0x100000000;
+  }
+  return Math.random();
+}
+
 function shuffleFisherYates<T>(arr: readonly T[]): T[] {
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(getRandomUnit() * (i + 1));
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   return copy;
 }
 
 const RECENT_LIMITS = {
-  challenges: 12,
-  small: Math.min(SMALL_STORIES.length - 2, Math.round(SMALL_STORIES.length * 0.35)), // 6 of 16
-  consolation: Math.min(
-    CONSOLATION_STORIES.length - 2,
-    Math.round(CONSOLATION_STORIES.length * 0.35)
-  ), // 2 of 6
-  medium: Math.min(MEDIUM_STORIES.length - 2, Math.round(MEDIUM_STORIES.length * 0.35)), // 3 of 8
-  large: Math.min(ACTIVE_LARGE_STORIES.length - 2, Math.round(ACTIVE_LARGE_STORIES.length * 0.35)), // 1 of 3
+  challenges: Math.min(4, Math.floor(CHALLENGES.length / 2)), // 4 of 36
+  small: Math.min(4, Math.floor(SMALL_STORIES.length / 2)), // 4 of 16
+  consolation: Math.min(4, Math.floor(CONSOLATION_STORIES.length / 2)), // 3 of 6
+  medium: Math.min(4, Math.floor(MEDIUM_STORIES.length / 2)), // 4 of 8
+  large: Math.min(4, Math.floor(ACTIVE_LARGE_STORIES.length / 2)), // 1 of 3
 };
 
 // Balanced pacing & fairness constants
@@ -140,58 +147,88 @@ function buildFreshDeckAvoidingRecent(allIds: string[], recentIds: string[]): st
   return [...fresh, ...deferred];
 }
 
-function sanitizeDeck(deck: PersistentDeck | undefined, allIds: string[], recentLimit: number): PersistentDeck {
+function sanitizeDeck(
+  deck: PersistentDeck | undefined,
+  allIds: string[],
+  recentLimit: number
+): { deck: PersistentDeck; changed: boolean } {
   const validSet = new Set(allIds);
+  const rawBag = Array.isArray(deck?.bag) ? deck.bag : [];
+  const rawRecent = Array.isArray(deck?.recentIds) ? deck.recentIds : [];
+
   const seen = new Set<string>();
   const bag: string[] = [];
-  for (const id of deck?.bag ?? []) {
+  for (const id of rawBag) {
     if (validSet.has(id) && !seen.has(id)) {
       seen.add(id);
       bag.push(id);
     }
   }
-  const recentIds = (deck?.recentIds ?? [])
-    .filter((id) => validSet.has(id))
-    .slice(-recentLimit);
+  const filteredRecent = rawRecent.filter((id) => validSet.has(id));
+  const recentIds = filteredRecent.slice(-recentLimit);
+
+  const bagChanged = !deck || bag.length !== rawBag.length;
+  const recentChanged = !deck || recentIds.length !== rawRecent.length;
+
   if (bag.length === 0) {
     return {
-      bag: buildFreshDeckAvoidingRecent(allIds, recentIds),
-      recentIds,
+      deck: {
+        bag: buildFreshDeckAvoidingRecent(allIds, recentIds),
+        recentIds,
+      },
+      changed: true,
     };
   }
-  return { bag, recentIds };
+  return {
+    deck: { bag, recentIds },
+    changed: bagChanged || recentChanged,
+  };
 }
 
 function getOrInitPersistentDecks(): PersistentEventDecks {
   const saved = loadPersistentEventDecks();
+  const challengesRes = sanitizeDeck(
+    saved?.challenges,
+    CHALLENGES.map((c) => c.id),
+    RECENT_LIMITS.challenges
+  );
+  const smallRes = sanitizeDeck(
+    saved?.small,
+    SMALL_STORIES.map((s) => s.id),
+    RECENT_LIMITS.small
+  );
+  const consolationRes = sanitizeDeck(
+    saved?.consolation,
+    CONSOLATION_STORIES.map((s) => s.id),
+    RECENT_LIMITS.consolation
+  );
+  const mediumRes = sanitizeDeck(
+    saved?.medium,
+    MEDIUM_STORIES.map((s) => s.id),
+    RECENT_LIMITS.medium
+  );
+  const largeRes = sanitizeDeck(
+    saved?.large,
+    ACTIVE_LARGE_STORIES.map((s) => s.id),
+    RECENT_LIMITS.large
+  );
+
   const decks: PersistentEventDecks = {
-    challenges: sanitizeDeck(
-      saved?.challenges,
-      CHALLENGES.map((c) => c.id),
-      RECENT_LIMITS.challenges
-    ),
-    small: sanitizeDeck(
-      saved?.small,
-      SMALL_STORIES.map((s) => s.id),
-      RECENT_LIMITS.small
-    ),
-    consolation: sanitizeDeck(
-      saved?.consolation,
-      CONSOLATION_STORIES.map((s) => s.id),
-      RECENT_LIMITS.consolation
-    ),
-    medium: sanitizeDeck(
-      saved?.medium,
-      MEDIUM_STORIES.map((s) => s.id),
-      RECENT_LIMITS.medium
-    ),
-    large: sanitizeDeck(
-      saved?.large,
-      ACTIVE_LARGE_STORIES.map((s) => s.id),
-      RECENT_LIMITS.large
-    ),
+    challenges: challengesRes.deck,
+    small: smallRes.deck,
+    consolation: consolationRes.deck,
+    medium: mediumRes.deck,
+    large: largeRes.deck,
   };
-  if (!saved) {
+
+  if (
+    !saved ||
+    challengesRes.changed ||
+    smallRes.changed ||
+    consolationRes.changed ||
+    mediumRes.changed ||
+    largeRes.changed
+  ) {
     savePersistentEventDecks(decks);
   }
   return decks;
@@ -201,7 +238,7 @@ function getOrInitPersistentDecks(): PersistentEventDecks {
  * Draws a single unique item from the persistent Fisher-Yates deck.
  * Never repeats within a deck until 100% of the pool has been exhausted,
  * then reshuffles keeping `recentIds` away from the front of the new deck.
- * Always persists updated bag & recentIds to localStorage.
+ * Always persists updated bag & recentIds to localStorage (with in-memory fallback).
  */
 function drawFromPersistentDeck(
   key: keyof PersistentEventDecks,
@@ -211,7 +248,7 @@ function drawFromPersistentDeck(
 ): { id: string; nextBag: string[] } {
   const decks = getOrInitPersistentDecks();
   const allowedSet = new Set(allowedIds);
-  const deck = sanitizeDeck(decks[key], allIds, recentLimit);
+  const deck = sanitizeDeck(decks[key], allIds, recentLimit).deck;
 
   let idx = deck.bag.findIndex((id) => allowedSet.has(id));
   let bag = deck.bag;
