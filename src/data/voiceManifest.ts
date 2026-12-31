@@ -802,8 +802,19 @@ const TOURNAMENT_AND_FINAL_VOICE_MANIFEST: readonly VoiceClipEntry[] = [
     filename: 'final_mission_start.wav',
     parts: [
       {
-        text: 'Misja finałowa! Wybierz szczęśliwą liczbę i rzuć kostkami. Jeśli wypadnie, kończysz partię!',
-        style: 'warm, magical, gently exciting announcement for kids',
+        text: 'Gratulacje! Zdobywasz komplet punktów! Teraz przed tobą misja finałowa. Wybierz szczęśliwą liczbę i rzuć kostkami. Jeśli wypadnie, kończysz partię!',
+        style: 'warm, joyful, magical, exciting announcement for kids',
+      },
+    ],
+  },
+  {
+    id: 'final_mission_retry',
+    category: 'events',
+    filename: 'final_mission_retry.wav',
+    parts: [
+      {
+        text: 'Dokończ swoją misję finałową! Wybierz szczęśliwą liczbę i spróbuj jeszcze raz. Jeśli wypadnie, kończysz partię!',
+        style: 'gentle, encouraging, warm and steady reminder for kids',
       },
     ],
   },

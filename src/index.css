@@ -575,22 +575,22 @@
 @keyframes final-banner-enter {
   0% {
     opacity: 0;
-    transform: translate(-50%, -14px) scale(0.92);
+    transform: translateY(-10px) scale(0.92);
   }
   100% {
     opacity: 1;
-    transform: translate(-50%, 0) scale(1);
+    transform: translateY(0) scale(1);
   }
 }
 
 @keyframes final-banner-exit {
   0% {
     opacity: 1;
-    transform: translate(-50%, 0) scale(1);
+    transform: translateY(0) scale(1);
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -10px) scale(0.96);
+    transform: translateY(-8px) scale(0.96);
   }
 }
 
@@ -851,22 +851,22 @@
 @keyframes round-ribbon-enter {
   0% {
     opacity: 0;
-    transform: translate(-50%, -12px) scale(0.94);
+    transform: translateY(-12px) scale(0.94);
   }
   100% {
     opacity: 1;
-    transform: translate(-50%, 0) scale(1);
+    transform: translateY(0) scale(1);
   }
 }
 
 @keyframes round-ribbon-exit {
   0% {
     opacity: 1;
-    transform: translate(-50%, 0) scale(1);
+    transform: translateY(0) scale(1);
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -8px) scale(0.97);
+    transform: translateY(-8px) scale(0.97);
   }
 }
 
@@ -1489,12 +1489,12 @@
   }
 
   .animate-round-ribbon-enter {
-    transform: translate(-50%, 0) !important;
+    transform: none !important;
     animation: sr-backdrop-in 250ms ease-out both !important;
   }
 
   .animate-round-ribbon-exit {
-    transform: translate(-50%, 0) !important;
+    transform: none !important;
     animation: splash-fade-out 300ms ease-out forwards !important;
   }
 
@@ -1523,7 +1523,7 @@
   .animate-final-banner-enter {
     animation: none !important;
     opacity: 1 !important;
-    transform: translate(-50%, 0) !important;
+    transform: none !important;
   }
 
   .animate-final-banner-exit {

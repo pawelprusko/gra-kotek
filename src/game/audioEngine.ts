@@ -2048,6 +2048,103 @@ export function playFinalMissionOpen() {
   scheduleCelestaBell(ac, dest, NOTE_FREQ.E5, now + 0.18, 0.52, 0.052, true);
 }
 
+let activeUnlockFanfareNodes: AudioScheduledSourceNode[] = [];
+let activeUnlockFanfareBus: GainNode | null = null;
+
+/** Immediately cuts any in-progress Final Mission unlock fanfare so fast modal close leaks zero audio. */
+export function stopFinalMissionUnlockFanfare() {
+  const prevNodes = activeUnlockFanfareNodes;
+  const prevBus = activeUnlockFanfareBus;
+  activeUnlockFanfareNodes = [];
+  activeUnlockFanfareBus = null;
+
+  if (prevBus && ctx) {
+    try {
+      const now = ctx.currentTime;
+      prevBus.gain.cancelScheduledValues(now);
+      prevBus.gain.setValueAtTime(Math.max(0.0001, prevBus.gain.value), now);
+      prevBus.gain.exponentialRampToValueAtTime(0.0001, now + 0.03);
+    } catch {
+      // Ignore already-stopped nodes
+    }
+  }
+  for (const node of prevNodes) {
+    try {
+      node.stop();
+      node.disconnect();
+    } catch {
+      // Ignore already-stopped nodes
+    }
+  }
+  if (prevBus) {
+    window.setTimeout(() => {
+      try {
+        prevBus.disconnect();
+      } catch {
+        // Ignore disconnect errors
+      }
+    }, 50);
+  }
+}
+
+/** Short, exciting E-major "mission unlocked" fanfare (~0.68s) played ONLY on first entry to FinalMissionModal. */
+export function playFinalMissionUnlockFanfare() {
+  stopFinalMissionUnlockFanfare();
+  if (!sfxEnabled) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  const ac = getCtx();
+  if (!ac) return;
+
+  const bus = ac.createGain();
+  bus.gain.setValueAtTime(1.0, ac.currentTime);
+  bus.connect(ensureSfxBus(ac));
+  activeUnlockFanfareBus = bus;
+
+  const nodes: AudioScheduledSourceNode[] = [];
+  const now = ac.currentTime;
+
+  const addTone = (
+    freq: number,
+    offset: number,
+    dur: number,
+    vol: number,
+    type: OscillatorType = 'sine',
+    attack = 0.012
+  ) => {
+    const start = now + offset;
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, start);
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.exponentialRampToValueAtTime(vol, start + attack);
+    g.gain.exponentialRampToValueAtTime(vol * 0.36, start + Math.min(0.14, dur * 0.42));
+    g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    osc.connect(g);
+    g.connect(bus);
+    osc.start(start);
+    osc.stop(start + dur + 0.04);
+    nodes.push(osc);
+  };
+
+  // Warm shimmering E-major chord bed
+  addTone(NOTE_FREQ.E3, 0, 0.58, 0.036, 'sine', 0.03);
+  addTone(NOTE_FREQ.B3, 0.015, 0.56, 0.03, 'triangle', 0.03);
+
+  // Exciting rising sparkle fanfare (B4 -> E5 -> G#5 -> B5 + E6 crown glint)
+  addTone(NOTE_FREQ.B4, 0.0, 0.16, 0.072, 'triangle', 0.008);
+  addTone(NOTE_FREQ.B4, 0.0, 0.16, 0.054, 'sine', 0.01);
+  addTone(NOTE_FREQ.E5, 0.09, 0.18, 0.078, 'triangle', 0.008);
+  addTone(NOTE_FREQ.E5, 0.09, 0.18, 0.06, 'sine', 0.01);
+  addTone(NOTE_FREQ['G#5'], 0.18, 0.22, 0.082, 'sine', 0.008);
+  addTone(NOTE_FREQ['G#5'], 0.18, 0.18, 0.036, 'triangle', 0.008);
+  addTone(NOTE_FREQ.B5, 0.28, 0.42, 0.086, 'sine', 0.01);
+  addTone(NOTE_FREQ.B5 * 2, 0.28, 0.26, 0.018, 'sine', 0.012);
+  addTone(NOTE_FREQ.E6, 0.36, 0.46, 0.052, 'sine', 0.012);
+
+  activeUnlockFanfareNodes = nodes;
+}
+
 /** Soft tactile xylophone tick when choosing a lucky die value (1-6) in FinalMissionModal */
 export function playFinalMissionDieSelect(value: number) {
   if (!sfxEnabled) return;

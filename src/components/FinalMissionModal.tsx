@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Volume2, VolumeX, X } from 'lucide-react';
 import { CatAvatar } from './CatAvatar';
 import { DieFace } from './DieFace';
@@ -9,14 +9,17 @@ import {
 import {
   playClick,
   playFinalMissionDieSelect,
-  playFinalMissionOpen,
+  playFinalMissionUnlockFanfare,
+  stopFinalMissionUnlockFanfare,
 } from '../game/audioEngine';
-import { playVoiceClip } from '../audio/mascotVoiceEngine';
+import { playVoiceClip, stopLongSpeech } from '../audio/mascotVoiceEngine';
 
 interface FinalMissionModalProps {
   player: Player;
   equipped?: EquippedGadgets;
   targetScore: number;
+  isFirstEntry: boolean;
+  onIntroConsumed?: (playerId: string) => void;
   musicEnabled: boolean;
   onToggleMusic: () => void;
   onSuccess: (dieValue: number) => void;
@@ -38,6 +41,8 @@ export function FinalMissionModal({
   player,
   equipped,
   targetScore,
+  isFirstEntry,
+  onIntroConsumed,
   musicEnabled,
   onToggleMusic,
   onSuccess,
@@ -45,16 +50,27 @@ export function FinalMissionModal({
 }: FinalMissionModalProps) {
   void targetScore;
   const [selectedDie, setSelectedDie] = useState<number | null>(null);
+  // Capture first-entry decision at mount so persisting the flag never switches Variant A -> B mid-display
+  const [initialIsFirstEntry] = useState<boolean>(isFirstEntry);
+  const onIntroConsumedRef = useRef(onIntroConsumed);
+  onIntroConsumedRef.current = onIntroConsumed;
 
   useEffect(() => {
-    playFinalMissionOpen();
+    if (initialIsFirstEntry) {
+      onIntroConsumedRef.current?.(player.id);
+      playFinalMissionUnlockFanfare();
+    }
+    const voiceDelayMs = initialIsFirstEntry ? 720 : 250;
+    const clipId = initialIsFirstEntry ? 'final_mission_start' : 'final_mission_retry';
     const voiceTimer = window.setTimeout(() => {
-      playVoiceClip('final_mission_start');
-    }, 320);
+      playVoiceClip(clipId);
+    }, voiceDelayMs);
     return () => {
       window.clearTimeout(voiceTimer);
+      stopFinalMissionUnlockFanfare();
+      stopLongSpeech();
     };
-  }, []);
+  }, [initialIsFirstEntry, player.id]);
 
   const handlePickDie = (val: number) => {
     playFinalMissionDieSelect(val);

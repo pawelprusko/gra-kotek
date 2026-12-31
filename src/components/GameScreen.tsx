@@ -69,6 +69,8 @@ interface GameScreenProps {
   finalRoundTriggered: boolean;
   completedFinalPlayerIds: string[];
   pendingFinalMissionPlayerId?: string | null;
+  finalMissionIntroPlayedByPlayer?: Record<string, boolean>;
+  onFinalMissionIntroConsumed?: (playerId: string) => void;
   finalMissionToast?: { text: string; key: number } | null;
   leaderIds: string[];
   canUndo: boolean;
@@ -414,6 +416,8 @@ export function GameScreen({
   finalRoundTriggered,
   completedFinalPlayerIds,
   pendingFinalMissionPlayerId = null,
+  finalMissionIntroPlayedByPlayer,
+  onFinalMissionIntroConsumed,
   finalMissionToast = null,
   leaderIds,
   canUndo,
@@ -1197,40 +1201,44 @@ export function GameScreen({
 
       {/* Light non-blocking horizontal ribbon for normal rounds (2100ms, voice-synced up to 3200ms, pointer-events: none) */}
       {normalRibbon && (
-        <div
-          key={`ribbon-${normalRibbon.key}`}
-          role="status"
-          aria-live="polite"
-          className={`fixed top-[calc(max(12px,env(safe-area-inset-top))+58px)] left-1/2 z-[55] max-w-[calc(100vw-24px)] px-5 py-2.5 rounded-2xl bg-[#FCF9FF]/95 border-2 border-[#D2C9E8] border-b-[4px] border-b-[#B5A8DF] shadow-[0_14px_28px_-10px_rgba(69,56,112,0.3)] flex items-center gap-2.5 pointer-events-none select-none ${
-            normalRibbon.exiting ? 'animate-round-ribbon-exit' : 'animate-round-ribbon-enter'
-          }`}
-        >
-          <DieFace
-            value={Math.max(1, Math.min(6, normalRibbon.roundNum))}
-            className="w-7 h-7 shrink-0"
-            bgColor="#FFFDF7"
-            borderColor="#4F4085"
-            pipColor="#4F4085"
-            edgeColor="#B9ACD9"
-          />
-          <span className="font-display font-extrabold text-[28px] text-[#352B52] leading-none tabular-nums whitespace-nowrap">
-            Runda {normalRibbon.roundNum}
-          </span>
+        <div className="fixed inset-x-0 top-[calc(max(12px,env(safe-area-inset-top))+58px)] z-[55] flex justify-center px-4 pointer-events-none select-none">
+          <div
+            key={`ribbon-${normalRibbon.key}`}
+            role="status"
+            aria-live="polite"
+            className={`max-w-[calc(100vw-32px)] px-5 py-2.5 rounded-2xl bg-[#FCF9FF]/95 border-2 border-[#D2C9E8] border-b-[4px] border-b-[#B5A8DF] shadow-[0_14px_28px_-10px_rgba(69,56,112,0.3)] flex items-center gap-2.5 ${
+              normalRibbon.exiting ? 'animate-round-ribbon-exit' : 'animate-round-ribbon-enter'
+            }`}
+          >
+            <DieFace
+              value={Math.max(1, Math.min(6, normalRibbon.roundNum))}
+              className="w-7 h-7 shrink-0"
+              bgColor="#FFFDF7"
+              borderColor="#4F4085"
+              pipColor="#4F4085"
+              edgeColor="#B9ACD9"
+            />
+            <span className="font-display font-extrabold text-[28px] text-[#352B52] leading-none tabular-nums whitespace-nowrap">
+              Runda {normalRibbon.roundNum}
+            </span>
+          </div>
         </div>
       )}
 
       {/* Brief celebratory toast when a player completes Final Mission ("Cel osiągnięty!") */}
       {finalMissionToast && (
-        <div
-          key={`fm-toast-${finalMissionToast.key}`}
-          role="status"
-          aria-live="polite"
-          className="fixed top-[calc(max(12px,env(safe-area-inset-top))+64px)] left-1/2 -translate-x-1/2 z-[62] px-5 py-3 rounded-3xl bg-[#FFF8E3] border-2 border-[#E6BD5A] border-b-[5px] border-b-[#C99B2E] shadow-[0_18px_36px_-12px_rgba(140,94,12,0.4)] flex items-center gap-2 pointer-events-none select-none animate-final-banner-enter"
-        >
-          <Sparkles className="w-6 h-6 text-[#C98A18] shrink-0" />
-          <span className="font-display font-extrabold text-[22px] sm:text-[24px] text-[#6E4500] leading-none whitespace-nowrap">
-            {finalMissionToast.text}
-          </span>
+        <div className="fixed inset-0 z-[62] flex items-center justify-center px-4 pointer-events-none select-none">
+          <div
+            key={`fm-toast-${finalMissionToast.key}`}
+            role="status"
+            aria-live="polite"
+            className="max-w-[calc(100vw-32px)] px-5 py-3 rounded-3xl bg-[#FFF8E3] border-2 border-[#E6BD5A] border-b-[5px] border-b-[#C99B2E] shadow-[0_18px_36px_-12px_rgba(140,94,12,0.4)] flex items-center justify-center gap-2 text-center animate-final-banner-enter"
+          >
+            <Sparkles className="w-6 h-6 text-[#C98A18] shrink-0" />
+            <span className="font-display font-extrabold text-[22px] sm:text-[24px] text-[#6E4500] leading-none whitespace-nowrap">
+              {finalMissionToast.text}
+            </span>
+          </div>
         </div>
       )}
 
@@ -2092,9 +2100,12 @@ export function GameScreen({
 
       {isFinalMissionVisible && pendingFinalPlayer && (
         <FinalMissionModal
+          key={pendingFinalPlayer.id}
           player={pendingFinalPlayer}
           equipped={equippedGadgetsByPlayer[pendingFinalPlayer.id]}
           targetScore={targetScore}
+          isFirstEntry={!finalMissionIntroPlayedByPlayer?.[pendingFinalPlayer.id]}
+          onIntroConsumed={onFinalMissionIntroConsumed}
           musicEnabled={musicEnabled}
           onToggleMusic={onToggleMusic}
           onSuccess={onFinalMissionSuccess}

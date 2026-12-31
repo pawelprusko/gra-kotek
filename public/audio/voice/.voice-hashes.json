@@ -415,13 +415,21 @@
     "bytes": 221840,
     "updatedAt": "2026-12-30T23:17:12.144Z"
   },
+  "final_mission_retry": {
+    "hash": "170e4decfa2d9de3ff621fb8037ad749c563768c4dcfc378ac224924bd996537",
+    "filename": "final_mission_retry.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 452720,
+    "updatedAt": "2026-12-31T16:29:05.857Z"
+  },
   "final_mission_start": {
-    "hash": "a91fee39078c80d3cc0640a915c0f8913a9ad292b6598fc9987492064b83720a",
+    "hash": "f7d5f7ee03e31e7eb7db5c2b866e0940945e02d3deff743eba10e1ca9da8814b",
     "filename": "final_mission_start.wav",
     "voice": "Sulafat",
     "model": "gemini-3.8-flash-tts",
-    "bytes": 458960,
-    "updatedAt": "2026-12-30T23:42:52.860Z"
+    "bytes": 622160,
+    "updatedAt": "2026-12-31T16:28:55.846Z"
   },
   "final_mission_success": {
     "hash": "c37868631349503ce4fde1c4574abb0732e5bec0021fd50beb857c16be03862b",

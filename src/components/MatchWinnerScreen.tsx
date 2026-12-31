@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, Sparkles } from 'lucide-react';
+import { ArrowRight, Sparkles } from 'lucide-react';
 import { CatAvatar } from './CatAvatar';
 import { ConfettiCanvas } from './ConfettiCanvas';
 import {
@@ -210,6 +210,9 @@ export function MatchWinnerScreen({
                     equippedGadgetsByPlayer[rewardPlayer.id],
                     gid
                   );
+                  const ariaDetails = `${meta.name} (${meta.slotLabel}) — ${
+                    replaces ? 'zamieni obecny gadżet' : 'dodaje się do kotka'
+                  }${isSelected ? ', wybrane' : ''}`;
                   return (
                     <button
                       key={gid}
@@ -218,38 +221,21 @@ export function MatchWinnerScreen({
                         playGadgetPreviewPop(tileIdx);
                         setSelectedGadgetId(gid);
                       }}
+                      aria-label={ariaDetails}
                       aria-pressed={isSelected}
-                      className={`relative rounded-2xl border-2 border-b-[4px] p-1.5 sm:p-2 flex flex-col items-center justify-between gap-1 text-center cursor-pointer transition-all active:translate-y-[1px] min-h-[126px] ${
+                      className={`rounded-2xl border-2 border-b-[4px] px-1.5 py-2.5 flex flex-col items-center justify-between gap-1.5 text-center cursor-pointer transition-all active:translate-y-[1px] min-h-[126px] ${
                         isSelected
                           ? 'bg-[#FFF5CC] border-[#C98A18] border-b-[#9E6E08] ring-2 ring-[#6B5AA6]'
                           : 'bg-[#FAF8FD] border-[#D6CEE8] border-b-[#BDB2D8] hover:bg-[#F2EEF9]'
                       }`}
                     >
-                      {isSelected && (
-                        <span className="absolute -top-2 right-1 px-1.5 py-0.5 rounded-full bg-[#6B5AA6] text-white text-[10px] font-extrabold leading-none inline-flex items-center gap-0.5">
-                          <Check className="w-2.5 h-2.5 stroke-[3]" />
-                          Wybrane
-                        </span>
-                      )}
                       <GadgetPreviewIcon
                         gadgetId={gid}
-                        className="w-[68px] h-[68px] sm:w-[72px] sm:h-[72px] shrink-0"
+                        className="w-[72px] h-[72px] sm:w-[78px] sm:h-[78px] shrink-0"
                       />
-                      <div className="leading-tight">
-                        <p className="text-[11px] font-extrabold text-[#263038] leading-tight">
-                          {meta.name}
-                        </p>
-                        <p className="text-[10px] font-bold text-[#6B5AA6] leading-tight mt-0.5">
-                          {meta.slotLabel}
-                        </p>
-                        <p
-                          className={`text-[9.5px] font-extrabold leading-tight mt-0.5 ${
-                            replaces ? 'text-[#8E4417]' : 'text-[#1E5A40]'
-                          }`}
-                        >
-                          {replaces ? 'Zamieni obecny' : 'Dodaje się!'}
-                        </p>
-                      </div>
+                      <span className="text-[13px] sm:text-[14px] font-semibold text-[#263038] leading-tight text-center">
+                        {meta.name}
+                      </span>
                     </button>
                   );
                 })}

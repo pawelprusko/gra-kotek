@@ -44,6 +44,7 @@ import {
   buildMatchWinnerUpdate,
   isEndgameState,
   needsFinalMission,
+  syncFinalMissionIntroState,
 } from './game/tournament';
 import { equipGadget } from './game/avatarGadgets';
 import {
@@ -461,6 +462,13 @@ export default function App() {
         }
       );
 
+      const syncedFinalIntro = syncFinalMissionIntroState(
+        updatedPlayers,
+        match.targetScore,
+        match.finalMissionIntroPlayedByPlayer,
+        match.finalMissionAttemptsByPlayer
+      );
+
       const specialMatch: ActiveMatchState = {
         ...match,
         players: updatedPlayers,
@@ -472,6 +480,8 @@ export default function App() {
         activeRoundEvent: event,
         lastSpecialRoundWasNegative: card.tone === 'negative',
         pendingFinalMissionPlayerId: nextNeedsFinal ? updatedNextPlayer.id : null,
+        finalMissionIntroPlayedByPlayer: syncedFinalIntro.finalMissionIntroPlayedByPlayer,
+        finalMissionAttemptsByPlayer: syncedFinalIntro.finalMissionAttemptsByPlayer,
         updatedAt: Date.now(),
       };
 
@@ -535,12 +545,21 @@ export default function App() {
       nextState = { ...match.eventState, hadTaskThisTurn: false };
     }
 
+    const syncedFinalIntro = syncFinalMissionIntroState(
+      match.players,
+      match.targetScore,
+      match.finalMissionIntroPlayedByPlayer,
+      match.finalMissionAttemptsByPlayer
+    );
+
     const updatedMatch: ActiveMatchState = {
       ...match,
       currentPlayerIndex: nextIdx,
       round: nextRound,
       eventState: nextState,
       pendingFinalMissionPlayerId: nextNeedsFinal ? nextPlayer.id : null,
+      finalMissionIntroPlayedByPlayer: syncedFinalIntro.finalMissionIntroPlayedByPlayer,
+      finalMissionAttemptsByPlayer: syncedFinalIntro.finalMissionAttemptsByPlayer,
       activeRoundEvent: isWrapping ? null : match.activeRoundEvent,
       updatedAt: Date.now(),
     };
@@ -626,6 +645,8 @@ export default function App() {
       finalRoundTriggered: false,
       completedFinalPlayerIds: [],
       pendingFinalMissionPlayerId: null,
+      finalMissionIntroPlayedByPlayer: {},
+      finalMissionAttemptsByPlayer: {},
       matchWinnerPhase: null,
       players,
       currentPlayerIndex: startingPlayerIndex,
@@ -791,7 +812,20 @@ export default function App() {
       previousFinalRoundTriggered: activeMatch.finalRoundTriggered,
       previousCompletedFinalPlayerIds: activeMatch.completedFinalPlayerIds,
       previousPendingFinalMissionPlayerId: activeMatch.pendingFinalMissionPlayerId ?? null,
+      previousFinalMissionIntroPlayedByPlayer: {
+        ...(activeMatch.finalMissionIntroPlayedByPlayer ?? {}),
+      },
+      previousFinalMissionAttemptsByPlayer: {
+        ...(activeMatch.finalMissionAttemptsByPlayer ?? {}),
+      },
     };
+
+    const syncedFinalIntro = syncFinalMissionIntroState(
+      updatedPlayers,
+      activeMatch.targetScore,
+      activeMatch.finalMissionIntroPlayedByPlayer,
+      activeMatch.finalMissionAttemptsByPlayer
+    );
 
     const nextMatch: ActiveMatchState = {
       ...activeMatch,
@@ -800,6 +834,8 @@ export default function App() {
       eventState: nextState,
       leaderIds: newLeaders,
       pendingFinalMissionPlayerId: triggersFinalMission ? curPlayer.id : null,
+      finalMissionIntroPlayedByPlayer: syncedFinalIntro.finalMissionIntroPlayedByPlayer,
+      finalMissionAttemptsByPlayer: syncedFinalIntro.finalMissionAttemptsByPlayer,
       updatedAt: Date.now(),
     };
 
@@ -892,11 +928,20 @@ export default function App() {
       activeMatch.completedFinalPlayerIds
     );
 
+    const syncedFinalIntro = syncFinalMissionIntroState(
+      updatedPlayers,
+      activeMatch.targetScore,
+      activeMatch.finalMissionIntroPlayedByPlayer,
+      activeMatch.finalMissionAttemptsByPlayer
+    );
+
     const nextMatch: ActiveMatchState = {
       ...activeMatch,
       players: updatedPlayers,
       leaderIds: computeLeaderIds(updatedPlayers),
       pendingFinalMissionPlayerId: triggersFinalMission ? updatedPlayers[curIdx].id : null,
+      finalMissionIntroPlayedByPlayer: syncedFinalIntro.finalMissionIntroPlayedByPlayer,
+      finalMissionAttemptsByPlayer: syncedFinalIntro.finalMissionAttemptsByPlayer,
       updatedAt: Date.now(),
     };
 
@@ -957,15 +1002,45 @@ export default function App() {
     }, 2200);
   };
 
+  const handleMarkFinalMissionIntroPlayed = useCallback((playerId: string) => {
+    setActiveMatch((prev) => {
+      if (!prev) return prev;
+      if (prev.finalMissionIntroPlayedByPlayer?.[playerId]) return prev;
+      const next: ActiveMatchState = {
+        ...prev,
+        finalMissionIntroPlayedByPlayer: {
+          ...(prev.finalMissionIntroPlayedByPlayer ?? {}),
+          [playerId]: true,
+        },
+        updatedAt: Date.now(),
+      };
+      activeMatchRef.current = next;
+      saveActiveMatch(next);
+      return next;
+    });
+  }, []);
+
   const handleFinalMissionFail = () => {
     if (!activeMatch) return;
     // Intentionally SFX-only (no TTS) so failure never overlaps the start of the next turn.
     playFinalMissionFail();
+    const playerId =
+      activeMatch.pendingFinalMissionPlayerId ??
+      activeMatch.players[activeMatch.currentPlayerIndex]?.id;
+    const prevAttempts = playerId ? activeMatch.finalMissionAttemptsByPlayer?.[playerId] ?? 0 : 0;
     const updatedMatch: ActiveMatchState = {
       ...activeMatch,
       pendingFinalMissionPlayerId: null,
+      finalMissionIntroPlayedByPlayer: playerId
+        ? { ...(activeMatch.finalMissionIntroPlayedByPlayer ?? {}), [playerId]: true }
+        : activeMatch.finalMissionIntroPlayedByPlayer,
+      finalMissionAttemptsByPlayer: playerId
+        ? { ...(activeMatch.finalMissionAttemptsByPlayer ?? {}), [playerId]: prevAttempts + 1 }
+        : activeMatch.finalMissionAttemptsByPlayer,
       updatedAt: Date.now(),
     };
+    activeMatchRef.current = updatedMatch;
+    saveActiveMatch(updatedMatch);
     setActiveMatch(updatedMatch);
     advanceTurnAfterScoring(updatedMatch, { forceAdvance: true });
   };
@@ -1069,6 +1144,8 @@ export default function App() {
       finalRoundTriggered: false,
       completedFinalPlayerIds: [],
       pendingFinalMissionPlayerId: null,
+      finalMissionIntroPlayedByPlayer: {},
+      finalMissionAttemptsByPlayer: {},
       matchWinnerPhase: null,
       updatedAt: Date.now(),
     };
@@ -1106,6 +1183,8 @@ export default function App() {
       finalRoundTriggered: Boolean(last.previousFinalRoundTriggered),
       completedFinalPlayerIds: last.previousCompletedFinalPlayerIds ?? [],
       pendingFinalMissionPlayerId: last.previousPendingFinalMissionPlayerId ?? null,
+      finalMissionIntroPlayedByPlayer: last.previousFinalMissionIntroPlayedByPlayer ?? {},
+      finalMissionAttemptsByPlayer: last.previousFinalMissionAttemptsByPlayer ?? {},
       history: activeMatch.history.slice(0, -1),
       updatedAt: Date.now(),
     });
@@ -1224,6 +1303,8 @@ export default function App() {
             finalRoundTriggered={activeMatch.finalRoundTriggered}
             completedFinalPlayerIds={activeMatch.completedFinalPlayerIds}
             pendingFinalMissionPlayerId={activeMatch.pendingFinalMissionPlayerId ?? null}
+            finalMissionIntroPlayedByPlayer={activeMatch.finalMissionIntroPlayedByPlayer}
+            onFinalMissionIntroConsumed={handleMarkFinalMissionIntroPlayed}
             finalMissionToast={finalMissionToast}
             leaderIds={activeMatch.leaderIds}
             canUndo={activeMatch.history.length > 0}

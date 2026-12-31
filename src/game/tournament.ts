@@ -12,7 +12,9 @@ export function isEndgameState(players: readonly Player[], targetScore: number):
   return players.some((p) => p.score >= threshold);
 }
 
-/** True when a player has reached/exceeded TARGET_SCORE and has not yet completed the Final Mission in this match. */
+/**
+ * True when a player has reached/exceeded TARGET_SCORE and has not yet completed the Final Mission in this match.
+ */
 export function needsFinalMission(
   player: Player,
   targetScore: number,
@@ -22,19 +24,50 @@ export function needsFinalMission(
 }
 
 /**
+ * Resets Final Mission intro flag & attempt count for any player whose score dropped below TARGET_SCORE
+ * (e.g. due to a negative Special Round card sr23–sr30), keeping players still at/above target untouched.
+ */
+export function syncFinalMissionIntroState(
+  players: readonly Player[],
+  targetScore: number,
+  introPlayedByPlayer: Record<string, boolean> | undefined,
+  attemptsByPlayer: Record<string, number> | undefined
+): {
+  finalMissionIntroPlayedByPlayer: Record<string, boolean>;
+  finalMissionAttemptsByPlayer: Record<string, number>;
+} {
+  const nextIntro: Record<string, boolean> = {};
+  const nextAttempts: Record<string, number> = {};
+  for (const p of players) {
+    if (p.score >= targetScore) {
+      nextIntro[p.id] = Boolean(introPlayedByPlayer?.[p.id]);
+      const rawAttempts = attemptsByPlayer?.[p.id];
+      nextAttempts[p.id] =
+        typeof rawAttempts === 'number' && Number.isFinite(rawAttempts) && rawAttempts > 0
+          ? Math.floor(rawAttempts)
+          : 0;
+    } else {
+      nextIntro[p.id] = false;
+      nextAttempts[p.id] = 0;
+    }
+  }
+  return {
+    finalMissionIntroPlayedByPlayer: nextIntro,
+    finalMissionAttemptsByPlayer: nextAttempts,
+  };
+}
+
+/**
  * Resolves match winner(s) at the end of a Final Round.
- * Only players who completed the Final Mission (`completedFinalPlayerIds`) are eligible.
- * Ties for highest score among finishers share the win (all receive +1 cup & a gadget pick).
+ * EVERY player who completed the Final Mission (`completedFinalPlayerIds`) in that round wins
+ * — regardless of whether they finished at 10 pkt or 12 pkt — in table order (G1, G2, ...).
  */
 export function resolveMatchWinnerIds(
   players: readonly Player[],
   completedFinalPlayerIds: readonly string[]
 ): string[] {
   const finishedSet = new Set(completedFinalPlayerIds);
-  const finishers = players.filter((p) => finishedSet.has(p.id));
-  if (finishers.length === 0) return [];
-  const maxScore = finishers.reduce((m, p) => Math.max(m, p.score), -Infinity);
-  return finishers.filter((p) => p.score === maxScore).map((p) => p.id);
+  return players.filter((p) => finishedSet.has(p.id)).map((p) => p.id);
 }
 
 /**
