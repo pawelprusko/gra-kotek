@@ -21,6 +21,7 @@ interface ActivePlayback {
   source: AudioBufferSourceNode;
   gain: GainNode;
   stopTimerId: number | null;
+  onEnded?: () => void;
 }
 
 let audioCtx: AudioContext | null = null;
@@ -103,6 +104,9 @@ function stopPlayback(playback: ActivePlayback | null, fadeOutSec: number) {
     window.clearTimeout(playback.stopTimerId);
     playback.stopTimerId = null;
   }
+  const cb = playback.onEnded;
+  playback.onEnded = undefined;
+  if (cb) cb();
   const ac = audioCtx;
   if (!ac) {
     try {
@@ -237,12 +241,25 @@ function flushPendingRoundAfterStart() {
   }
 }
 
-async function startLongSpeechNow(clipId: string, token: number): Promise<void> {
+async function startLongSpeechNow(
+  clipId: string,
+  token: number,
+  onDone?: () => void,
+  onStarted?: (durationMs: number) => void
+): Promise<void> {
+  let doneCalled = false;
+  const finishCallback = () => {
+    if (doneCalled) return;
+    doneCalled = true;
+    onDone?.();
+  };
+
   if (!voiceEnabled) {
     if (startGameInFlightToken === token) {
       startGameInFlightToken = null;
       flushPendingRoundAfterStart();
     }
+    finishCallback();
     return;
   }
   if (typeof document !== 'undefined' && document.hidden) {
@@ -250,6 +267,7 @@ async function startLongSpeechNow(clipId: string, token: number): Promise<void> 
       startGameInFlightToken = null;
       flushPendingRoundAfterStart();
     }
+    finishCallback();
     return;
   }
 
@@ -259,12 +277,14 @@ async function startLongSpeechNow(clipId: string, token: number): Promise<void> 
       startGameInFlightToken = null;
       flushPendingRoundAfterStart();
     }
+    finishCallback();
     return;
   }
   if (token !== longRequestToken) {
     if (startGameInFlightToken === token) {
       startGameInFlightToken = null;
     }
+    finishCallback();
     return;
   }
   if (!voiceEnabled || (typeof document !== 'undefined' && document.hidden)) {
@@ -272,6 +292,7 @@ async function startLongSpeechNow(clipId: string, token: number): Promise<void> 
       startGameInFlightToken = null;
       flushPendingRoundAfterStart();
     }
+    finishCallback();
     return;
   }
 
@@ -281,6 +302,7 @@ async function startLongSpeechNow(clipId: string, token: number): Promise<void> 
       startGameInFlightToken = null;
       flushPendingRoundAfterStart();
     }
+    finishCallback();
     return;
   }
 
@@ -298,17 +320,30 @@ async function startLongSpeechNow(clipId: string, token: number): Promise<void> 
   source.connect(gain);
   gain.connect(ac.destination);
 
-  const playback: ActivePlayback = { clipId, source, gain, stopTimerId: null };
+  const playback: ActivePlayback = {
+    clipId,
+    source,
+    gain,
+    stopTimerId: null,
+    onEnded: finishCallback,
+  };
   activeLong = playback;
   syncDucking();
   emitVoiceState();
 
   const finishLong = () => {
+    if (playback.stopTimerId !== null) {
+      window.clearTimeout(playback.stopTimerId);
+      playback.stopTimerId = null;
+    }
     if (activeLong === playback) {
       activeLong = null;
       syncDucking();
       emitVoiceState();
     }
+    const cb = playback.onEnded;
+    playback.onEnded = undefined;
+    cb?.();
     if (startGameInFlightToken === token) {
       startGameInFlightToken = null;
       flushPendingRoundAfterStart();
@@ -316,9 +351,14 @@ async function startLongSpeechNow(clipId: string, token: number): Promise<void> 
   };
 
   source.onended = finishLong;
+  playback.stopTimerId = window.setTimeout(
+    finishLong,
+    Math.ceil(buffer.duration * 1000) + 320
+  );
 
   try {
     source.start(0);
+    onStarted?.(Math.ceil(buffer.duration * 1000));
   } catch {
     finishLong();
   }
@@ -436,6 +476,78 @@ export function playVoiceClip(clipId: string) {
   }
 
   void startLongSpeechNow(clipId, token);
+}
+
+/**
+ * Plays a voice clip and invokes `onDone` once playback finishes, is interrupted, or falls back
+ * after `fallbackMs` (so tie transitions never cut off a compliment and muted devices never hang).
+ */
+export function playVoiceClipWithCompletion(
+  clipId: string,
+  onDone: () => void,
+  fallbackMs = 2500
+): () => void {
+  bindLifecycle();
+  let settled = false;
+  let fallbackTimer: number | null = null;
+
+  const settle = () => {
+    if (settled) return;
+    settled = true;
+    if (fallbackTimer !== null) {
+      window.clearTimeout(fallbackTimer);
+      fallbackTimer = null;
+    }
+    onDone();
+  };
+
+  if (
+    !voiceEnabled ||
+    (typeof document !== 'undefined' && document.hidden) ||
+    !getVoiceClip(clipId)
+  ) {
+    fallbackTimer = window.setTimeout(settle, 350);
+    return () => {
+      settled = true;
+      if (fallbackTimer !== null) {
+        window.clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
+    };
+  }
+
+  getVoiceContext();
+  longRequestToken += 1;
+  const token = longRequestToken;
+  clearPendingLong();
+
+  // Safety fallback if load/decode/playback fails, stalls on mobile Safari, or stays muted
+  fallbackTimer = window.setTimeout(settle, fallbackMs);
+
+  if (activeLong && activeLong.clipId !== clipId) {
+    const prev = activeLong;
+    activeLong = null;
+    stopPlayback(prev, LONG_FADE_OUT_SEC);
+    syncDucking();
+    emitVoiceState();
+  }
+
+  void startLongSpeechNow(clipId, token, settle, (durationMs) => {
+    if (settled) return;
+    if (fallbackTimer !== null) {
+      window.clearTimeout(fallbackTimer);
+    }
+    // Extend safety timeout past the decoded clip duration so the final word is never cut off
+    fallbackTimer = window.setTimeout(settle, Math.max(fallbackMs, durationMs + 450));
+  });
+
+  return () => {
+    settled = true;
+    if (fallbackTimer !== null) {
+      window.clearTimeout(fallbackTimer);
+      fallbackTimer = null;
+    }
+  };
 }
 
 /** Smoothly fades out only longSpeechChannel (NEVER interrupts catSoundChannel). */

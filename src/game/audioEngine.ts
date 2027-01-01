@@ -347,6 +347,7 @@ let musicVoiceDuckGain: GainNode | null = null;
 let modalBusFilter: BiquadFilterNode | null = null;
 let modalMasterGain: GainNode | null = null;
 let modalVoiceDuckGain: GainNode | null = null;
+let modalTempDuckGain: GainNode | null = null;
 let isVoiceDucked = false;
 
 let sfxBusFilter: BiquadFilterNode | null = null;
@@ -367,6 +368,7 @@ let activeModalLoop:
   | 'victory'
   | null = null;
 let duckTimeoutId: number | null = null;
+let modalTempDuckTimeoutId: number | null = null;
 
 let schedulerId: number | null = null;
 let stepIndex = 0;
@@ -491,23 +493,27 @@ function ensureModalGraph(ac: AudioContext): {
   bus: BiquadFilterNode;
   master: GainNode;
 } {
-  if (!modalBusFilter || !modalMasterGain || !modalVoiceDuckGain) {
+  if (!modalBusFilter || !modalMasterGain || !modalVoiceDuckGain || !modalTempDuckGain) {
     const filter = ac.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.setValueAtTime(2100, ac.currentTime);
     filter.Q.setValueAtTime(0.55, ac.currentTime);
 
     const master = ac.createGain();
+    const tempDuck = ac.createGain();
     const voiceDuck = ac.createGain();
     master.gain.setValueAtTime(0.0001, ac.currentTime);
+    tempDuck.gain.setValueAtTime(1.0, ac.currentTime);
     voiceDuck.gain.setValueAtTime(isVoiceDucked ? 0.31 : 1.0, ac.currentTime);
 
     filter.connect(master);
-    master.connect(voiceDuck);
+    master.connect(tempDuck);
+    tempDuck.connect(voiceDuck);
     voiceDuck.connect(ac.destination);
 
     modalBusFilter = filter;
     modalMasterGain = master;
+    modalTempDuckGain = tempDuck;
     modalVoiceDuckGain = voiceDuck;
   }
   return { bus: modalBusFilter, master: modalMasterGain };
@@ -606,12 +612,42 @@ function duckTemporarily(durationMs: number, targetLevel = 0.25) {
   musicDuckGain.gain.exponentialRampToValueAtTime(targetLevel, now + 0.08);
   if (duckTimeoutId !== null) window.clearTimeout(duckTimeoutId);
   duckTimeoutId = window.setTimeout(() => {
+    duckTimeoutId = null;
     if (!ctx || !musicDuckGain) return;
     const t = ctx.currentTime;
     musicDuckGain.gain.cancelScheduledValues(t);
     musicDuckGain.gain.setValueAtTime(Math.max(0.0001, musicDuckGain.gain.value), t);
     musicDuckGain.gain.exponentialRampToValueAtTime(1.0, t + 0.42);
   }, durationMs);
+}
+
+function duckModalTemporarily(durationMs: number, targetLevel = 0.16) {
+  if (!ctx || !modalTempDuckGain) return;
+  const now = ctx.currentTime;
+  modalTempDuckGain.gain.cancelScheduledValues(now);
+  modalTempDuckGain.gain.setValueAtTime(Math.max(0.0001, modalTempDuckGain.gain.value), now);
+  modalTempDuckGain.gain.exponentialRampToValueAtTime(targetLevel, now + 0.05);
+  if (modalTempDuckTimeoutId !== null) window.clearTimeout(modalTempDuckTimeoutId);
+  modalTempDuckTimeoutId = window.setTimeout(() => {
+    modalTempDuckTimeoutId = null;
+    if (!ctx || !modalTempDuckGain) return;
+    const t = ctx.currentTime;
+    modalTempDuckGain.gain.cancelScheduledValues(t);
+    modalTempDuckGain.gain.setValueAtTime(Math.max(0.0001, modalTempDuckGain.gain.value), t);
+    modalTempDuckGain.gain.exponentialRampToValueAtTime(1.0, t + 0.36);
+  }, durationMs);
+}
+
+function restoreModalTempDuckImmediate() {
+  if (modalTempDuckTimeoutId !== null) {
+    window.clearTimeout(modalTempDuckTimeoutId);
+    modalTempDuckTimeoutId = null;
+  }
+  if (!ctx || !modalTempDuckGain) return;
+  const t = ctx.currentTime;
+  modalTempDuckGain.gain.cancelScheduledValues(t);
+  modalTempDuckGain.gain.setValueAtTime(Math.max(0.0001, modalTempDuckGain.gain.value), t);
+  modalTempDuckGain.gain.exponentialRampToValueAtTime(1.0, t + 0.12);
 }
 
 /** Warm felt-piano / soft Rhodes key */
@@ -2050,13 +2086,17 @@ export function playFinalMissionOpen() {
 
 let activeUnlockFanfareNodes: AudioScheduledSourceNode[] = [];
 let activeUnlockFanfareBus: GainNode | null = null;
+let activeUnlockFanfareFilter: BiquadFilterNode | null = null;
 
 /** Immediately cuts any in-progress Final Mission unlock fanfare so fast modal close leaks zero audio. */
 export function stopFinalMissionUnlockFanfare() {
   const prevNodes = activeUnlockFanfareNodes;
   const prevBus = activeUnlockFanfareBus;
+  const prevFilter = activeUnlockFanfareFilter;
   activeUnlockFanfareNodes = [];
   activeUnlockFanfareBus = null;
+  activeUnlockFanfareFilter = null;
+  restoreModalTempDuckImmediate();
 
   if (prevBus && ctx) {
     try {
@@ -2076,10 +2116,11 @@ export function stopFinalMissionUnlockFanfare() {
       // Ignore already-stopped nodes
     }
   }
-  if (prevBus) {
+  if (prevBus || prevFilter) {
     window.setTimeout(() => {
       try {
-        prevBus.disconnect();
+        prevBus?.disconnect();
+        prevFilter?.disconnect();
       } catch {
         // Ignore disconnect errors
       }
@@ -2087,18 +2128,34 @@ export function stopFinalMissionUnlockFanfare() {
   }
 }
 
-/** Short, exciting E-major "mission unlocked" fanfare (~0.68s) played ONLY on first entry to FinalMissionModal. */
+/**
+ * Distinct, joyful E-major "mission unlocked" fanfare (~0.76s) played ONLY on 1st entry (Variant A)
+ * to FinalMissionModal. Routed through a brighter 4200Hz filter (bypassing the muted 1950Hz SFX bus)
+ * and temporarily ducks background/modal music so phone speakers render it crisp and unmistakable.
+ */
 export function playFinalMissionUnlockFanfare() {
   stopFinalMissionUnlockFanfare();
   if (!sfxEnabled) return;
   if (typeof document !== 'undefined' && document.hidden) return;
   const ac = getCtx();
   if (!ac) return;
+  ensureMusicGraph(ac);
+  ensureModalGraph(ac);
+
+  duckTemporarily(860, 0.14);
+  duckModalTemporarily(820, 0.14);
+
+  const filter = ac.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(4200, ac.currentTime);
+  filter.Q.setValueAtTime(0.6, ac.currentTime);
 
   const bus = ac.createGain();
   bus.gain.setValueAtTime(1.0, ac.currentTime);
-  bus.connect(ensureSfxBus(ac));
+  bus.connect(filter);
+  filter.connect(ac.destination);
   activeUnlockFanfareBus = bus;
+  activeUnlockFanfareFilter = filter;
 
   const nodes: AudioScheduledSourceNode[] = [];
   const now = ac.currentTime;
@@ -2109,7 +2166,7 @@ export function playFinalMissionUnlockFanfare() {
     dur: number,
     vol: number,
     type: OscillatorType = 'sine',
-    attack = 0.012
+    attack = 0.01
   ) => {
     const start = now + offset;
     const osc = ac.createOscillator();
@@ -2118,7 +2175,7 @@ export function playFinalMissionUnlockFanfare() {
     osc.frequency.setValueAtTime(freq, start);
     g.gain.setValueAtTime(0.0001, start);
     g.gain.exponentialRampToValueAtTime(vol, start + attack);
-    g.gain.exponentialRampToValueAtTime(vol * 0.36, start + Math.min(0.14, dur * 0.42));
+    g.gain.exponentialRampToValueAtTime(vol * 0.42, start + Math.min(0.16, dur * 0.44));
     g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
     osc.connect(g);
     g.connect(bus);
@@ -2127,20 +2184,21 @@ export function playFinalMissionUnlockFanfare() {
     nodes.push(osc);
   };
 
-  // Warm shimmering E-major chord bed
-  addTone(NOTE_FREQ.E3, 0, 0.58, 0.036, 'sine', 0.03);
-  addTone(NOTE_FREQ.B3, 0.015, 0.56, 0.03, 'triangle', 0.03);
+  // Warm shimmering E-major brass/organ bed (distinct from C-major match victory fanfare)
+  addTone(NOTE_FREQ.E3, 0, 0.68, 0.068, 'triangle', 0.025);
+  addTone(NOTE_FREQ.B3, 0.012, 0.66, 0.056, 'triangle', 0.025);
+  addTone(NOTE_FREQ['G#3'], 0.02, 0.64, 0.048, 'sine', 0.025);
 
-  // Exciting rising sparkle fanfare (B4 -> E5 -> G#5 -> B5 + E6 crown glint)
-  addTone(NOTE_FREQ.B4, 0.0, 0.16, 0.072, 'triangle', 0.008);
-  addTone(NOTE_FREQ.B4, 0.0, 0.16, 0.054, 'sine', 0.01);
-  addTone(NOTE_FREQ.E5, 0.09, 0.18, 0.078, 'triangle', 0.008);
-  addTone(NOTE_FREQ.E5, 0.09, 0.18, 0.06, 'sine', 0.01);
-  addTone(NOTE_FREQ['G#5'], 0.18, 0.22, 0.082, 'sine', 0.008);
-  addTone(NOTE_FREQ['G#5'], 0.18, 0.18, 0.036, 'triangle', 0.008);
-  addTone(NOTE_FREQ.B5, 0.28, 0.42, 0.086, 'sine', 0.01);
-  addTone(NOTE_FREQ.B5 * 2, 0.28, 0.26, 0.018, 'sine', 0.012);
-  addTone(NOTE_FREQ.E6, 0.36, 0.46, 0.052, 'sine', 0.012);
+  // Crisp rising golden fanfare motif: B4 -> E5 -> G#5 -> B5 + sparkling E6 crown
+  addTone(NOTE_FREQ.B4, 0.0, 0.16, 0.12, 'triangle', 0.008);
+  addTone(NOTE_FREQ.B4, 0.0, 0.16, 0.09, 'sine', 0.008);
+  addTone(NOTE_FREQ.E5, 0.095, 0.19, 0.13, 'triangle', 0.008);
+  addTone(NOTE_FREQ.E5, 0.095, 0.19, 0.095, 'sine', 0.008);
+  addTone(NOTE_FREQ['G#5'], 0.195, 0.22, 0.135, 'sine', 0.008);
+  addTone(NOTE_FREQ['G#5'], 0.195, 0.19, 0.072, 'triangle', 0.008);
+  addTone(NOTE_FREQ.B5, 0.305, 0.44, 0.135, 'sine', 0.01);
+  addTone(NOTE_FREQ.B5 * 2, 0.305, 0.26, 0.036, 'sine', 0.012);
+  addTone(NOTE_FREQ.E6, 0.37, 0.4, 0.09, 'sine', 0.012);
 
   activeUnlockFanfareNodes = nodes;
 }
@@ -2213,20 +2271,21 @@ export function playGadgetPreviewPop(tileIndex = 0) {
 }
 
 /** Joyful magical sparkle / level-up chord when equipping a new gadget ("Zakładam i dalej!") */
-export function playGadgetEquipSparkle() {
+export function playGadgetEquipSparkle(opts?: { soft?: boolean }) {
   if (!sfxEnabled) return;
   if (typeof document !== 'undefined' && document.hidden) return;
   const ac = getCtx();
   if (!ac) return;
   const dest = ensureSfxBus(ac);
   const now = ac.currentTime;
-  woodNote(NOTE_FREQ.D4, 0, 0.16, 0.072);
-  woodNote(NOTE_FREQ['F#4'], 0.06, 0.18, 0.076);
-  woodNote(NOTE_FREQ.A4, 0.12, 0.22, 0.082);
-  scheduleCelestaBell(ac, dest, NOTE_FREQ.D5, now + 0.16, 0.48, 0.062, true);
-  scheduleCelestaBell(ac, dest, NOTE_FREQ['F#5'], now + 0.22, 0.54, 0.06, true);
-  scheduleCelestaBell(ac, dest, NOTE_FREQ.A5, now + 0.28, 0.64, 0.064, true);
-  scheduleCelestaBell(ac, dest, NOTE_FREQ.D6, now + 0.35, 0.78, 0.052, true);
+  const scale = opts?.soft ? 0.56 : 1.0;
+  woodNote(NOTE_FREQ.D4, 0, 0.12, 0.066 * scale);
+  woodNote(NOTE_FREQ['F#4'], 0.05, 0.14, 0.07 * scale);
+  woodNote(NOTE_FREQ.A4, 0.1, 0.16, 0.074 * scale);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.D5, now + 0.13, 0.32, 0.054 * scale, true);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ['F#5'], now + 0.17, 0.36, 0.052 * scale, true);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.A5, now + 0.21, 0.42, 0.054 * scale, true);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.D6, now + 0.26, 0.48, 0.044 * scale, true);
 }
 
 /** Longer, warm tournament champion fanfare played once on SummaryScreen entry */

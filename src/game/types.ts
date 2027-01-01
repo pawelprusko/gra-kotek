@@ -439,8 +439,7 @@ export interface TurnSnapshot {
   previousFinalRoundTriggered?: boolean;
   previousCompletedFinalPlayerIds?: string[];
   previousPendingFinalMissionPlayerId?: string | null;
-  previousFinalMissionIntroPlayedByPlayer?: Record<string, boolean>;
-  previousFinalMissionAttemptsByPlayer?: Record<string, number>;
+  previousFinalMissionFailedOnceByPlayer?: Record<string, boolean>;
 }
 
 export interface ActiveMatchState {
@@ -455,8 +454,7 @@ export interface ActiveMatchState {
   finalRoundTriggered: boolean;
   completedFinalPlayerIds: string[];
   pendingFinalMissionPlayerId?: string | null;
-  finalMissionIntroPlayedByPlayer?: Record<string, boolean>;
-  finalMissionAttemptsByPlayer?: Record<string, number>;
+  finalMissionFailedOnceByPlayer?: Record<string, boolean>;
   matchWinnerPhase?: MatchWinnerPhaseState | null;
   players: Player[];
   currentPlayerIndex: number;

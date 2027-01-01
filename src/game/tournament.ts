@@ -24,37 +24,20 @@ export function needsFinalMission(
 }
 
 /**
- * Resets Final Mission intro flag & attempt count for any player whose score dropped below TARGET_SCORE
- * (e.g. due to a negative Special Round card sr23–sr30), keeping players still at/above target untouched.
+ * Keeps `finalMissionFailedOnceByPlayer[id]` true only for players still at/above TARGET_SCORE.
+ * Drops below TARGET_SCORE (e.g. from a negative Special Round card sr23–sr30) reset the flag to false
+ * so their next entry to FinalMissionModal plays Variant A with fanfare again.
  */
-export function syncFinalMissionIntroState(
+export function syncFinalMissionFailedOnceState(
   players: readonly Player[],
   targetScore: number,
-  introPlayedByPlayer: Record<string, boolean> | undefined,
-  attemptsByPlayer: Record<string, number> | undefined
-): {
-  finalMissionIntroPlayedByPlayer: Record<string, boolean>;
-  finalMissionAttemptsByPlayer: Record<string, number>;
-} {
-  const nextIntro: Record<string, boolean> = {};
-  const nextAttempts: Record<string, number> = {};
+  failedOnceByPlayer: Record<string, boolean> | undefined
+): Record<string, boolean> {
+  const next: Record<string, boolean> = {};
   for (const p of players) {
-    if (p.score >= targetScore) {
-      nextIntro[p.id] = Boolean(introPlayedByPlayer?.[p.id]);
-      const rawAttempts = attemptsByPlayer?.[p.id];
-      nextAttempts[p.id] =
-        typeof rawAttempts === 'number' && Number.isFinite(rawAttempts) && rawAttempts > 0
-          ? Math.floor(rawAttempts)
-          : 0;
-    } else {
-      nextIntro[p.id] = false;
-      nextAttempts[p.id] = 0;
-    }
+    next[p.id] = p.score >= targetScore ? Boolean(failedOnceByPlayer?.[p.id]) : false;
   }
-  return {
-    finalMissionIntroPlayedByPlayer: nextIntro,
-    finalMissionAttemptsByPlayer: nextAttempts,
-  };
+  return next;
 }
 
 /**

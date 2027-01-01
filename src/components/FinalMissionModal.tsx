@@ -10,6 +10,7 @@ import {
   playClick,
   playFinalMissionDieSelect,
   playFinalMissionUnlockFanfare,
+  setModalMusicMode,
   stopFinalMissionUnlockFanfare,
 } from '../game/audioEngine';
 import { playVoiceClip, stopLongSpeech } from '../audio/mascotVoiceEngine';
@@ -18,8 +19,7 @@ interface FinalMissionModalProps {
   player: Player;
   equipped?: EquippedGadgets;
   targetScore: number;
-  isFirstEntry: boolean;
-  onIntroConsumed?: (playerId: string) => void;
+  hasFailedOnce: boolean;
   musicEnabled: boolean;
   onToggleMusic: () => void;
   onSuccess: (dieValue: number) => void;
@@ -41,8 +41,7 @@ export function FinalMissionModal({
   player,
   equipped,
   targetScore,
-  isFirstEntry,
-  onIntroConsumed,
+  hasFailedOnce,
   musicEnabled,
   onToggleMusic,
   onSuccess,
@@ -50,27 +49,41 @@ export function FinalMissionModal({
 }: FinalMissionModalProps) {
   void targetScore;
   const [selectedDie, setSelectedDie] = useState<number | null>(null);
-  // Capture first-entry decision at mount so persisting the flag never switches Variant A -> B mid-display
-  const [initialIsFirstEntry] = useState<boolean>(isFirstEntry);
-  const onIntroConsumedRef = useRef(onIntroConsumed);
-  onIntroConsumedRef.current = onIntroConsumed;
+  // Capture failed-once flag & guard audio playback once per concrete modal opening (turn)
+  const initialHasFailedOnceRef = useRef<boolean>(hasFailedOnce);
+  const hasStartedAudioRef = useRef(false);
+  const voiceTimerRef = useRef<number | null>(null);
+
+  const stopModalAudio = () => {
+    if (voiceTimerRef.current !== null) {
+      window.clearTimeout(voiceTimerRef.current);
+      voiceTimerRef.current = null;
+    }
+    stopFinalMissionUnlockFanfare();
+    stopLongSpeech();
+  };
 
   useEffect(() => {
-    if (initialIsFirstEntry) {
-      onIntroConsumedRef.current?.(player.id);
+    if (hasStartedAudioRef.current) return;
+    hasStartedAudioRef.current = true;
+    const isRetry = initialHasFailedOnceRef.current;
+
+    if (!isRetry) {
       playFinalMissionUnlockFanfare();
     }
-    const voiceDelayMs = initialIsFirstEntry ? 720 : 250;
-    const clipId = initialIsFirstEntry ? 'final_mission_start' : 'final_mission_retry';
-    const voiceTimer = window.setTimeout(() => {
+    const voiceDelayMs = isRetry ? 250 : 700;
+    const clipId = isRetry ? 'final_mission_retry' : 'final_mission_start';
+    voiceTimerRef.current = window.setTimeout(() => {
+      voiceTimerRef.current = null;
       playVoiceClip(clipId);
     }, voiceDelayMs);
+  }, []);
+
+  useEffect(() => {
     return () => {
-      window.clearTimeout(voiceTimer);
-      stopFinalMissionUnlockFanfare();
-      stopLongSpeech();
+      stopModalAudio();
     };
-  }, [initialIsFirstEntry, player.id]);
+  }, []);
 
   const handlePickDie = (val: number) => {
     playFinalMissionDieSelect(val);
@@ -174,6 +187,8 @@ export function FinalMissionModal({
             }
             onClick={() => {
               if (selectedDie === null) return;
+              stopModalAudio();
+              setModalMusicMode('none');
               onSuccess(selectedDie);
             }}
             className={`w-full h-[54px] rounded-2xl token-btn bg-[#6B5AA6] hover:bg-[#604F9A] border-[#54448D] border-b-[#4F4085] text-white font-display font-extrabold text-[19px] flex items-center gap-2 px-4 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
@@ -198,6 +213,8 @@ export function FinalMissionModal({
           <button
             type="button"
             onClick={() => {
+              stopModalAudio();
+              setModalMusicMode('none');
               onFail();
             }}
             className="w-full h-[44px] rounded-2xl border-2 border-[#DCD6E6] border-b-[3px] border-b-[#C5BDD4] bg-[#FAF8FC] hover:bg-[#F2EEF9] text-[#5B4D80] text-[15px] font-extrabold flex items-center justify-center gap-1.5 cursor-pointer active:translate-y-[1px] active:border-b-2 transition-colors"

@@ -439,6 +439,14 @@
     "bytes": 146000,
     "updatedAt": "2026-12-30T23:17:02.598Z"
   },
+  "gadget_equipped": {
+    "hash": "60918f009474da2bb4bf679f5861213aca5a2a3f4faebc30b589cac5bdd39763",
+    "filename": "gadget_equipped.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 165680,
+    "updatedAt": "2027-01-01T00:10:49.858Z"
+  },
   "match_tie": {
     "hash": "d9e3d77860392b07779adc790d4086388f8eaab818c241767d45640f6904c234",
     "filename": "match_tie.wav",

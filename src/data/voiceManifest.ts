@@ -853,6 +853,17 @@ const TOURNAMENT_AND_FINAL_VOICE_MANIFEST: readonly VoiceClipEntry[] = [
     ],
   },
   {
+    id: 'gadget_equipped',
+    category: 'events',
+    filename: 'gadget_equipped.wav',
+    parts: [
+      {
+        text: 'Świetny wybór! Pięknie wyglądasz!',
+        style: 'warm, joyful, admiring and playful compliment for children',
+      },
+    ],
+  },
+  {
     id: 'match_tie',
     category: 'events',
     filename: 'match_tie.wav',

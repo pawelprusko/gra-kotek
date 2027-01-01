@@ -391,22 +391,12 @@ export function parseActiveMatchRaw(raw: string | null): {
       tournamentTotalMatches
     );
 
-    const finalMissionIntroPlayedByPlayer: Record<string, boolean> = {};
-    const finalMissionAttemptsByPlayer: Record<string, number> = {};
+    const finalMissionFailedOnceByPlayer: Record<string, boolean> = {};
     for (const p of migratedPlayers) {
-      if (p.score >= targetScore) {
-        finalMissionIntroPlayedByPlayer[p.id] = Boolean(
-          parsed.finalMissionIntroPlayedByPlayer?.[p.id]
-        );
-        const rawAttempts = parsed.finalMissionAttemptsByPlayer?.[p.id];
-        finalMissionAttemptsByPlayer[p.id] =
-          typeof rawAttempts === 'number' && Number.isFinite(rawAttempts) && rawAttempts > 0
-            ? Math.floor(rawAttempts)
-            : 0;
-      } else {
-        finalMissionIntroPlayedByPlayer[p.id] = false;
-        finalMissionAttemptsByPlayer[p.id] = 0;
-      }
+      finalMissionFailedOnceByPlayer[p.id] =
+        p.score >= targetScore
+          ? Boolean(parsed.finalMissionFailedOnceByPlayer?.[p.id])
+          : false;
     }
 
     const match: ActiveMatchState = {
@@ -421,8 +411,7 @@ export function parseActiveMatchRaw(raw: string | null): {
       finalRoundTriggered: Boolean(parsed.finalRoundTriggered),
       completedFinalPlayerIds,
       pendingFinalMissionPlayerId,
-      finalMissionIntroPlayedByPlayer,
-      finalMissionAttemptsByPlayer,
+      finalMissionFailedOnceByPlayer,
       matchWinnerPhase,
       players: migratedPlayers,
       currentPlayerIndex,

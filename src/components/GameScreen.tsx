@@ -69,8 +69,7 @@ interface GameScreenProps {
   finalRoundTriggered: boolean;
   completedFinalPlayerIds: string[];
   pendingFinalMissionPlayerId?: string | null;
-  finalMissionIntroPlayedByPlayer?: Record<string, boolean>;
-  onFinalMissionIntroConsumed?: (playerId: string) => void;
+  finalMissionFailedOnceByPlayer?: Record<string, boolean>;
   finalMissionToast?: { text: string; key: number } | null;
   leaderIds: string[];
   canUndo: boolean;
@@ -416,8 +415,7 @@ export function GameScreen({
   finalRoundTriggered,
   completedFinalPlayerIds,
   pendingFinalMissionPlayerId = null,
-  finalMissionIntroPlayedByPlayer,
-  onFinalMissionIntroConsumed,
+  finalMissionFailedOnceByPlayer,
   finalMissionToast = null,
   leaderIds,
   canUndo,
@@ -2104,8 +2102,7 @@ export function GameScreen({
           player={pendingFinalPlayer}
           equipped={equippedGadgetsByPlayer[pendingFinalPlayer.id]}
           targetScore={targetScore}
-          isFirstEntry={!finalMissionIntroPlayedByPlayer?.[pendingFinalPlayer.id]}
-          onIntroConsumed={onFinalMissionIntroConsumed}
+          hasFailedOnce={Boolean(finalMissionFailedOnceByPlayer?.[pendingFinalPlayer.id])}
           musicEnabled={musicEnabled}
           onToggleMusic={onToggleMusic}
           onSuccess={onFinalMissionSuccess}

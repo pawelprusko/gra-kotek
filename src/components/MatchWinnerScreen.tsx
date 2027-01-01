@@ -23,7 +23,11 @@ import {
   playGadgetPreviewPop,
   playMatchVictoryFanfare,
 } from '../game/audioEngine';
-import { playVoiceClip, stopLongSpeech } from '../audio/mascotVoiceEngine';
+import {
+  playVoiceClip,
+  playVoiceClipWithCompletion,
+  stopLongSpeech,
+} from '../audio/mascotVoiceEngine';
 
 interface MatchWinnerScreenProps {
   players: Player[];
@@ -56,7 +60,10 @@ export function MatchWinnerScreen({
 }: MatchWinnerScreenProps) {
   const [confettiKey, setConfettiKey] = useState(0);
   const [selectedGadgetId, setSelectedGadgetId] = useState<GadgetId | null>(null);
+  const [isConfirmingGadget, setIsConfirmingGadget] = useState(false);
   const claimingRef = useRef(false);
+  const gadgetVoiceTimerRef = useRef<number | null>(null);
+  const cancelGadgetWaitRef = useRef<(() => void) | null>(null);
 
   const rewardQueue = phase.pendingRewardPlayerIds ?? [];
   const nextPickerId = rewardQueue[0] ?? null;
@@ -77,6 +84,7 @@ export function MatchWinnerScreen({
 
   useEffect(() => {
     setSelectedGadgetId(null);
+    setIsConfirmingGadget(false);
     claimingRef.current = false;
   }, [activeReward?.playerId, rewardQueue.length]);
 
@@ -102,6 +110,12 @@ export function MatchWinnerScreen({
 
   useEffect(() => {
     return () => {
+      if (gadgetVoiceTimerRef.current !== null) {
+        window.clearTimeout(gadgetVoiceTimerRef.current);
+        gadgetVoiceTimerRef.current = null;
+      }
+      cancelGadgetWaitRef.current?.();
+      cancelGadgetWaitRef.current = null;
       stopLongSpeech();
     };
   }, []);
@@ -129,11 +143,61 @@ export function MatchWinnerScreen({
       ? equippedGadgetsByPlayer[rewardPlayer.id]
       : undefined;
 
+  const stopPendingGadgetVoice = () => {
+    if (gadgetVoiceTimerRef.current !== null) {
+      window.clearTimeout(gadgetVoiceTimerRef.current);
+      gadgetVoiceTimerRef.current = null;
+    }
+    cancelGadgetWaitRef.current?.();
+    cancelGadgetWaitRef.current = null;
+    stopLongSpeech();
+  };
+
   const handleConfirmGadget = () => {
     if (!rewardPlayer || !selectedGadgetId || claimingRef.current) return;
     claimingRef.current = true;
-    playGadgetEquipSparkle();
-    onClaimReward(rewardPlayer.id, selectedGadgetId);
+    setIsConfirmingGadget(true);
+
+    const playerId = rewardPlayer.id;
+    const chosenId = selectedGadgetId;
+    const hasNextWinnerWaiting = rewardQueue.length > 1;
+
+    // Gentle sparkle leads briefly so the opening word "Świetny" stays crystal clear
+    playGadgetEquipSparkle({ soft: true });
+
+    if (gadgetVoiceTimerRef.current !== null) {
+      window.clearTimeout(gadgetVoiceTimerRef.current);
+      gadgetVoiceTimerRef.current = null;
+    }
+    cancelGadgetWaitRef.current?.();
+    cancelGadgetWaitRef.current = null;
+
+    if (hasNextWinnerWaiting) {
+      // Keep the dressed cat visible & button locked until "Świetny wybór! Pięknie wyglądasz!" finishes
+      let advanced = false;
+      const advance = () => {
+        if (advanced) return;
+        advanced = true;
+        cancelGadgetWaitRef.current = null;
+        onClaimReward(playerId, chosenId);
+      };
+      gadgetVoiceTimerRef.current = window.setTimeout(() => {
+        gadgetVoiceTimerRef.current = null;
+        cancelGadgetWaitRef.current = playVoiceClipWithCompletion(
+          'gadget_equipped',
+          advance,
+          2500
+        );
+      }, 180);
+      return;
+    }
+
+    // Last / single winner: show celebration & unlock next button immediately while compliment finishes cleanly
+    onClaimReward(playerId, chosenId);
+    gadgetVoiceTimerRef.current = window.setTimeout(() => {
+      gadgetVoiceTimerRef.current = null;
+      playVoiceClip('gadget_equipped');
+    }, 180);
   };
 
   return (
@@ -217,13 +281,15 @@ export function MatchWinnerScreen({
                     <button
                       key={gid}
                       type="button"
+                      disabled={isConfirmingGadget}
                       onClick={() => {
+                        if (isConfirmingGadget) return;
                         playGadgetPreviewPop(tileIdx);
                         setSelectedGadgetId(gid);
                       }}
                       aria-label={ariaDetails}
                       aria-pressed={isSelected}
-                      className={`rounded-2xl border-2 border-b-[4px] px-1.5 py-2.5 flex flex-col items-center justify-between gap-1.5 text-center cursor-pointer transition-all active:translate-y-[1px] min-h-[126px] ${
+                      className={`rounded-2xl border-2 border-b-[4px] px-1.5 py-2.5 flex flex-col items-center justify-between gap-1.5 text-center cursor-pointer transition-all active:translate-y-[1px] min-h-[126px] disabled:cursor-not-allowed ${
                         isSelected
                           ? 'bg-[#FFF5CC] border-[#C98A18] border-b-[#9E6E08] ring-2 ring-[#6B5AA6]'
                           : 'bg-[#FAF8FD] border-[#D6CEE8] border-b-[#BDB2D8] hover:bg-[#F2EEF9]'
@@ -243,7 +309,7 @@ export function MatchWinnerScreen({
 
               <button
                 type="button"
-                disabled={!selectedGadgetId}
+                disabled={!selectedGadgetId || isConfirmingGadget}
                 onClick={handleConfirmGadget}
                 className="w-full h-13 rounded-2xl token-btn token-primary font-display font-extrabold text-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
               >
@@ -344,6 +410,7 @@ export function MatchWinnerScreen({
               <button
                 type="button"
                 onClick={() => {
+                  stopPendingGadgetVoice();
                   playClick();
                   onFinishTournament();
                 }}
@@ -356,6 +423,7 @@ export function MatchWinnerScreen({
               <button
                 type="button"
                 onClick={() => {
+                  stopPendingGadgetVoice();
                   playClick();
                   onNextMatch();
                 }}
