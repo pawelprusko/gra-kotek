@@ -1,8 +1,12 @@
 import {
   ACCENT_ORDER,
   CAT_STYLES,
+  DEFAULT_TARGET_WINS,
+  GAME_MODES,
+  mapLegacyMatchesToTargetWins,
+  normalizeLegacyTargetWins,
   TARGET_SCORE,
-  TOURNAMENT_LENGTHS,
+  TARGET_WINS_OPTIONS,
   type AccentColorId,
   type ActiveMatchState,
   type CatStyleId,
@@ -14,7 +18,7 @@ import {
   type MealId,
   type PlayerProfile,
   type SavedSquad,
-  type TournamentLength,
+  type TargetWins,
 } from './types';
 import { sanitizeEquippedGadgets, sanitizeOwnedGadgets } from './avatarGadgets';
 
@@ -87,7 +91,7 @@ export interface PersistentAllDecks extends PersistentEventDecks {
 }
 
 const VALID_COLOR_SET = new Set<string>(ACCENT_ORDER);
-const VALID_TOURNAMENT_LENGTHS = new Set<number>(TOURNAMENT_LENGTHS);
+const VALID_TARGET_WINS = new Set<number>(TARGET_WINS_OPTIONS);
 const VALID_MODE_IDS = new Set<string>(['express', 'quick', 'classic', 'long']);
 
 const CAT_MAP: Record<string, CatStyleId> = {
@@ -157,6 +161,7 @@ export interface AudioPrefs {
 export interface LastSquadData {
   players: PlayerProfile[];
   modeId: GameModeId;
+  targetWins?: TargetWins;
   lastStartingPlayerIndex?: number;
 }
 
@@ -185,14 +190,19 @@ export function saveAudioPrefs(prefs: AudioPrefs) {
   }
 }
 
-function isTournamentLength(value: unknown): value is TournamentLength {
-  return typeof value === 'number' && VALID_TOURNAMENT_LENGTHS.has(value);
+function isTargetWins(value: unknown): value is TargetWins {
+  return typeof value === 'number' && VALID_TARGET_WINS.has(value);
+}
+
+function targetWinsToModeId(targetWins: TargetWins): GameModeId {
+  return GAME_MODES.find((m) => m.targetWins === targetWins)?.id ?? 'quick';
 }
 
 function sanitizeMatchWinnerPhase(
   raw: unknown,
   validPlayerIds: Set<string>,
-  tournamentTotalMatches: TournamentLength
+  winsByPlayer: Record<string, number>,
+  targetWins: TargetWins
 ): MatchWinnerPhaseState | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Partial<MatchWinnerPhaseState>;
@@ -247,7 +257,7 @@ function sanitizeMatchWinnerPhase(
 
   const matchNumber =
     typeof obj.matchNumber === 'number' && Number.isInteger(obj.matchNumber) && obj.matchNumber >= 1
-      ? Math.min(tournamentTotalMatches, obj.matchNumber)
+      ? obj.matchNumber
       : 1;
 
   const derivedRewardIndex =
@@ -264,6 +274,10 @@ function sanitizeMatchWinnerPhase(
       ? Math.min(rewards.length, obj.currentRewardIndex)
       : rewards.length;
 
+  const anyReachedTarget = Array.from(validPlayerIds).some(
+    (id) => (winsByPlayer[id] ?? 0) >= targetWins
+  );
+
   return {
     matchNumber,
     winnerIds,
@@ -272,7 +286,7 @@ function sanitizeMatchWinnerPhase(
     currentRewardIndex,
     pendingRewardPlayerIds,
     matchWinsAwarded: obj.matchWinsAwarded !== false,
-    isTournamentFinal: Boolean(obj.isTournamentFinal),
+    isTournamentFinal: Boolean(obj.isTournamentFinal) || anyReachedTarget,
   };
 }
 
@@ -287,7 +301,11 @@ export function parseActiveMatchRaw(raw: string | null): {
 } {
   if (!raw) return { match: null, shouldClearLegacy: false };
   try {
-    const parsed = JSON.parse(raw) as Partial<ActiveMatchState> & { totalRounds?: number };
+    const parsed = JSON.parse(raw) as Partial<ActiveMatchState> & {
+      totalRounds?: number;
+      tournamentTotalMatches?: number;
+      totalMatches?: number;
+    };
     if (
       !parsed ||
       typeof parsed !== 'object' ||
@@ -299,8 +317,17 @@ export function parseActiveMatchRaw(raw: string | null): {
       return { match: null, shouldClearLegacy: true };
     }
 
-    // Legacy fixed-round save detection (no tournamentTotalMatches / targetScore)
-    if (!isTournamentLength(parsed.tournamentTotalMatches) || typeof parsed.tournamentCurrentMatch !== 'number') {
+    // Reject only truly legacy fixed-round saves (missing tournamentCurrentMatch and all cup/match targets)
+    const legacyTotalMatches =
+      typeof parsed.tournamentTotalMatches === 'number'
+        ? parsed.tournamentTotalMatches
+        : typeof parsed.totalMatches === 'number'
+        ? parsed.totalMatches
+        : undefined;
+    if (
+      typeof parsed.tournamentCurrentMatch !== 'number' ||
+      (!isTargetWins(parsed.targetWins) && typeof legacyTotalMatches !== 'number')
+    ) {
       return { match: null, shouldClearLegacy: true };
     }
 
@@ -376,11 +403,10 @@ export function parseActiveMatchRaw(raw: string | null): {
       };
     };
 
-    const tournamentTotalMatches = parsed.tournamentTotalMatches;
-    const tournamentCurrentMatch = Math.max(
-      1,
-      Math.min(tournamentTotalMatches, Math.floor(parsed.tournamentCurrentMatch))
-    );
+    const targetWins: TargetWins = isTargetWins(parsed.targetWins)
+      ? parsed.targetWins
+      : mapLegacyMatchesToTargetWins(legacyTotalMatches);
+    const tournamentCurrentMatch = Math.max(1, Math.floor(parsed.tournamentCurrentMatch));
 
     const tournamentWinsByPlayer: Record<string, number> = {};
     const ownedGadgetsByPlayer: Record<string, GadgetId[]> = {};
@@ -430,7 +456,8 @@ export function parseActiveMatchRaw(raw: string | null): {
     const matchWinnerPhase = sanitizeMatchWinnerPhase(
       parsed.matchWinnerPhase,
       validPlayerIds,
-      tournamentTotalMatches
+      tournamentWinsByPlayer,
+      targetWins
     );
 
     const finalMissionFailedOnceByPlayer: Record<string, boolean> = {};
@@ -477,7 +504,7 @@ export function parseActiveMatchRaw(raw: string | null): {
       modeId,
       targetScore,
       lastTargetScore: TARGET_SCORE,
-      tournamentTotalMatches,
+      targetWins,
       tournamentCurrentMatch,
       tournamentWinsByPlayer,
       ownedGadgetsByPlayer,
@@ -563,16 +590,35 @@ export function loadLastSquad(): LastSquadData | null {
   try {
     const raw = window.localStorage.getItem(KEYS.lastSquad);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as LastSquadData;
+    const parsed = JSON.parse(raw) as Partial<LastSquadData> & {
+      lastMode?: unknown;
+      totalMatches?: unknown;
+    };
     if (Array.isArray(parsed.players) && parsed.players.length >= 1 && parsed.players.length <= 8) {
       const normalizedPlayers = normalizeProfiles(parsed.players);
-      const modeId: GameModeId =
-        typeof parsed.modeId === 'string' && VALID_MODE_IDS.has(parsed.modeId)
-          ? (parsed.modeId as GameModeId)
-          : 'quick';
+      const rawMode = parsed.modeId ?? parsed.lastMode;
+      let modeId: GameModeId = 'quick';
+      let targetWins: TargetWins = DEFAULT_TARGET_WINS;
+      if (typeof parsed.targetWins === 'number') {
+        targetWins = normalizeLegacyTargetWins(parsed.targetWins);
+        modeId = targetWinsToModeId(targetWins);
+      } else if (typeof rawMode === 'string' && VALID_MODE_IDS.has(rawMode)) {
+        modeId = rawMode as GameModeId;
+        targetWins = GAME_MODES.find((m) => m.id === modeId)?.targetWins ?? DEFAULT_TARGET_WINS;
+      } else if (
+        typeof rawMode === 'number' ||
+        (typeof rawMode === 'string' && /^\d+$/.test(rawMode.trim()))
+      ) {
+        targetWins = mapLegacyMatchesToTargetWins(Number(rawMode));
+        modeId = targetWinsToModeId(targetWins);
+      } else if (typeof parsed.totalMatches === 'number') {
+        targetWins = mapLegacyMatchesToTargetWins(parsed.totalMatches);
+        modeId = targetWinsToModeId(targetWins);
+      }
       return {
         players: normalizedPlayers,
         modeId,
+        targetWins,
       };
     }
   } catch {

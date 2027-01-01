@@ -41,7 +41,7 @@ import {
   type MatchThemeId,
   type Player,
   type SurpriseStory,
-  type TournamentLength,
+  type TargetWins,
 } from '../game/types';
 import {
   playChallengeAppear,
@@ -73,7 +73,7 @@ interface GameScreenProps {
   round: number;
   targetScore: number;
   tournamentCurrentMatch: number;
-  tournamentTotalMatches: TournamentLength;
+  targetWins: TargetWins;
   tournamentWinsByPlayer: Record<string, number>;
   equippedGadgetsByPlayer: Record<string, EquippedGadgets>;
   finalRoundTriggered: boolean;
@@ -422,7 +422,7 @@ export function GameScreen({
   round,
   targetScore,
   tournamentCurrentMatch,
-  tournamentTotalMatches,
+  targetWins,
   tournamentWinsByPlayer,
   equippedGadgetsByPlayer,
   finalRoundTriggered,
@@ -1320,12 +1320,12 @@ export function GameScreen({
       )}
 
       <div className="relative z-[2] app-shell flex-1 min-h-0 safe-pt pb-[8px] flex flex-col gap-1">
-        {/* Clean Top HUD Bar: Partia X/Y · Cel: TARGET_SCORE pkt · Runda N + compact Match Theme pill | Cofnij | ? | Pauza */}
+        {/* Clean Top HUD Bar: Partia X · Cel: TARGET_SCORE pkt · Runda N | Cofnij | ? | Pauza */}
         <header className="shrink-0 flex justify-between items-start gap-2 min-h-[46px]">
           <div className="flex flex-col items-start justify-center gap-0.5 min-w-0 rounded-xl bg-[#FCFBF8]/92 backdrop-blur-[2px] border border-[#E6E0D6]/80 px-2 py-0.5 shadow-[0_2px_6px_-4px_rgba(38,48,56,0.2)]">
             <div className="flex items-baseline gap-2 min-w-0 flex-wrap">
               <span className="font-display font-extrabold text-[19px] sm:text-[21px] text-[#263038] tabular-nums leading-none whitespace-nowrap">
-                Partia {tournamentCurrentMatch}/{tournamentTotalMatches}
+                Partia {tournamentCurrentMatch}
               </span>
               <span className="px-1.5 py-0.5 rounded-md bg-[#F2EEF9] border border-[#B9ACD9] text-[12px] font-extrabold text-[#453870] tabular-nums leading-none whitespace-nowrap">
                 Cel: {targetScore} pkt
@@ -1513,9 +1513,15 @@ export function GameScreen({
                           {player.name}
                         </p>
                         {cups > 0 && (
-                          <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold text-[#6E4500] tabular-nums shrink-0">
+                          <span
+                            className={`inline-flex items-center gap-0.5 text-[10px] font-extrabold text-[#6E4500] tabular-nums shrink-0 leading-none ${
+                              targetWins >= 2 && cups === targetWins - 1
+                                ? 'px-1 py-[2px] rounded-full bg-[#FFF4C9] border border-[#D99B26]'
+                                : ''
+                            }`}
+                          >
                             <TrophyIcon className="w-3 h-3" />
-                            {cups}
+                            {cups}/{targetWins}
                           </span>
                         )}
                       </div>
@@ -1663,9 +1669,15 @@ export function GameScreen({
                           </p>
                           <div className={`flex items-center gap-1 leading-none mt-0.5 ${isThree ? 'justify-center' : ''}`}>
                             {cups > 0 && (
-                              <span className="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-[#6E4500] tabular-nums">
+                              <span
+                                className={`inline-flex items-center gap-0.5 text-[11px] font-extrabold text-[#6E4500] tabular-nums leading-none ${
+                                  targetWins >= 2 && cups === targetWins - 1
+                                    ? 'px-1.5 py-[2px] rounded-full bg-[#FFF4C9] border border-[#D99B26]'
+                                    : ''
+                                }`}
+                              >
                                 <TrophyIcon className="w-3.5 h-3.5" />
-                                {cups}
+                                {cups}/{targetWins}
                               </span>
                             )}
                             {isCurrent && (
@@ -2248,7 +2260,10 @@ export function GameScreen({
         <MatchThemeOverlay
           themeId={matchTheme.id}
           tournamentCurrentMatch={tournamentCurrentMatch}
-          tournamentTotalMatches={tournamentTotalMatches}
+          isMatchPoint={
+            targetWins >= 2 &&
+            players.some((p) => (tournamentWinsByPlayer[p.id] ?? 0) === targetWins - 1)
+          }
           voiceEnabled={voiceEnabled}
           sfxEnabled={sfxEnabled}
           musicEnabled={musicEnabled}

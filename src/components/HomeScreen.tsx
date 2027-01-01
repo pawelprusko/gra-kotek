@@ -3,7 +3,7 @@ import { CatAvatar } from './CatAvatar';
 import { BrandMascotCluster } from './BrandMascotCluster';
 import { PWAInstallButton } from './PWAInstallButton';
 import {
-  formatMatchesPl,
+  formatCupsPl,
   formatPlayersPl,
   GAME_MODES,
   type ActiveMatchState,
@@ -36,7 +36,7 @@ export function HomeScreen({
   const lastModeMeta = lastSquad
     ? GAME_MODES.find((m) => m.id === lastSquad.modeId) ?? GAME_MODES[1]
     : null;
-  const lastModeLabel = lastModeMeta ? formatMatchesPl(lastModeMeta.matches) : '';
+  const lastModeLabel = lastModeMeta ? formatCupsPl(lastModeMeta.targetWins) : '';
 
   // Strictly ONE primary button on HomeScreen: Resume > Quick Start > New Game
   const hasActiveMatch = Boolean(activeMatch);
@@ -115,10 +115,10 @@ export function HomeScreen({
               <RotateCcw className="w-5 h-5 shrink-0" />
               <span>
                 {activeMatch.matchWinnerPhase
-                  ? `Wznów turniej (Po partii ${activeMatch.tournamentCurrentMatch}/${activeMatch.tournamentTotalMatches})`
+                  ? `Wznów turniej (Po partii ${activeMatch.tournamentCurrentMatch})`
                   : activeMatch.phase === 'feeding'
-                  ? `Wznów karmienie (Partia ${activeMatch.tournamentCurrentMatch}/${activeMatch.tournamentTotalMatches})`
-                  : `Wznów turniej (Partia ${activeMatch.tournamentCurrentMatch}/${activeMatch.tournamentTotalMatches} · R${activeMatch.round})`}
+                  ? `Wznów karmienie (Partia ${activeMatch.tournamentCurrentMatch})`
+                  : `Wznów turniej (Partia ${activeMatch.tournamentCurrentMatch} · R${activeMatch.round})`}
               </span>
             </button>
           )}

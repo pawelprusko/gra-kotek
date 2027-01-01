@@ -19,7 +19,7 @@ import {
   ACCENT_ORDER,
   ACCENT_PALETTES,
   CAT_STYLES,
-  formatMatchesPl,
+  formatCupsPl,
   formatPlayersPl,
   GAME_MODES,
   MAX_NAME_LENGTH,
@@ -30,6 +30,7 @@ import {
   type PlayerProfile,
   type SavedSquad,
 } from '../game/types';
+import { TrophyIcon } from '../game/avatarGadgets';
 import { playCatSelect, playClick } from '../game/audioEngine';
 import {
   playRandomWizardNext,
@@ -724,7 +725,7 @@ export function WizardScreen({
 
               {playerCount >= 5 && (
                 <p className="text-sm font-bold text-[#453870] bg-[#F2EEF9] border border-[#D2C9E8] rounded-xl px-3 py-2 leading-snug animate-pop-in">
-                  Dużo osób! Polecamy 3 lub 5 partii.
+                  Dużo osób! Polecamy 2 lub 3 puchary.
                 </p>
               )}
             </section>
@@ -859,7 +860,7 @@ export function WizardScreen({
               }}
               className="shrink-0 w-full h-14 rounded-2xl token-btn token-primary font-display font-extrabold text-xl flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>Dalej: Ile partii?</span>
+              <span>Dalej: Do ilu pucharów?</span>
               <ArrowRight className="w-5 h-5" />
             </button>
           </main>
@@ -937,7 +938,7 @@ export function WizardScreen({
 
             <div className="shrink-0 text-center pt-1">
               <h1 className="font-display font-extrabold text-[28px] text-[#263038] leading-tight">
-                {isQuickModeOnly ? 'Wybierz długość turnieju' : 'Ile partii?'}
+                Do ilu pucharów gramy?
               </h1>
               <p className="text-sm font-bold text-[#453870] mt-0.5 leading-tight">
                 Wyścig do {TARGET_SCORE} pkt + Misja Finałowa
@@ -951,29 +952,38 @@ export function WizardScreen({
                   <button
                     key={m.id}
                     type="button"
+                    aria-pressed={isSelected}
                     onClick={() => {
                       playClick();
                       setModeId(m.id);
                     }}
-                    className={`rounded-3xl token-btn p-4 flex flex-col items-center justify-center gap-2 text-center cursor-pointer h-full min-h-[140px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B5AA6] ${
+                    className={`rounded-3xl token-btn p-3.5 flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer h-full min-h-[140px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B5AA6] ${
                       isSelected
                         ? 'bg-[#EAE4F8] border-[#6B5AA6] border-b-[#4F4085] shadow-[0_8px_18px_-10px_rgba(107,90,166,0.45)]'
                         : 'bg-white border-[#D6CEE8] border-b-[#BDB2D8] hover:bg-[#FAF8FD]'
                     }`}
                   >
+                    <div
+                      className="flex items-center justify-center gap-0.5 min-h-[20px]"
+                      aria-hidden="true"
+                    >
+                      {Array.from({ length: m.targetWins }).map((_, idx) => (
+                        <TrophyIcon key={idx} className="w-4 h-4 shrink-0" />
+                      ))}
+                    </div>
                     <p
-                      className={`font-display font-extrabold text-[26px] leading-none ${
+                      className={`font-display font-extrabold text-[24px] sm:text-[26px] leading-none whitespace-nowrap ${
                         isSelected ? 'text-[#453870]' : 'text-[#263038]'
                       }`}
                     >
-                      {formatMatchesPl(m.matches)}
+                      {formatCupsPl(m.targetWins)}
                     </p>
-                    <p className="text-base font-extrabold text-[#3D4A54] leading-none">
+                    <p className="text-[15px] font-extrabold text-[#3D4A54] leading-none">
                       {m.label}
                     </p>
-                    <p className="text-sm font-bold text-[#52606A] flex items-center gap-1 tabular-nums leading-none">
-                      <Clock className="w-4 h-4" />
-                      ~{m.estMinutes} min
+                    <p className="text-[13px] font-bold text-[#52606A] flex items-center gap-1 tabular-nums leading-none whitespace-nowrap">
+                      <Clock className="w-3.5 h-3.5 shrink-0" />
+                      <span>{m.estLabel}</span>
                     </p>
                   </button>
                 );

@@ -8,7 +8,7 @@ import {
   type GadgetId,
   type MatchWinnerPhaseState,
   type Player,
-  type TournamentLength,
+  type TargetWins,
 } from '../game/types';
 import {
   equipGadget,
@@ -32,7 +32,7 @@ import {
 interface MatchWinnerScreenProps {
   players: Player[];
   phase: MatchWinnerPhaseState;
-  tournamentTotalMatches: TournamentLength;
+  targetWins: TargetWins;
   tournamentWinsByPlayer: Record<string, number>;
   equippedGadgetsByPlayer: Record<string, EquippedGadgets>;
   isRevealed?: boolean;
@@ -50,7 +50,7 @@ function joinNames(players: Player[]): string {
 export function MatchWinnerScreen({
   players,
   phase,
-  tournamentTotalMatches,
+  targetWins,
   tournamentWinsByPlayer,
   equippedGadgetsByPlayer,
   isRevealed = true,
@@ -225,7 +225,7 @@ export function MatchWinnerScreen({
         {/* Top match header */}
         <header className="shrink-0 text-center">
           <p className="text-sm font-extrabold text-[#453870] tabular-nums">
-            Partia {phase.matchNumber} / {tournamentTotalMatches} zakończona
+            Partia {phase.matchNumber} zakończona
           </p>
           <h1 className="font-display font-extrabold text-[26px] sm:text-[28px] text-[#263038] leading-tight mt-0.5">
             {winnerPlayers.length > 1
@@ -409,7 +409,7 @@ export function MatchWinnerScreen({
                       </div>
                       <span className="inline-flex items-center gap-1 text-sm font-extrabold text-[#6E4500] tabular-nums shrink-0">
                         <TrophyIcon className="w-4 h-4" />
-                        {wins}/{tournamentTotalMatches}
+                        {wins}/{targetWins}
                       </span>
                     </div>
                   );
@@ -433,7 +433,11 @@ export function MatchWinnerScreen({
                 className="w-full h-14 rounded-2xl token-btn token-primary font-display font-extrabold text-lg flex items-center justify-center gap-2 cursor-pointer"
               >
                 <TrophyIcon className="w-5 h-5" />
-                <span>Zobacz zwycięzcę turnieju!</span>
+                <span>
+                  {players.filter((p) => (tournamentWinsByPlayer[p.id] ?? 0) >= targetWins).length >= 2
+                    ? 'Zobacz zwycięzców turnieju!'
+                    : 'Zobacz zwycięzcę turnieju!'}
+                </span>
               </button>
             ) : (
               <button
@@ -445,9 +449,7 @@ export function MatchWinnerScreen({
                 }}
                 className="w-full h-14 rounded-2xl token-btn token-primary font-display font-extrabold text-lg flex items-center justify-center gap-2 cursor-pointer"
               >
-                <span>
-                  Następna partia ({phase.matchNumber + 1}/{tournamentTotalMatches})
-                </span>
+                <span>Następna partia ({phase.matchNumber + 1})</span>
                 <ArrowRight className="w-5 h-5" />
               </button>
             )}

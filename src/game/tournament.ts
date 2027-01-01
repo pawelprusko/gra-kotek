@@ -3,6 +3,7 @@ import {
   type MatchWinnerPhaseState,
   type MatchWinnerRewardEntry,
   type Player,
+  type TargetWins,
 } from './types';
 import { pickRewardChoices } from './avatarGadgets';
 
@@ -54,6 +55,17 @@ export function resolveMatchWinnerIds(
 }
 
 /**
+ * True when at least one player has reached or exceeded the tournament cup target (`targetWins`).
+ */
+export function hasTournamentWinner(
+  players: readonly Player[],
+  winsByPlayer: Record<string, number>,
+  targetWins: TargetWins
+): boolean {
+  return players.some((p) => (winsByPlayer[p.id] ?? 0) >= targetWins);
+}
+
+/**
  * Builds the persisted post-match winner/reward state and awards +1 tournament cup to each winner.
  */
 export function buildMatchWinnerUpdate(match: ActiveMatchState): {
@@ -101,7 +113,7 @@ export function buildMatchWinnerUpdate(match: ActiveMatchState): {
     currentRewardIndex: 0,
     pendingRewardPlayerIds,
     matchWinsAwarded: true,
-    isTournamentFinal: match.tournamentCurrentMatch >= match.tournamentTotalMatches,
+    isTournamentFinal: hasTournamentWinner(match.players, nextWinsByPlayer, match.targetWins),
   };
 
   return { nextWinsByPlayer, phase };

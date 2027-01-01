@@ -1,14 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { Play } from 'lucide-react';
 import { MATCH_THEME_BY_ID, MatchThemeEmblem } from '../game/matchThemes';
-import type { MatchThemeId, TournamentLength } from '../game/types';
+import type { MatchThemeId } from '../game/types';
 import { playClick, playMatchThemeIntro } from '../game/audioEngine';
 import { playVoiceClipWithCompletion, stopLongSpeech } from '../audio/mascotVoiceEngine';
 
 interface MatchThemeOverlayProps {
   themeId: MatchThemeId;
   tournamentCurrentMatch: number;
-  tournamentTotalMatches: TournamentLength;
+  isMatchPoint?: boolean;
   voiceEnabled: boolean;
   sfxEnabled: boolean;
   musicEnabled: boolean;
@@ -18,7 +18,7 @@ interface MatchThemeOverlayProps {
 export function MatchThemeOverlay({
   themeId,
   tournamentCurrentMatch,
-  tournamentTotalMatches,
+  isMatchPoint = false,
   voiceEnabled,
   sfxEnabled,
   musicEnabled,
@@ -104,16 +104,23 @@ export function MatchThemeOverlay({
         }}
         className="w-full max-w-[328px] rounded-[28px] border-[3px] border-b-[6px] px-5 py-6 flex flex-col items-center text-center gap-3 shadow-[0_22px_48px_-14px_rgba(24,20,38,0.42)] animate-mt-overlay-in"
       >
-        <span
-          style={{
-            backgroundColor: theme.badgeBg,
-            borderColor: theme.badgeBorder,
-            color: theme.badgeText,
-          }}
-          className="px-3 py-1 rounded-full border text-[12px] font-extrabold uppercase tracking-wider leading-none tabular-nums"
-        >
-          Partia {tournamentCurrentMatch}/{tournamentTotalMatches}
-        </span>
+        <div className="flex flex-col items-center gap-1.5">
+          <span
+            style={{
+              backgroundColor: theme.badgeBg,
+              borderColor: theme.badgeBorder,
+              color: theme.badgeText,
+            }}
+            className="px-3 py-1 rounded-full border text-[12px] font-extrabold uppercase tracking-wider leading-none tabular-nums"
+          >
+            Partia {tournamentCurrentMatch}
+          </span>
+          {isMatchPoint && (
+            <span className="px-2.5 py-0.5 rounded-full bg-[#FFF4C9] border border-[#D99B26] text-[#6E4500] text-[11px] font-extrabold leading-none">
+              Partia o puchar!
+            </span>
+          )}
+        </div>
 
         <div className="relative flex items-center justify-center my-0.5">
           <MatchThemeEmblem

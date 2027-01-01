@@ -72,9 +72,11 @@ export type AudioMood = 'menu' | 'game' | 'summary';
 
 export const TARGET_SCORE = 10;
 
-export type TournamentLength = 3 | 5 | 7 | 9;
+export type TargetWins = 1 | 2 | 3 | 4;
 
-export const TOURNAMENT_LENGTHS: readonly TournamentLength[] = [3, 5, 7, 9];
+export const TARGET_WINS_OPTIONS: readonly TargetWins[] = [1, 2, 3, 4];
+
+export const DEFAULT_TARGET_WINS: TargetWins = 2;
 
 export type GadgetSlot = 'backdrop' | 'frame' | 'wings' | 'companion' | 'emblem';
 
@@ -284,15 +286,15 @@ export const CAT_STYLES: CatStyleMeta[] = [
 export interface GameModeMeta {
   id: GameModeId;
   label: string;
-  matches: TournamentLength;
-  estMinutes: number;
+  targetWins: TargetWins;
+  estLabel: string;
 }
 
 export const GAME_MODES: GameModeMeta[] = [
-  { id: 'express', label: 'Krótki', matches: 3, estMinutes: 12 },
-  { id: 'quick', label: 'Klasyczny', matches: 5, estMinutes: 20 },
-  { id: 'classic', label: 'Długi', matches: 7, estMinutes: 28 },
-  { id: 'long', label: 'Maraton', matches: 9, estMinutes: 36 },
+  { id: 'express', label: 'Szybki', targetWins: 1, estLabel: '~4 min' },
+  { id: 'quick', label: 'Krótki', targetWins: 2, estLabel: '~10–12 min' },
+  { id: 'classic', label: 'Klasyczny', targetWins: 3, estLabel: '~16–20 min' },
+  { id: 'long', label: 'Długi', targetWins: 4, estLabel: '~24–30 min' },
 ];
 
 export const COMBO_META: Record<
@@ -490,7 +492,7 @@ export interface ActiveMatchState {
   modeId: GameModeId;
   targetScore: number;
   lastTargetScore: number;
-  tournamentTotalMatches: TournamentLength;
+  targetWins: TargetWins;
   tournamentCurrentMatch: number;
   tournamentWinsByPlayer: Record<string, number>;
   ownedGadgetsByPlayer: Record<string, GadgetId[]>;
@@ -575,6 +577,33 @@ export function formatMatchesPl(matches: number): string {
     return `${matches} partie`;
   }
   return `${matches} partii`;
+}
+
+export function formatCupsPl(cups: number): string {
+  if (cups === 1) return '1 puchar';
+  const mod10 = cups % 10;
+  const mod100 = cups % 100;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+    return `${cups} puchary`;
+  }
+  return `${cups} pucharów`;
+}
+
+export function formatTournamentTargetPl(targetWins: TargetWins): string {
+  if (targetWins === 1) return 'Pojedyncza partia';
+  return `Turniej do ${targetWins} pucharów`;
+}
+
+export function mapLegacyMatchesToTargetWins(raw: unknown): TargetWins {
+  if (raw === 3) return 2;
+  if (raw === 5) return 3;
+  if (raw === 7 || raw === 9) return 4;
+  return DEFAULT_TARGET_WINS;
+}
+
+export function normalizeLegacyTargetWins(raw: unknown): TargetWins {
+  if (raw === 1 || raw === 2 || raw === 3 || raw === 4) return raw;
+  return mapLegacyMatchesToTargetWins(raw);
 }
 
 export function formatRoundsPl(rounds: number): string {

@@ -7,7 +7,6 @@ import {
   type EquippedGadgets,
   type MealId,
   type Player,
-  type TournamentLength,
 } from '../game/types';
 import { playClick, playMealEatSound } from '../game/audioEngine';
 import {
@@ -24,7 +23,6 @@ interface FeedingScreenProps {
   mealPairIds: [MealId, MealId];
   equippedGadgetsByPlayer: Record<string, EquippedGadgets>;
   tournamentCurrentMatch: number;
-  tournamentTotalMatches: TournamentLength;
   isSoundMuted: boolean;
   voiceEnabled?: boolean;
   isRevealed?: boolean;
@@ -57,7 +55,6 @@ export function FeedingScreen({
   mealPairIds,
   equippedGadgetsByPlayer,
   tournamentCurrentMatch,
-  tournamentTotalMatches,
   isSoundMuted,
   voiceEnabled = true,
   isRevealed = true,

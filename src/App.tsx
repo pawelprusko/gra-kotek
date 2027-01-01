@@ -28,7 +28,7 @@ import {
   type PlayerProfile,
   type SavedSquad,
   type SurpriseStory,
-  type TournamentLength,
+  type TargetWins,
   type TurnSnapshot,
 } from './game/types';
 import {
@@ -128,7 +128,8 @@ export default function App() {
   const [summaryData, setSummaryData] = useState<{
     players: Player[];
     modeId: GameModeId;
-    tournamentTotalMatches: TournamentLength;
+    targetWins: TargetWins;
+    matchesPlayed: number;
     tournamentWinsByPlayer: Record<string, number>;
     ownedGadgetsByPlayer: Record<string, GadgetId[]>;
     equippedGadgetsByPlayer: Record<string, EquippedGadgets>;
@@ -378,7 +379,8 @@ export default function App() {
       setSummaryData({
         players: latestMatch.players,
         modeId: latestMatch.modeId,
-        tournamentTotalMatches: latestMatch.tournamentTotalMatches,
+        targetWins: latestMatch.targetWins,
+        matchesPlayed: latestMatch.tournamentCurrentMatch,
         tournamentWinsByPlayer: latestMatch.tournamentWinsByPlayer,
         ownedGadgetsByPlayer: latestMatch.ownedGadgetsByPlayer,
         equippedGadgetsByPlayer: latestMatch.equippedGadgetsByPlayer,
@@ -644,7 +646,7 @@ export default function App() {
       modeId: modeMeta.id,
       targetScore: TARGET_SCORE,
       lastTargetScore: TARGET_SCORE,
-      tournamentTotalMatches: modeMeta.matches,
+      targetWins: modeMeta.targetWins,
       tournamentCurrentMatch: 1,
       tournamentWinsByPlayer,
       ownedGadgetsByPlayer,
@@ -675,6 +677,7 @@ export default function App() {
     const savedLast: LastSquadData = {
       players: profiles,
       modeId: modeMeta.id,
+      targetWins: modeMeta.targetWins,
     };
 
     runPawTransition(() => {
@@ -1195,10 +1198,7 @@ export default function App() {
       }))
     );
 
-    const nextMatchNumber = Math.min(
-      activeMatch.tournamentTotalMatches,
-      activeMatch.tournamentCurrentMatch + 1
-    );
+    const nextMatchNumber = activeMatch.tournamentCurrentMatch + 1;
 
     const initialMealPair = drawMealPair();
     const initialMatchThemeId = drawMatchThemeId();
@@ -1389,7 +1389,6 @@ export default function App() {
             mealPairIds={activeMatch.currentMealPairIds}
             equippedGadgetsByPlayer={activeMatch.equippedGadgetsByPlayer}
             tournamentCurrentMatch={activeMatch.tournamentCurrentMatch}
-            tournamentTotalMatches={activeMatch.tournamentTotalMatches}
             isSoundMuted={!musicEnabled && !sfxEnabled && !voiceEnabled}
             voiceEnabled={voiceEnabled}
             isRevealed={!isTransitioning}
@@ -1407,7 +1406,7 @@ export default function App() {
             round={activeMatch.round}
             targetScore={activeMatch.targetScore}
             tournamentCurrentMatch={activeMatch.tournamentCurrentMatch}
-            tournamentTotalMatches={activeMatch.tournamentTotalMatches}
+            targetWins={activeMatch.targetWins}
             tournamentWinsByPlayer={activeMatch.tournamentWinsByPlayer}
             equippedGadgetsByPlayer={activeMatch.equippedGadgetsByPlayer}
             finalRoundTriggered={activeMatch.finalRoundTriggered}
@@ -1496,7 +1495,7 @@ export default function App() {
           <MatchWinnerScreen
             players={activeMatch.players}
             phase={activeMatch.matchWinnerPhase}
-            tournamentTotalMatches={activeMatch.tournamentTotalMatches}
+            targetWins={activeMatch.targetWins}
             tournamentWinsByPlayer={activeMatch.tournamentWinsByPlayer}
             equippedGadgetsByPlayer={activeMatch.equippedGadgetsByPlayer}
             isRevealed={!isTransitioning}
@@ -1509,7 +1508,8 @@ export default function App() {
         {screen === 'SUMMARY' && summaryData && (
           <SummaryScreen
             players={summaryData.players}
-            tournamentTotalMatches={summaryData.tournamentTotalMatches}
+            targetWins={summaryData.targetWins}
+            matchesPlayed={summaryData.matchesPlayed}
             tournamentWinsByPlayer={summaryData.tournamentWinsByPlayer}
             ownedGadgetsByPlayer={summaryData.ownedGadgetsByPlayer}
             equippedGadgetsByPlayer={summaryData.equippedGadgetsByPlayer}

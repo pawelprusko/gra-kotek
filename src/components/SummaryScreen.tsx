@@ -5,10 +5,11 @@ import { ConfettiCanvas } from './ConfettiCanvas';
 import {
   ACCENT_PALETTES,
   formatMatchesPl,
+  formatTournamentTargetPl,
   type EquippedGadgets,
   type GadgetId,
   type Player,
-  type TournamentLength,
+  type TargetWins,
 } from '../game/types';
 import { TrophyIcon } from '../game/avatarGadgets';
 import {
@@ -20,7 +21,8 @@ import { playVoiceClip, stopLongSpeech } from '../audio/mascotVoiceEngine';
 
 interface SummaryScreenProps {
   players: Player[];
-  tournamentTotalMatches: TournamentLength;
+  targetWins: TargetWins;
+  matchesPlayed: number;
   tournamentWinsByPlayer: Record<string, number>;
   ownedGadgetsByPlayer: Record<string, GadgetId[]>;
   equippedGadgetsByPlayer: Record<string, EquippedGadgets>;
@@ -93,7 +95,8 @@ function joinNames(group: Player[]): string {
 
 export function SummaryScreen({
   players,
-  tournamentTotalMatches,
+  targetWins,
+  matchesPlayed,
   tournamentWinsByPlayer,
   ownedGadgetsByPlayer,
   equippedGadgetsByPlayer,
@@ -171,7 +174,9 @@ export function SummaryScreen({
         {/* Header */}
         <header className="shrink-0 text-center">
           <p className="text-sm font-extrabold text-[#453870] tabular-nums">
-            Turniej · {formatMatchesPl(tournamentTotalMatches)}
+            {targetWins === 1
+              ? formatTournamentTargetPl(targetWins)
+              : `${formatTournamentTargetPl(targetWins)} · ${formatMatchesPl(matchesPlayed)}`}
           </p>
           <h1 className="font-display font-extrabold text-[26px] sm:text-[29px] text-[#263038] leading-tight drop-shadow-[0_1px_0_rgba(255,255,255,0.85)]">
             {headline}
