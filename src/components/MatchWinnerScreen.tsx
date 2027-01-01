@@ -227,7 +227,7 @@ export function MatchWinnerScreen({
           </div>
         </header>
 
-        <main className="flex-1 min-h-0 flex flex-col justify-center gap-2.5 overflow-y-auto no-scrollbar">
+        <main className="flex-1 min-h-0 flex flex-col justify-center gap-2.5 py-1.5 overflow-y-auto no-scrollbar">
           {isPickingReward && rewardPlayer && activeReward ? (
             /* Sequential gadget reward picker with live avatar preview */
             <section
@@ -359,48 +359,50 @@ export function MatchWinnerScreen({
             </section>
           )}
 
-          {/* Compact Tournament Standings Table */}
-          <section
-            aria-label="Tabela turnieju"
-            className="shrink-0 bg-white/95 rounded-2xl border-2 border-[#D2C9E8] px-3 py-2 flex flex-col gap-1.5"
-          >
-            <p className="text-xs font-extrabold text-[#453870] uppercase tracking-wide leading-none">
-              Tabela turnieju
-            </p>
-            <div className="flex flex-col gap-1">
-              {standings.map((p) => {
-                const wins = tournamentWinsByPlayer[p.id] ?? 0;
-                const isWinnerHere = phase.winnerIds.includes(p.id);
-                return (
-                  <div
-                    key={p.id}
-                    className={`rounded-xl px-2 py-1 flex items-center justify-between gap-2 ${
-                      isWinnerHere
-                        ? 'bg-[#FFF8DF] border border-[#E6BD5A]'
-                        : 'bg-[#F8F6FC] border border-[#E5DFF0]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <CatAvatar
-                        style={p.cat}
-                        color={p.color}
-                        equipped={equippedGadgetsByPlayer[p.id]}
-                        gadgetMode="compact"
-                        className="w-8 h-8 shrink-0"
-                      />
-                      <span className="text-sm font-extrabold text-[#263038] truncate">
-                        {p.name}
+          {/* Compact Tournament Standings Table (shown only after all winners pick their gadget) */}
+          {!isPickingReward && (
+            <section
+              aria-label="Tabela turnieju"
+              className="shrink-0 bg-white/95 rounded-2xl border-2 border-[#D2C9E8] px-3 py-2 flex flex-col gap-1.5"
+            >
+              <p className="text-xs font-extrabold text-[#453870] uppercase tracking-wide leading-none">
+                Tabela turnieju
+              </p>
+              <div className="flex flex-col gap-1">
+                {standings.map((p) => {
+                  const wins = tournamentWinsByPlayer[p.id] ?? 0;
+                  const isWinnerHere = phase.winnerIds.includes(p.id);
+                  return (
+                    <div
+                      key={p.id}
+                      className={`rounded-xl px-2 py-1 flex items-center justify-between gap-2 ${
+                        isWinnerHere
+                          ? 'bg-[#FFF8DF] border border-[#E6BD5A]'
+                          : 'bg-[#F8F6FC] border border-[#E5DFF0]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <CatAvatar
+                          style={p.cat}
+                          color={p.color}
+                          equipped={equippedGadgetsByPlayer[p.id]}
+                          gadgetMode="compact"
+                          className="w-8 h-8 shrink-0"
+                        />
+                        <span className="text-sm font-extrabold text-[#263038] truncate">
+                          {p.name}
+                        </span>
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-sm font-extrabold text-[#6E4500] tabular-nums shrink-0">
+                        <TrophyIcon className="w-4 h-4" />
+                        {wins}/{tournamentTotalMatches}
                       </span>
                     </div>
-                    <span className="inline-flex items-center gap-1 text-sm font-extrabold text-[#6E4500] tabular-nums shrink-0">
-                      <TrophyIcon className="w-4 h-4" />
-                      {wins}/{tournamentTotalMatches}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         </main>
 
         {/* Bottom CTA shown once all winner(s) have claimed their gadget */}

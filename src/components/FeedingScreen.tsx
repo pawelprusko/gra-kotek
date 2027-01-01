@@ -309,9 +309,9 @@ export function FeedingScreen({
       <div className="relative z-10 app-shell flex-1 min-h-0 safe-pt safe-pb flex flex-col justify-between gap-2">
         {/* Top bar: Progress | Sound toggle | Pomiń */}
         <header className="shrink-0 h-11 flex items-center justify-between gap-2">
-          <div className="min-w-0 px-3 h-9 rounded-xl bg-white/90 border-2 border-[#D2C9E8] flex items-center">
-            <span className="text-[12px] sm:text-[13px] font-extrabold text-[#453870] tabular-nums truncate whitespace-nowrap">
-              Partia {tournamentCurrentMatch}/{tournamentTotalMatches} · Karmienie ({feedingPlayerIndex + 1}/{players.length})
+          <div className="shrink-0 px-3 h-9 rounded-xl bg-white/90 border-2 border-[#D2C9E8] flex items-center justify-center">
+            <span className="text-[12px] sm:text-[13px] font-extrabold text-[#453870] tabular-nums leading-none whitespace-nowrap">
+              Karmienie {feedingPlayerIndex + 1}/{players.length}
             </span>
           </div>
 
