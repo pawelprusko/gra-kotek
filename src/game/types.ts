@@ -22,7 +22,29 @@ export type ComboType = 'pair' | 'triple' | 'quad' | 'none';
 
 export type GameModeId = 'express' | 'quick' | 'classic' | 'long';
 
-export type AppScreen = 'HOME' | 'WIZARD' | 'PLAYING' | 'MATCH_WINNER' | 'SUMMARY';
+export type AppScreen =
+  | 'HOME'
+  | 'WIZARD'
+  | 'FEEDING'
+  | 'PLAYING'
+  | 'MATCH_WINNER'
+  | 'SUMMARY';
+
+export type MealSoundType = 'slurp' | 'crunch';
+
+export type MealId =
+  | 'meal-fish'
+  | 'meal-sushi'
+  | 'meal-shrimp'
+  | 'meal-milk'
+  | 'meal-kibble'
+  | 'meal-chicken'
+  | 'meal-tuna'
+  | 'meal-cheese'
+  | 'meal-egg'
+  | 'meal-onigiri'
+  | 'meal-cupcake'
+  | 'meal-pancakes';
 
 export type AudioMood = 'menu' | 'game' | 'summary';
 
@@ -456,6 +478,9 @@ export interface ActiveMatchState {
   pendingFinalMissionPlayerId?: string | null;
   finalMissionFailedOnceByPlayer?: Record<string, boolean>;
   matchWinnerPhase?: MatchWinnerPhaseState | null;
+  phase?: 'feeding' | 'playing';
+  feedingPlayerIndex?: number;
+  currentMealPairIds?: [MealId, MealId] | null;
   players: Player[];
   currentPlayerIndex: number;
   startingPlayerIndex?: number;

@@ -1,5 +1,8 @@
 import {
   CAT_SOUND_CLIP_IDS,
+  FEEDING_INTRO_FIRST_CLIP_IDS,
+  FEEDING_INTRO_NEXT_CLIP_IDS,
+  FEEDING_REACT_CLIPS,
   getRoundNumberClipId,
   getVoiceClip,
   getVoiceClipsByCategory,
@@ -42,6 +45,9 @@ let longRequestToken = 0;
 let lastWelcomeId: string | null = null;
 let lastWizardNextId: string | null = null;
 let lastStartGameId: string | null = null;
+let lastFeedingIntroFirstId: string | null = null;
+let lastFeedingIntroNextId: string | null = null;
+let lastFeedingReactId: string | null = null;
 const lastRoundLeftIds: Record<1 | 2 | 3, string | null> = { 1: null, 2: null, 3: null };
 let pendingStartGameWaitTimer: number | null = null;
 let pendingRoundAfterStart: { clipId: string; token: number } | null = null;
@@ -731,3 +737,26 @@ export function maybePlayTurnCatSound() {
 export function resetTurnCatSoundStreak() {
   consecutiveSilentTurns = 0;
 }
+
+/** Pure no-repeat picker for FeedingScreen intro voice clips (first vs next player). */
+export function pickFeedingIntroClipId(isFirstCatInMatch: boolean): string {
+  if (isFirstCatInMatch) {
+    const id = pickNoRepeat(FEEDING_INTRO_FIRST_CLIP_IDS, lastFeedingIntroFirstId);
+    lastFeedingIntroFirstId = id;
+    return id;
+  }
+  const id = pickNoRepeat(FEEDING_INTRO_NEXT_CLIP_IDS, lastFeedingIntroNextId);
+  lastFeedingIntroNextId = id;
+  return id;
+}
+
+/** No-repeat picker returning both exact WAV clip ID and matching speech-bubble text. */
+export function pickFeedingReactionClip(): { id: string; text: string } {
+  const candidates = lastFeedingReactId
+    ? FEEDING_REACT_CLIPS.filter((c) => c.id !== lastFeedingReactId)
+    : [...FEEDING_REACT_CLIPS];
+  const chosen = candidates[Math.floor(Math.random() * candidates.length)] ?? FEEDING_REACT_CLIPS[0];
+  lastFeedingReactId = chosen.id;
+  return chosen;
+}
+

@@ -896,6 +896,116 @@ const TOURNAMENT_AND_FINAL_VOICE_MANIFEST: readonly VoiceClipEntry[] = [
       },
     ],
   },
+  {
+    id: 'feeding_intro_first_1',
+    category: 'events',
+    filename: 'feeding_intro_first_1.wav',
+    parts: [
+      {
+        text: 'Nakarm kotka, żeby miał siłę na grę!',
+        style: 'warm, cheerful, playful invitation for kids',
+      },
+    ],
+  },
+  {
+    id: 'feeding_intro_first_2',
+    category: 'events',
+    filename: 'feeding_intro_first_2.wav',
+    parts: [
+      {
+        text: 'Czas na przekąskę! Wybierz coś pysznego dla swojego kotka.',
+        style: 'warm, cheerful, inviting and cozy for kids',
+      },
+    ],
+  },
+  {
+    id: 'feeding_intro_first_3',
+    category: 'events',
+    filename: 'feeding_intro_first_3.wav',
+    parts: [
+      {
+        text: 'Twój kotek zgłodniał! Czym go dziś poczęstujesz?',
+        style: 'warm, playful, curious and friendly for kids',
+      },
+    ],
+  },
+  {
+    id: 'feeding_intro_next_1',
+    category: 'events',
+    filename: 'feeding_intro_next_1.wav',
+    parts: [
+      {
+        text: 'Teraz kolejny kotek czeka na posiłek!',
+        style: 'warm, cheerful, encouraging next-player cue for kids',
+      },
+    ],
+  },
+  {
+    id: 'feeding_intro_next_2',
+    category: 'events',
+    filename: 'feeding_intro_next_2.wav',
+    parts: [
+      {
+        text: 'A teraz twoja kolej! Wybierz przysmak dla swojego kotka.',
+        style: 'warm, playful, friendly invitation for kids',
+      },
+    ],
+  },
+  {
+    id: 'feeding_intro_next_3',
+    category: 'events',
+    filename: 'feeding_intro_next_3.wav',
+    parts: [
+      {
+        text: 'Następny głodny brzuszek! Co zje ten kotek?',
+        style: 'cute, lighthearted, warm and smiling for kids',
+      },
+    ],
+  },
+  {
+    id: 'feeding_react_1',
+    category: 'events',
+    filename: 'feeding_react_1.wav',
+    parts: [
+      {
+        text: 'Mmm, pyszne!',
+        style: 'delighted, cozy, yummy happy cat reaction for kids',
+      },
+    ],
+  },
+  {
+    id: 'feeding_react_2',
+    category: 'events',
+    filename: 'feeding_react_2.wav',
+    parts: [
+      {
+        text: 'Mniam, mniam! Ale smaczne!',
+        style: 'joyful, playful, tasty happy reaction for kids',
+      },
+    ],
+  },
+  {
+    id: 'feeding_react_3',
+    category: 'events',
+    filename: 'feeding_react_3.wav',
+    parts: [
+      {
+        text: 'Miau! Dziękuję bardzo!',
+        style: 'sweet, cheerful, grateful cute cat reaction for kids',
+      },
+    ],
+  },
+  {
+    id: 'feeding_react_4',
+    category: 'events',
+    filename: 'feeding_react_4.wav',
+    parts: [
+      {
+        text: 'Pychotka! Mam mnóstwo siły!',
+        style: 'bright, energetic, happy and excited for kids',
+      },
+    ],
+  },
 ];
 
 /**
@@ -949,6 +1059,25 @@ export const START_GAME_CLIP_IDS: readonly string[] = [
   'start_game_1',
   'start_game_2',
   'start_game_3',
+];
+
+export const FEEDING_INTRO_FIRST_CLIP_IDS: readonly string[] = [
+  'feeding_intro_first_1',
+  'feeding_intro_first_2',
+  'feeding_intro_first_3',
+];
+
+export const FEEDING_INTRO_NEXT_CLIP_IDS: readonly string[] = [
+  'feeding_intro_next_1',
+  'feeding_intro_next_2',
+  'feeding_intro_next_3',
+];
+
+export const FEEDING_REACT_CLIPS: readonly { id: string; text: string }[] = [
+  { id: 'feeding_react_1', text: 'Mmm, pyszne!' },
+  { id: 'feeding_react_2', text: 'Mniam, mniam! Ale smaczne!' },
+  { id: 'feeding_react_3', text: 'Miau! Dziękuję bardzo!' },
+  { id: 'feeding_react_4', text: 'Pychotka! Mam mnóstwo siły!' },
 ];
 
 export const ROUND_LEFT_CLIP_IDS: Record<1 | 2 | 3, readonly string[]> = {

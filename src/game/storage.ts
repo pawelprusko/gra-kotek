@@ -10,11 +10,27 @@ import {
   type GadgetId,
   type GameModeId,
   type MatchWinnerPhaseState,
+  type MealId,
   type PlayerProfile,
   type SavedSquad,
   type TournamentLength,
 } from './types';
 import { sanitizeEquippedGadgets, sanitizeOwnedGadgets } from './avatarGadgets';
+
+const VALID_MEAL_IDS = new Set<string>([
+  'meal-fish',
+  'meal-sushi',
+  'meal-shrimp',
+  'meal-milk',
+  'meal-kibble',
+  'meal-chicken',
+  'meal-tuna',
+  'meal-cheese',
+  'meal-egg',
+  'meal-onigiri',
+  'meal-cupcake',
+  'meal-pancakes',
+]);
 
 const KEYS = {
   match: 'kocie-oczka-active-match-v1',
@@ -42,6 +58,7 @@ export interface PersistentEventDecks {
 
 export interface PersistentAllDecks extends PersistentEventDecks {
   specialRounds: PersistentDeck;
+  meals: PersistentDeck;
 }
 
 const VALID_COLOR_SET = new Set<string>(ACCENT_ORDER);
@@ -399,6 +416,29 @@ export function parseActiveMatchRaw(raw: string | null): {
           : false;
     }
 
+    const rawPhase = parsed.phase;
+    const phase: 'feeding' | 'playing' =
+      rawPhase === 'feeding' && !matchWinnerPhase ? 'feeding' : 'playing';
+    const rawFeedingIdx = parsed.feedingPlayerIndex;
+    const feedingPlayerIndex =
+      typeof rawFeedingIdx === 'number' &&
+      Number.isInteger(rawFeedingIdx) &&
+      rawFeedingIdx >= 0 &&
+      rawFeedingIdx < migratedPlayers.length
+        ? rawFeedingIdx
+        : 0;
+    const rawPair = parsed.currentMealPairIds;
+    const currentMealPairIds: [MealId, MealId] | null =
+      Array.isArray(rawPair) &&
+      rawPair.length === 2 &&
+      typeof rawPair[0] === 'string' &&
+      typeof rawPair[1] === 'string' &&
+      rawPair[0] !== rawPair[1] &&
+      VALID_MEAL_IDS.has(rawPair[0]) &&
+      VALID_MEAL_IDS.has(rawPair[1])
+        ? [rawPair[0] as MealId, rawPair[1] as MealId]
+        : null;
+
     const match: ActiveMatchState = {
       modeId,
       targetScore,
@@ -413,6 +453,9 @@ export function parseActiveMatchRaw(raw: string | null): {
       pendingFinalMissionPlayerId,
       finalMissionFailedOnceByPlayer,
       matchWinnerPhase,
+      phase,
+      feedingPlayerIndex,
+      currentMealPairIds,
       players: migratedPlayers,
       currentPlayerIndex,
       startingPlayerIndex: 0,
@@ -570,6 +613,7 @@ function cloneAllDecks(decks: PersistentAllDecks): PersistentAllDecks {
     medium: cloneDeck(decks.medium),
     large: cloneDeck(decks.large),
     specialRounds: cloneDeck(decks.specialRounds),
+    meals: cloneDeck(decks.meals),
   };
 }
 
@@ -613,6 +657,7 @@ export function loadPersistentDecks(): PersistentAllDecks | null {
           medium: parseDeck(parsed.medium),
           large: parseDeck(parsed.large),
           specialRounds: parseDeck(parsed.specialRounds),
+          meals: parseDeck(parsed.meals),
         };
         memoryPersistentDecks = cloneAllDecks(result);
         lastPersistentSaveFailed = false;
@@ -660,6 +705,7 @@ export function loadPersistentDecks(): PersistentAllDecks | null {
         medium: parseDeck(parsedEvents.medium),
         large: parseDeck(parsedEvents.large),
         specialRounds: parsedSpecial,
+        meals: emptyDeck(),
       };
       savePersistentDecks(migrated);
       return cloneAllDecks(migrated);
@@ -696,6 +742,7 @@ export function savePersistentEventDecks(decks: PersistentEventDecks) {
     medium: decks.medium,
     large: decks.large,
     specialRounds: existing ? existing.specialRounds : emptyDeck(),
+    meals: existing ? existing.meals : emptyDeck(),
   });
 }
 
@@ -713,5 +760,24 @@ export function savePersistentSpecialDeck(deck: PersistentDeck) {
     medium: existing ? existing.medium : emptyDeck(),
     large: existing ? existing.large : emptyDeck(),
     specialRounds: deck,
+    meals: existing ? existing.meals : emptyDeck(),
+  });
+}
+
+export function loadPersistentMealsDeck(): PersistentDeck | null {
+  const all = loadPersistentDecks();
+  return all ? all.meals : null;
+}
+
+export function savePersistentMealsDeck(deck: PersistentDeck) {
+  const existing = loadPersistentDecks();
+  savePersistentDecks({
+    challenges: existing ? existing.challenges : emptyDeck(),
+    small: existing ? existing.small : emptyDeck(),
+    consolation: existing ? existing.consolation : emptyDeck(),
+    medium: existing ? existing.medium : emptyDeck(),
+    large: existing ? existing.large : emptyDeck(),
+    specialRounds: existing ? existing.specialRounds : emptyDeck(),
+    meals: deck,
   });
 }

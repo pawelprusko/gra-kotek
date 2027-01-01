@@ -116,6 +116,8 @@ export function HomeScreen({
               <span>
                 {activeMatch.matchWinnerPhase
                   ? `Wznów turniej (Po partii ${activeMatch.tournamentCurrentMatch}/${activeMatch.tournamentTotalMatches})`
+                  : activeMatch.phase === 'feeding'
+                  ? `Wznów karmienie (Partia ${activeMatch.tournamentCurrentMatch}/${activeMatch.tournamentTotalMatches})`
                   : `Wznów turniej (Partia ${activeMatch.tournamentCurrentMatch}/${activeMatch.tournamentTotalMatches} · R${activeMatch.round})`}
               </span>
             </button>

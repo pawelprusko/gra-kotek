@@ -597,7 +597,7 @@ export function WizardScreen({
         return;
       }
       setSlots(confirmedList);
-      playCatSelect();
+      playClick();
       stopLongSpeech();
       onCompleteWizard(modeId, finalizeProfiles(nextActive));
     }
@@ -1411,7 +1411,7 @@ export function WizardScreen({
               ) : (
                 <>
                   <Play className="w-5 h-5 fill-current" />
-                  <span>Zacznij grę!</span>
+                  <span>Dalej: karmienie!</span>
                 </>
               )}
             </button>

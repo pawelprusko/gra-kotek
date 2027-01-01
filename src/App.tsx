@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { SplashScreen, type SplashStage } from './components/SplashScreen';
 import { HomeScreen } from './components/HomeScreen';
 import { WizardScreen } from './components/WizardScreen';
+import { FeedingScreen } from './components/FeedingScreen';
 import { GameScreen } from './components/GameScreen';
 import { MatchWinnerScreen } from './components/MatchWinnerScreen';
 import { SummaryScreen } from './components/SummaryScreen';
@@ -47,6 +48,7 @@ import {
   syncFinalMissionFailedOnceState,
 } from './game/tournament';
 import { equipGadget } from './game/avatarGadgets';
+import { drawMealPair } from './game/catMeals';
 import {
   clearActiveMatch,
   loadActiveMatch,
@@ -110,7 +112,7 @@ export default function App() {
 
   // Keep screen awake once user enters the app and throughout gameplay
   const { requestWakeLock } = useWakeLock(
-    hasEnteredApp || screen === 'PLAYING' || screen === 'MATCH_WINNER'
+    hasEnteredApp || screen === 'FEEDING' || screen === 'PLAYING' || screen === 'MATCH_WINNER'
   );
 
   const [musicEnabled, setMusicEnabled] = useState(initialPrefs.musicEnabled);
@@ -289,9 +291,12 @@ export default function App() {
     };
   }, [clearSpecialRoundTimers]);
 
-  // Persist active tournament state on every change in PLAYING and MATCH_WINNER
+  // Persist active tournament state on every change in FEEDING, PLAYING and MATCH_WINNER
   useEffect(() => {
-    if (activeMatch && (screen === 'PLAYING' || screen === 'MATCH_WINNER')) {
+    if (
+      activeMatch &&
+      (screen === 'FEEDING' || screen === 'PLAYING' || screen === 'MATCH_WINNER')
+    ) {
       saveActiveMatch(activeMatch);
     }
   }, [activeMatch, screen]);
@@ -629,6 +634,8 @@ export default function App() {
       equippedGadgetsByPlayer[p.id] = {};
     }
 
+    const initialMealPair = drawMealPair();
+
     const newMatch: ActiveMatchState = {
       modeId: modeMeta.id,
       targetScore: TARGET_SCORE,
@@ -643,6 +650,9 @@ export default function App() {
       pendingFinalMissionPlayerId: null,
       finalMissionFailedOnceByPlayer: {},
       matchWinnerPhase: null,
+      phase: 'feeding',
+      feedingPlayerIndex: 0,
+      currentMealPairIds: initialMealPair,
       players,
       currentPlayerIndex: startingPlayerIndex,
       startingPlayerIndex,
@@ -662,22 +672,74 @@ export default function App() {
     };
 
     runPawTransition(() => {
-      clearPendingTurnOverlays({ keepLongSpeech: true });
-      roundTransitionKindRef.current = 'round1';
-      setIsRoundTransition(true);
-      if (players.length > 1) {
-        queuedTurnOverlayPlayerRef.current = players[startingPlayerIndex];
-      }
-      setShowRound1Ribbon(true);
+      clearPendingTurnOverlays();
       setHomeSlideBack(false);
       setLastSquad(savedLast);
       saveLastSquad(savedLast);
+      activeMatchRef.current = newMatch;
       setActiveMatch(newMatch);
       saveActiveMatch(newMatch);
       setHadChallengeThisTurn(false);
       setPendingChallenge(null);
+      setScreen('FEEDING');
+    });
+  };
+
+  const finishFeedingIntoGame = (match: ActiveMatchState) => {
+    stopLongSpeech();
+    const playingMatch: ActiveMatchState = {
+      ...match,
+      phase: 'playing',
+      feedingPlayerIndex: 0,
+      currentMealPairIds: null,
+      updatedAt: Date.now(),
+    };
+    activeMatchRef.current = playingMatch;
+    saveActiveMatch(playingMatch);
+
+    runPawTransition(() => {
+      clearPendingTurnOverlays();
+      roundTransitionKindRef.current = 'round1';
+      setIsRoundTransition(true);
+      if (playingMatch.players.length > 1) {
+        queuedTurnOverlayPlayerRef.current = playingMatch.players[0];
+      }
+      setShowRound1Ribbon(true);
+      setHomeSlideBack(false);
+      setActiveMatch(playingMatch);
+      setHadChallengeThisTurn(false);
+      setPendingChallenge(null);
       setScreen('PLAYING');
     });
+  };
+
+  const handleAdvanceFeeding = () => {
+    const match = activeMatchRef.current ?? activeMatch;
+    if (!match) return;
+    const nextIdx = (match.feedingPlayerIndex ?? 0) + 1;
+    if (nextIdx < match.players.length) {
+      const nextPair = drawMealPair();
+      const updatedMatch: ActiveMatchState = {
+        ...match,
+        phase: 'feeding',
+        feedingPlayerIndex: nextIdx,
+        currentMealPairIds: nextPair,
+        updatedAt: Date.now(),
+      };
+      activeMatchRef.current = updatedMatch;
+      saveActiveMatch(updatedMatch);
+      setActiveMatch(updatedMatch);
+    } else {
+      finishFeedingIntoGame(match);
+    }
+  };
+
+  const handleToggleFeedingSound = () => {
+    unlockAudio();
+    const allMuted = !musicEnabled && !sfxEnabled && !voiceEnabled;
+    setMusicEnabled(allMuted);
+    setSfxEnabled(allMuted);
+    setVoiceEnabledState(allMuted);
   };
 
   const handleSaveSquad = (name: string, profiles: PlayerProfile[]) => {
@@ -1096,6 +1158,8 @@ export default function App() {
       activeMatch.tournamentCurrentMatch + 1
     );
 
+    const initialMealPair = drawMealPair();
+
     const nextMatch: ActiveMatchState = {
       ...activeMatch,
       tournamentCurrentMatch: nextMatchNumber,
@@ -1114,20 +1178,20 @@ export default function App() {
       pendingFinalMissionPlayerId: null,
       finalMissionFailedOnceByPlayer: {},
       matchWinnerPhase: null,
+      phase: 'feeding',
+      feedingPlayerIndex: 0,
+      currentMealPairIds: initialMealPair,
       updatedAt: Date.now(),
     };
 
     runPawTransition(() => {
-      clearPendingTurnOverlays({ keepLongSpeech: true });
-      roundTransitionKindRef.current = 'round1';
-      setIsRoundTransition(true);
-      if (resetPlayers.length > 1) {
-        queuedTurnOverlayPlayerRef.current = resetPlayers[0];
-      }
-      setShowRound1Ribbon(true);
+      clearPendingTurnOverlays();
+      activeMatchRef.current = nextMatch;
       setActiveMatch(nextMatch);
       saveActiveMatch(nextMatch);
-      setScreen('PLAYING');
+      setHadChallengeThisTurn(false);
+      setPendingChallenge(null);
+      setScreen('FEEDING');
     });
   };
 
@@ -1200,6 +1264,20 @@ export default function App() {
                 if (activeMatch?.matchWinnerPhase) {
                   setHomeSlideBack(false);
                   setScreen('MATCH_WINNER');
+                } else if (activeMatch?.phase === 'feeding') {
+                  let resumedMatch = activeMatch;
+                  if (!resumedMatch.currentMealPairIds) {
+                    resumedMatch = {
+                      ...resumedMatch,
+                      currentMealPairIds: drawMealPair(),
+                      updatedAt: Date.now(),
+                    };
+                    activeMatchRef.current = resumedMatch;
+                    setActiveMatch(resumedMatch);
+                    saveActiveMatch(resumedMatch);
+                  }
+                  setHomeSlideBack(false);
+                  setScreen('FEEDING');
                 } else {
                   setHadChallengeThisTurn(Boolean(activeMatch?.eventState.hadTaskThisTurn));
                   setHomeSlideBack(false);
@@ -1252,6 +1330,23 @@ export default function App() {
               setWizardStartMode('full');
               startNewMatch(modeId, chosenProfiles);
             }}
+          />
+        )}
+
+        {screen === 'FEEDING' && activeMatch && activeMatch.currentMealPairIds && (
+          <FeedingScreen
+            players={activeMatch.players}
+            feedingPlayerIndex={activeMatch.feedingPlayerIndex ?? 0}
+            mealPairIds={activeMatch.currentMealPairIds}
+            equippedGadgetsByPlayer={activeMatch.equippedGadgetsByPlayer}
+            tournamentCurrentMatch={activeMatch.tournamentCurrentMatch}
+            tournamentTotalMatches={activeMatch.tournamentTotalMatches}
+            isSoundMuted={!musicEnabled && !sfxEnabled && !voiceEnabled}
+            voiceEnabled={voiceEnabled}
+            isRevealed={!isTransitioning}
+            onToggleSound={handleToggleFeedingSound}
+            onAdvancePlayer={handleAdvanceFeeding}
+            onSkipAll={() => finishFeedingIntoGame(activeMatchRef.current ?? activeMatch)}
           />
         )}
 

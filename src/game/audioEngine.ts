@@ -2316,3 +2316,85 @@ export function playTournamentChampionFanfare() {
   scheduleCelestaBell(ac, dest, NOTE_FREQ.F6, now + 0.74, 1.05, 0.05, true);
 }
 
+/** 3 short, joyful crunchy nibbles (bandpass noise burst + crisp wood/tone snap) for solid cat meals. */
+export function playMealCrunch() {
+  if (!sfxEnabled) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  const ac = getCtx();
+  if (!ac) return;
+  const dest = ensureSfxBus(ac);
+  const noise = getNoiseBuffer(ac);
+  const now = ac.currentTime;
+  const offsets = [0, 0.165, 0.335];
+  const centerHz = [2250, 2550, 2380];
+  const toneHz = [420, 495, 560];
+
+  offsets.forEach((off, i) => {
+    const t = now + off;
+    const src = ac.createBufferSource();
+    src.buffer = noise;
+    const bp = ac.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(centerHz[i], t);
+    bp.Q.setValueAtTime(2.6, t);
+    const ng = ac.createGain();
+    ng.gain.setValueAtTime(0.0001, t);
+    ng.gain.exponentialRampToValueAtTime(0.11, t + 0.01);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.085);
+    src.connect(bp);
+    bp.connect(ng);
+    ng.connect(dest);
+    src.start(t);
+    src.stop(t + 0.11);
+
+    // Subtle cheerful tonal pop underneath each crunch
+    warmTone(toneHz[i], off, 0.075, 0.052, 'triangle', toneHz[i] * 0.68, 0.007);
+  });
+}
+
+/** 3 gentle, playful milk-lapping slurps (soft upward sine glides + tiny droplet pop) for milk meal. */
+export function playMealSlurp() {
+  if (!sfxEnabled) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  const ac = getCtx();
+  if (!ac) return;
+  const dest = ensureSfxBus(ac);
+  const noise = getNoiseBuffer(ac);
+  const now = ac.currentTime;
+  const offsets = [0, 0.19, 0.37];
+  const startHz = [310, 345, 380];
+  const endHz = [640, 710, 780];
+
+  offsets.forEach((off, i) => {
+    const t = now + off;
+    // Soft upward liquid lap glide
+    warmTone(startHz[i], off, 0.11, 0.064, 'sine', endHz[i], 0.022);
+    // Tiny airy ripple hint
+    const src = ac.createBufferSource();
+    src.buffer = noise;
+    const bp = ac.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1100 + i * 180, t);
+    bp.frequency.exponentialRampToValueAtTime(1800 + i * 160, t + 0.09);
+    bp.Q.setValueAtTime(3.2, t);
+    const ng = ac.createGain();
+    ng.gain.setValueAtTime(0.0001, t);
+    ng.gain.exponentialRampToValueAtTime(0.032, t + 0.025);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+    src.connect(bp);
+    bp.connect(ng);
+    ng.connect(dest);
+    src.start(t);
+    src.stop(t + 0.12);
+  });
+}
+
+export function playMealEatSound(soundType: 'crunch' | 'slurp') {
+  if (soundType === 'slurp') {
+    playMealSlurp();
+  } else {
+    playMealCrunch();
+  }
+}
+
+

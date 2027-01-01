@@ -11,7 +11,7 @@ const ROOT_DIR = process.cwd();
 const CONFIG_PATH = path.join(ROOT_DIR, 'src/config/voiceConfig.ts');
 const MANIFEST_PATH = path.join(ROOT_DIR, 'src/data/voiceManifest.ts');
 
-const DELAY_BETWEEN_CALLS_MS = 6800;
+const DELAY_BETWEEN_CALLS_MS = 7800;
 const RPM_RETRY_DELAY_MS = 18000;
 const MAX_RPM_RETRIES = 3;
 const ALLOWED_CATEGORIES = new Set(['core', 'rounds', 'bonuses', 'tasks', 'events']);

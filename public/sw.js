@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kocie-oczka-v5';
+const CACHE_NAME = 'kocie-oczka-v6';
 const CORE_ASSETS = [
   '/',
   '/index.html',
