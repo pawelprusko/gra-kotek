@@ -17,6 +17,7 @@ import { playVoiceClip, stopLongSpeech } from '../audio/mascotVoiceEngine';
 
 interface FinalMissionModalProps {
   player: Player;
+  round: number;
   equipped?: EquippedGadgets;
   targetScore: number;
   hasFailedOnce: boolean;
@@ -39,6 +40,7 @@ const DIE_WORD_NOMINATIVE: Record<number, string> = {
 
 export function FinalMissionModal({
   player,
+  round,
   equipped,
   targetScore,
   hasFailedOnce,
@@ -49,9 +51,8 @@ export function FinalMissionModal({
 }: FinalMissionModalProps) {
   void targetScore;
   const [selectedDie, setSelectedDie] = useState<number | null>(null);
-  // Capture failed-once flag & guard audio playback once per concrete modal opening (turn)
-  const initialHasFailedOnceRef = useRef<boolean>(hasFailedOnce);
-  const hasStartedAudioRef = useRef(false);
+  // Strictly track audio playback per (player.id, round) opening and clear on unmount
+  const playedOpenKeyRef = useRef<string | null>(null);
   const voiceTimerRef = useRef<number | null>(null);
 
   const stopModalAudio = () => {
@@ -64,10 +65,15 @@ export function FinalMissionModal({
   };
 
   useEffect(() => {
-    if (hasStartedAudioRef.current) return;
-    hasStartedAudioRef.current = true;
-    const isRetry = initialHasFailedOnceRef.current;
+    const openKey = `${player.id}-${round}`;
+    if (playedOpenKeyRef.current === openKey) return;
+    playedOpenKeyRef.current = openKey;
+    setSelectedDie(null);
 
+    // Ensure no lingering combo/turn line masks this player's fanfare or Variant A/B voice
+    stopLongSpeech();
+
+    const isRetry = hasFailedOnce;
     if (!isRetry) {
       playFinalMissionUnlockFanfare();
     }
@@ -77,13 +83,12 @@ export function FinalMissionModal({
       voiceTimerRef.current = null;
       playVoiceClip(clipId);
     }, voiceDelayMs);
-  }, []);
 
-  useEffect(() => {
     return () => {
       stopModalAudio();
+      playedOpenKeyRef.current = null;
     };
-  }, []);
+  }, [player.id, round, hasFailedOnce]);
 
   const handlePickDie = (val: number) => {
     playFinalMissionDieSelect(val);
@@ -176,7 +181,7 @@ export function FinalMissionModal({
         </div>
 
         {/* Primary & Secondary Actions */}
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2.5">
           <button
             type="button"
             disabled={!canConfirmSuccess}
@@ -191,23 +196,21 @@ export function FinalMissionModal({
               setModalMusicMode('none');
               onSuccess(selectedDie);
             }}
-            className={`w-full h-[54px] rounded-2xl token-btn bg-[#6B5AA6] hover:bg-[#604F9A] border-[#54448D] border-b-[#4F4085] text-white font-display font-extrabold text-[19px] flex items-center gap-2 px-4 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
-              selectedDie !== null ? 'justify-between' : 'justify-center'
-            }`}
+            className="w-full h-[54px] rounded-2xl token-btn token-primary font-display font-extrabold text-[18px] flex items-center justify-center gap-2.5 text-center px-4 cursor-pointer whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed"
           >
-            <span className="whitespace-nowrap">
-              {selectedDie !== null ? 'Wypadła!' : 'Wybierz liczbę'}
-            </span>
             {selectedDie !== null && (
               <DieFace
                 value={selectedDie}
-                className="w-[26px] h-[26px] sm:w-[28px] sm:h-[28px] shrink-0"
+                className="w-[26px] h-[26px] shrink-0"
                 bgColor="#FFFFFF"
                 borderColor="#3D3169"
                 pipColor="#453870"
                 edgeColor="#D2C9E8"
               />
             )}
+            <span className="whitespace-nowrap">
+              {selectedDie !== null ? 'Wypadła!' : 'Wybierz liczbę'}
+            </span>
           </button>
 
           <button
@@ -217,10 +220,10 @@ export function FinalMissionModal({
               setModalMusicMode('none');
               onFail();
             }}
-            className="w-full h-[44px] rounded-2xl border-2 border-[#DCD6E6] border-b-[3px] border-b-[#C5BDD4] bg-[#FAF8FC] hover:bg-[#F2EEF9] text-[#5B4D80] text-[15px] font-extrabold flex items-center justify-center gap-1.5 cursor-pointer active:translate-y-[1px] active:border-b-2 transition-colors"
+            className="w-full h-[54px] rounded-2xl token-btn token-secondary font-display font-extrabold text-[18px] flex items-center justify-center gap-2.5 text-center px-4 cursor-pointer whitespace-nowrap"
           >
-            <X className="w-4 h-4" />
-            <span>Nie wypadła</span>
+            <X className="w-5 h-5 shrink-0" />
+            <span className="whitespace-nowrap">Nie wypadła</span>
           </button>
         </div>
       </div>

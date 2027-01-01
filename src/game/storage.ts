@@ -9,6 +9,7 @@ import {
   type EquippedGadgets,
   type GadgetId,
   type GameModeId,
+  type MatchThemeId,
   type MatchWinnerPhaseState,
   type MealId,
   type PlayerProfile,
@@ -30,6 +31,29 @@ const VALID_MEAL_IDS = new Set<string>([
   'meal-onigiri',
   'meal-cupcake',
   'meal-pancakes',
+  'meal-salmon',
+  'meal-broth',
+  'meal-yogurt',
+  'meal-crab',
+  'meal-croissant',
+  'meal-waffle',
+  'meal-dumpling',
+  'meal-smoothie',
+]);
+
+const VALID_MATCH_THEME_IDS = new Set<string>([
+  'forest',
+  'magic',
+  'space',
+  'robots',
+  'pirates',
+  'ocean',
+  'winter',
+  'sweets',
+  'dragons',
+  'meadow',
+  'music',
+  'circus',
 ]);
 
 const KEYS = {
@@ -59,6 +83,7 @@ export interface PersistentEventDecks {
 export interface PersistentAllDecks extends PersistentEventDecks {
   specialRounds: PersistentDeck;
   meals: PersistentDeck;
+  matchThemes: PersistentDeck;
 }
 
 const VALID_COLOR_SET = new Set<string>(ACCENT_ORDER);
@@ -439,6 +464,15 @@ export function parseActiveMatchRaw(raw: string | null): {
         ? [rawPair[0] as MealId, rawPair[1] as MealId]
         : null;
 
+    const hasValidTheme =
+      typeof parsed.matchThemeId === 'string' && VALID_MATCH_THEME_IDS.has(parsed.matchThemeId);
+    const matchThemeId: MatchThemeId = hasValidTheme
+      ? (parsed.matchThemeId as MatchThemeId)
+      : 'forest';
+    const matchThemeIntroShown = hasValidTheme
+      ? Boolean(parsed.matchThemeIntroShown)
+      : true;
+
     const match: ActiveMatchState = {
       modeId,
       targetScore,
@@ -456,6 +490,8 @@ export function parseActiveMatchRaw(raw: string | null): {
       phase,
       feedingPlayerIndex,
       currentMealPairIds,
+      matchThemeId,
+      matchThemeIntroShown,
       players: migratedPlayers,
       currentPlayerIndex,
       startingPlayerIndex: 0,
@@ -614,6 +650,7 @@ function cloneAllDecks(decks: PersistentAllDecks): PersistentAllDecks {
     large: cloneDeck(decks.large),
     specialRounds: cloneDeck(decks.specialRounds),
     meals: cloneDeck(decks.meals),
+    matchThemes: cloneDeck(decks.matchThemes),
   };
 }
 
@@ -658,6 +695,7 @@ export function loadPersistentDecks(): PersistentAllDecks | null {
           large: parseDeck(parsed.large),
           specialRounds: parseDeck(parsed.specialRounds),
           meals: parseDeck(parsed.meals),
+          matchThemes: parseDeck(parsed.matchThemes),
         };
         memoryPersistentDecks = cloneAllDecks(result);
         lastPersistentSaveFailed = false;
@@ -706,6 +744,7 @@ export function loadPersistentDecks(): PersistentAllDecks | null {
         large: parseDeck(parsedEvents.large),
         specialRounds: parsedSpecial,
         meals: emptyDeck(),
+        matchThemes: emptyDeck(),
       };
       savePersistentDecks(migrated);
       return cloneAllDecks(migrated);
@@ -743,6 +782,7 @@ export function savePersistentEventDecks(decks: PersistentEventDecks) {
     large: decks.large,
     specialRounds: existing ? existing.specialRounds : emptyDeck(),
     meals: existing ? existing.meals : emptyDeck(),
+    matchThemes: existing ? existing.matchThemes : emptyDeck(),
   });
 }
 
@@ -761,6 +801,7 @@ export function savePersistentSpecialDeck(deck: PersistentDeck) {
     large: existing ? existing.large : emptyDeck(),
     specialRounds: deck,
     meals: existing ? existing.meals : emptyDeck(),
+    matchThemes: existing ? existing.matchThemes : emptyDeck(),
   });
 }
 
@@ -779,5 +820,25 @@ export function savePersistentMealsDeck(deck: PersistentDeck) {
     large: existing ? existing.large : emptyDeck(),
     specialRounds: existing ? existing.specialRounds : emptyDeck(),
     meals: deck,
+    matchThemes: existing ? existing.matchThemes : emptyDeck(),
+  });
+}
+
+export function loadPersistentMatchThemesDeck(): PersistentDeck | null {
+  const all = loadPersistentDecks();
+  return all ? all.matchThemes : null;
+}
+
+export function savePersistentMatchThemesDeck(deck: PersistentDeck) {
+  const existing = loadPersistentDecks();
+  savePersistentDecks({
+    challenges: existing ? existing.challenges : emptyDeck(),
+    small: existing ? existing.small : emptyDeck(),
+    consolation: existing ? existing.consolation : emptyDeck(),
+    medium: existing ? existing.medium : emptyDeck(),
+    large: existing ? existing.large : emptyDeck(),
+    specialRounds: existing ? existing.specialRounds : emptyDeck(),
+    meals: existing ? existing.meals : emptyDeck(),
+    matchThemes: deck,
   });
 }

@@ -527,6 +527,102 @@
     "bytes": 165680,
     "updatedAt": "2027-01-01T00:10:49.858Z"
   },
+  "match_theme_circus": {
+    "hash": "ee76914275f4f981e9190f81d9dc70040b365831107c152161aa38fc5349f18a",
+    "filename": "match_theme_circus.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 228080,
+    "updatedAt": "2027-01-01T13:23:53.108Z"
+  },
+  "match_theme_dragons": {
+    "hash": "9b1bc6ebcb8c902378713481a7699051697a1d85809f5f6c22832033d78c3354",
+    "filename": "match_theme_dragons.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 273200,
+    "updatedAt": "2027-01-01T13:23:22.387Z"
+  },
+  "match_theme_forest": {
+    "hash": "22bd9041412c3bca4206db241da920dce1227f6c044c64d547731e977702b28d",
+    "filename": "match_theme_forest.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 208880,
+    "updatedAt": "2027-01-01T13:21:58.563Z"
+  },
+  "match_theme_magic": {
+    "hash": "de22052a9a5a91c68daa20cb687fe58b1c5cf976bf6db896c92b1152de9accbf",
+    "filename": "match_theme_magic.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 221360,
+    "updatedAt": "2027-01-01T13:22:09.224Z"
+  },
+  "match_theme_meadow": {
+    "hash": "e9b67978aef19ef77d1844f7bb375092422ce60bff7e2752cf43d8edd36aebd9",
+    "filename": "match_theme_meadow.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 155120,
+    "updatedAt": "2027-01-01T13:23:32.662Z"
+  },
+  "match_theme_music": {
+    "hash": "7e72d96f535455e8ade854ef0a34b5fbbf08589f3e38f5c3b8c24cbd9c72dca9",
+    "filename": "match_theme_music.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 182960,
+    "updatedAt": "2027-01-01T13:23:42.980Z"
+  },
+  "match_theme_ocean": {
+    "hash": "ac13cac7a24992594cb53e452737ee6af089a2b164ecb61bcfc62744672c1c46",
+    "filename": "match_theme_ocean.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 196400,
+    "updatedAt": "2027-01-01T13:22:50.342Z"
+  },
+  "match_theme_pirates": {
+    "hash": "5645a2d96d27c4d108d4d9a22590440c7e45e285b22f768a834c8d98758d5bfd",
+    "filename": "match_theme_pirates.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 164720,
+    "updatedAt": "2027-01-01T13:22:39.909Z"
+  },
+  "match_theme_robots": {
+    "hash": "9ac747136c62cb597e5696b55f6f719e911a7b454c96b6d2ce942d543de2a099",
+    "filename": "match_theme_robots.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 151280,
+    "updatedAt": "2027-01-01T13:22:29.715Z"
+  },
+  "match_theme_space": {
+    "hash": "9aeea55556c6891a1e29cbf4f0f77c3a4e7870947134db63c49c42e36d0e0b17",
+    "filename": "match_theme_space.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 202640,
+    "updatedAt": "2027-01-01T13:22:19.542Z"
+  },
+  "match_theme_sweets": {
+    "hash": "0b14ff7fa0dd80328ac2ce3b055fad54283591cc5143abcdee1ae8a7235cbc4d",
+    "filename": "match_theme_sweets.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 193040,
+    "updatedAt": "2027-01-01T13:23:11.571Z"
+  },
+  "match_theme_winter": {
+    "hash": "47e112b18e2e0c2eb2da8086a5fb79d2383e2a5a0836cb52e2dbc14680c4b516",
+    "filename": "match_theme_winter.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 270800,
+    "updatedAt": "2027-01-01T13:23:01.038Z"
+  },
   "match_tie": {
     "hash": "d9e3d77860392b07779adc790d4086388f8eaab818c241767d45640f6904c234",
     "filename": "match_tie.wav",

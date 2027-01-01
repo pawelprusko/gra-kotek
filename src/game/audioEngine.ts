@@ -2139,6 +2139,9 @@ export function playFinalMissionUnlockFanfare() {
   if (typeof document !== 'undefined' && document.hidden) return;
   const ac = getCtx();
   if (!ac) return;
+  if (ac.state === 'suspended') {
+    void ac.resume().catch(() => {});
+  }
   ensureMusicGraph(ac);
   ensureModalGraph(ac);
 
@@ -2397,4 +2400,37 @@ export function playMealEatSound(soundType: 'crunch' | 'slurp') {
   }
 }
 
+/** Gentle, joyful opening sparkle/whoosh played when MatchThemeOverlay reveals a new match theme. */
+export function playMatchThemeIntro() {
+  if (!sfxEnabled) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  const ac = getCtx();
+  if (!ac) return;
+  const dest = ensureSfxBus(ac);
+  const now = ac.currentTime;
 
+  // Soft airy curtain shimmer
+  const src = ac.createBufferSource();
+  src.buffer = getWhooshBuffer(ac);
+  const bp = ac.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.Q.setValueAtTime(1.4, now);
+  bp.frequency.setValueAtTime(420, now);
+  bp.frequency.exponentialRampToValueAtTime(1500, now + 0.16);
+  bp.frequency.exponentialRampToValueAtTime(640, now + 0.42);
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.exponentialRampToValueAtTime(0.085, now + 0.08);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
+  src.connect(bp);
+  bp.connect(g);
+  g.connect(dest);
+  src.start(now);
+  src.stop(now + 0.48);
+
+  // Brief warm rising triad staying well underneath the upcoming Sulafat narrator voice
+  woodNote(NOTE_FREQ.F4, 0.04, 0.18, 0.055);
+  woodNote(NOTE_FREQ.A4, 0.1, 0.2, 0.058);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.C5, now + 0.16, 0.48, 0.048, true);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.F5, now + 0.22, 0.56, 0.042, true);
+}

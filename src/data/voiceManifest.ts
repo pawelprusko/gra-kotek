@@ -1006,6 +1006,138 @@ const TOURNAMENT_AND_FINAL_VOICE_MANIFEST: readonly VoiceClipEntry[] = [
       },
     ],
   },
+  {
+    id: 'match_theme_forest',
+    category: 'events',
+    filename: 'match_theme_forest.wav',
+    parts: [
+      {
+        text: 'Wkraczamy do Zaczarowanego Lasu! Powodzenia!',
+        style: 'warm, magical, adventurous storybook opening for kids',
+      },
+    ],
+  },
+  {
+    id: 'match_theme_magic',
+    category: 'events',
+    filename: 'match_theme_magic.wav',
+    parts: [
+      {
+        text: 'Czas na Magiczną Pracownię! Niech sprzyja wam szczęście!',
+        style: 'warm, sparkling, playful enchanting opening for kids',
+      },
+    ],
+  },
+  {
+    id: 'match_theme_space',
+    category: 'events',
+    filename: 'match_theme_space.wav',
+    parts: [
+      {
+        text: 'Zapnijcie pasy! Lecimy w Kosmiczną Podróż!',
+        style: 'bright, cheerful, excited space adventure opening for kids',
+      },
+    ],
+  },
+  {
+    id: 'match_theme_robots',
+    category: 'events',
+    filename: 'match_theme_robots.wav',
+    parts: [
+      {
+        text: 'Bip, bop! Zaczyna się Fabryka Robotów!',
+        style: 'playful, cheerful, bouncy friendly opening for kids',
+      },
+    ],
+  },
+  {
+    id: 'match_theme_pirates',
+    category: 'events',
+    filename: 'match_theme_pirates.wav',
+    parts: [
+      {
+        text: 'Ahoj! Płyniemy na Wyspę Skarbów!',
+        style: 'warm, joyful, spirited adventure opening for kids',
+      },
+    ],
+  },
+  {
+    id: 'match_theme_ocean',
+    category: 'events',
+    filename: 'match_theme_ocean.wav',
+    parts: [
+      {
+        text: 'Zanurzamy się! Przed wami Podwodna Rafa!',
+        style: 'warm, curious, sparkling underwater opening for kids',
+      },
+    ],
+  },
+  {
+    id: 'match_theme_winter',
+    category: 'events',
+    filename: 'match_theme_winter.wav',
+    parts: [
+      {
+        text: 'Brr, jak magicznie! Gramy w Krainie Śniegu!',
+        style: 'cozy, playful, shimmering winter fairy-tale opening for kids',
+      },
+    ],
+  },
+  {
+    id: 'match_theme_sweets',
+    category: 'events',
+    filename: 'match_theme_sweets.wav',
+    parts: [
+      {
+        text: 'Mmm, jak słodko! Witamy w Cukierni!',
+        style: 'warm, delighted, sweet and smiling opening for kids',
+      },
+    ],
+  },
+  {
+    id: 'match_theme_dragons',
+    category: 'events',
+    filename: 'match_theme_dragons.wav',
+    parts: [
+      {
+        text: 'Uwaga, gorąco! Wchodzimy do Krainy Smoków!',
+        style: 'playful, exciting, friendly fairy-tale opening for kids',
+      },
+    ],
+  },
+  {
+    id: 'match_theme_meadow',
+    category: 'events',
+    filename: 'match_theme_meadow.wav',
+    parts: [
+      {
+        text: 'Słoneczny dzień! Czas na grę na Łące!',
+        style: 'bright, sunny, cheerful and warm opening for kids',
+      },
+    ],
+  },
+  {
+    id: 'match_theme_music',
+    category: 'events',
+    filename: 'match_theme_music.wav',
+    parts: [
+      {
+        text: 'Kurtyna w górę! Zaczynamy Wielki Koncert!',
+        style: 'joyful, festive, lively stage opening for kids',
+      },
+    ],
+  },
+  {
+    id: 'match_theme_circus',
+    category: 'events',
+    filename: 'match_theme_circus.wav',
+    parts: [
+      {
+        text: 'Fanfary dla kotków! Zapraszamy do Wesołego Cyrku!',
+        style: 'cheerful, energetic, playful circus fanfare opening for kids',
+      },
+    ],
+  },
 ];
 
 /**
@@ -1079,6 +1211,25 @@ export const FEEDING_REACT_CLIPS: readonly { id: string; text: string }[] = [
   { id: 'feeding_react_3', text: 'Miau! Dziękuję bardzo!' },
   { id: 'feeding_react_4', text: 'Pychotka! Mam mnóstwo siły!' },
 ];
+
+export const MATCH_THEME_CLIP_IDS: readonly string[] = [
+  'match_theme_forest',
+  'match_theme_magic',
+  'match_theme_space',
+  'match_theme_robots',
+  'match_theme_pirates',
+  'match_theme_ocean',
+  'match_theme_winter',
+  'match_theme_sweets',
+  'match_theme_dragons',
+  'match_theme_meadow',
+  'match_theme_music',
+  'match_theme_circus',
+];
+
+export function getMatchThemeClipId(themeId: string): string {
+  return `match_theme_${themeId}`;
+}
 
 export const ROUND_LEFT_CLIP_IDS: Record<1 | 2 | 3, readonly string[]> = {
   3: ['round_left_3_a', 'round_left_3_b'],

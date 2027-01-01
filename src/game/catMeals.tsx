@@ -13,7 +13,8 @@ export interface CatMealMeta {
 
 const INK = '#2B333C';
 const STROKE = 2.5;
-const RECENT_LIMIT = 4;
+const RECENT_LIMIT = 6;
+const MEALS_POOL_MIGRATION_KEY = 'kocie-oczka-meals-pool-v2';
 
 export const CAT_MEALS: readonly CatMealMeta[] = [
   { id: 'meal-fish', name: 'Rybka', soundType: 'crunch' },
@@ -28,6 +29,25 @@ export const CAT_MEALS: readonly CatMealMeta[] = [
   { id: 'meal-onigiri', name: 'Onigiri', soundType: 'crunch' },
   { id: 'meal-cupcake', name: 'Babeczka', soundType: 'crunch' },
   { id: 'meal-pancakes', name: 'Naleśniki', soundType: 'crunch' },
+  { id: 'meal-salmon', name: 'Łosoś', soundType: 'crunch' },
+  { id: 'meal-broth', name: 'Rosołek', soundType: 'slurp' },
+  { id: 'meal-yogurt', name: 'Jogurt', soundType: 'slurp' },
+  { id: 'meal-crab', name: 'Krab', soundType: 'crunch' },
+  { id: 'meal-croissant', name: 'Croissant', soundType: 'crunch' },
+  { id: 'meal-waffle', name: 'Gofr', soundType: 'crunch' },
+  { id: 'meal-dumpling', name: 'Pierożki', soundType: 'crunch' },
+  { id: 'meal-smoothie', name: 'Koktajl', soundType: 'slurp' },
+];
+
+const NEW_MEAL_IDS: readonly MealId[] = [
+  'meal-salmon',
+  'meal-broth',
+  'meal-yogurt',
+  'meal-crab',
+  'meal-croissant',
+  'meal-waffle',
+  'meal-dumpling',
+  'meal-smoothie',
 ];
 
 export const MEAL_BY_ID: Record<MealId, CatMealMeta> = CAT_MEALS.reduce(
@@ -41,10 +61,31 @@ export const MEAL_BY_ID: Record<MealId, CatMealMeta> = CAT_MEALS.reduce(
 const ALL_MEAL_IDS: MealId[] = CAT_MEALS.map((m) => m.id);
 const VALID_MEAL_SET = new Set<string>(ALL_MEAL_IDS);
 
+function cryptoRandomIndex(maxExclusive: number): number {
+  if (maxExclusive <= 1) return 0;
+  try {
+    const c =
+      typeof globalThis !== 'undefined' ? (globalThis as { crypto?: Crypto }).crypto : undefined;
+    if (c && typeof c.getRandomValues === 'function') {
+      const limit = Math.floor(0x100000000 / maxExclusive) * maxExclusive;
+      const buf = new Uint32Array(1);
+      let value = 0;
+      do {
+        c.getRandomValues(buf);
+        value = buf[0];
+      } while (value >= limit);
+      return value % maxExclusive;
+    }
+  } catch {
+    // Fallback below if Web Crypto API is unavailable or restricted
+  }
+  return Math.floor(Math.random() * maxExclusive);
+}
+
 function shuffle<T>(items: readonly T[]): T[] {
   const copy = [...items];
   for (let i = copy.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = cryptoRandomIndex(i + 1);
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   return copy;
@@ -123,11 +164,53 @@ export function drawMealPairFromDeck(
 }
 
 /**
+ * One-time safe migration topping up a legacy 12-meal saved bag with the 8 newly added meal IDs
+ * in shuffled order while preserving existing recentIds and leaving all other decks untouched.
+ */
+export function migrateLegacyMealsDeck(rawDeck: PersistentDeck | null | undefined): PersistentDeck {
+  const sanitized = sanitizeMealsDeck(rawDeck);
+  if (sanitized.bag.length === 0 && sanitized.recentIds.length === 0) {
+    return sanitized;
+  }
+  const present = new Set<string>([...sanitized.bag, ...sanitized.recentIds]);
+  const missingNew = NEW_MEAL_IDS.filter((id) => !present.has(id));
+  if (missingNew.length === 0) {
+    return sanitized;
+  }
+  return {
+    bag: shuffle([...sanitized.bag, ...missingNew]),
+    recentIds: sanitized.recentIds,
+  };
+}
+
+function readMealsMigrationFlag(): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return true;
+    return window.localStorage.getItem(MEALS_POOL_MIGRATION_KEY) === '1';
+  } catch {
+    return true;
+  }
+}
+
+function markMealsMigrationDone(): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(MEALS_POOL_MIGRATION_KEY, '1');
+  } catch {
+    // Ignore storage write errors on restricted WebViews
+  }
+}
+
+/**
  * Draws a pair of distinct meals from the persistent global `meals` deck in localStorage.
- * Exhausts all 12 meals across 6 pairs before reshuffling, avoiding the last 4 drawn IDs at the boundary.
+ * Exhausts all 20 meals across 10 pairs before reshuffling, avoiding the last 6 drawn IDs at the boundary.
  */
 export function drawMealPair(): [MealId, MealId] {
-  const current = loadPersistentMealsDeck();
+  let current = loadPersistentMealsDeck();
+  if (!readMealsMigrationFlag()) {
+    current = migrateLegacyMealsDeck(current);
+    markMealsMigrationDone();
+  }
   const { pair, nextDeck } = drawMealPairFromDeck(current);
   savePersistentMealsDeck(nextDeck);
   return pair;
@@ -629,6 +712,374 @@ export function MealIcon({
             stroke={INK}
             strokeWidth="2.1"
           />
+        </g>
+      )}
+
+      {mealId === 'meal-salmon' && (
+        <g strokeLinecap="round" strokeLinejoin="round">
+          {/* Soft shadow */}
+          <ellipse cx="50" cy="78" rx="34" ry="6.5" fill="#E3DDF0" />
+          {/* Dark slate-blue outer salmon skin rim */}
+          <path
+            d="M17 50 C17 31 32 22 50 22 C68 22 83 31 83 50 C83 68 69 78 50 78 C31 78 17 68 17 50 Z"
+            fill="#5C768D"
+            stroke={INK}
+            strokeWidth={STROKE}
+          />
+          {/* Plump coral-salmon fillet face */}
+          <path
+            d="M22 49 C22 34 35 27 50 27 C65 27 78 34 78 49 C78 63 66 71 50 71 C34 71 22 63 22 49 Z"
+            fill="#FA8C67"
+            stroke={INK}
+            strokeWidth="2.2"
+          />
+          {/* Creamy salmon marbling curves */}
+          <path
+            d="M27 42 C36 39 45 36 53 31 M29 53 C41 49 54 44 68 36 M34 63 C46 59 59 53 73 45 M48 68 C58 65 67 60 74 54"
+            stroke="#FFE3D6"
+            strokeWidth="3.2"
+          />
+          {/* Center steak bone notch */}
+          <ellipse cx="50" cy="52" rx="7.5" ry="6.2" fill="#FFFDF8" stroke={INK} strokeWidth="2.1" />
+          <circle cx="50" cy="52" r="2.6" fill="#E9DFD4" />
+          {/* Fresh herb garnish leaf */}
+          <path
+            d="M64 26 C67 16 79 16 80 25 C73 29 67 29 64 26 Z"
+            fill="#7CC58B"
+            stroke={INK}
+            strokeWidth="2"
+          />
+          <path d="M66 25 C70 22 74 21 77 22" stroke="#4D8E5A" strokeWidth="1.6" />
+        </g>
+      )}
+
+      {mealId === 'meal-broth' && (
+        <g strokeLinecap="round" strokeLinejoin="round">
+          {/* Gentle warm steam curls */}
+          <path d="M36 27 C33 21 39 17 36 12" stroke="#B9ACD9" strokeWidth="2.4" />
+          <path d="M50 24 C47 18 53 14 50 9" stroke="#B9ACD9" strokeWidth="2.4" />
+          <path d="M64 27 C61 21 67 17 64 12" stroke="#B9ACD9" strokeWidth="2.4" />
+          {/* Soft shadow */}
+          <ellipse cx="50" cy="82" rx="33" ry="6" fill="#E3DDF0" />
+          {/* Warm terracotta-cream ceramic bowl */}
+          <path
+            d="M15 44 C17 70 30 81 50 81 C70 81 83 70 85 44 Z"
+            fill="#E79C6D"
+            stroke={INK}
+            strokeWidth={STROKE}
+          />
+          <path d="M20 60 C34 66 66 66 80 60" stroke="#F6C5A2" strokeWidth="4" />
+          {/* Bowl rim */}
+          <ellipse
+            cx="50"
+            cy="44"
+            rx="35"
+            ry="13"
+            fill="#FFF7EB"
+            stroke={INK}
+            strokeWidth={STROKE}
+          />
+          {/* Golden broth liquid */}
+          <ellipse
+            cx="50"
+            cy="44.5"
+            rx="29"
+            ry="9.4"
+            fill="#F6C95E"
+            stroke="#D69E2E"
+            strokeWidth="1.6"
+          />
+          {/* Floating carrot medallion */}
+          <circle cx="38" cy="45" r="5.6" fill="#F27D3D" stroke={INK} strokeWidth="1.8" />
+          <circle cx="38" cy="45" r="2" fill="#FBB380" />
+          {/* Floating tender noodle wave */}
+          <path d="M47 47 C52 43 57 49 62 45" stroke="#FFF1C2" strokeWidth="2.6" />
+          {/* Little herb dots */}
+          <circle cx="56" cy="41" r="2.2" fill="#63B375" stroke={INK} strokeWidth="1.3" />
+          <circle cx="66" cy="46" r="2" fill="#63B375" stroke={INK} strokeWidth="1.3" />
+          <circle cx="48" cy="41" r="1.6" fill="#63B375" />
+        </g>
+      )}
+
+      {mealId === 'meal-yogurt' && (
+        <g strokeLinecap="round" strokeLinejoin="round">
+          {/* Soft shadow */}
+          <ellipse cx="50" cy="82" rx="31" ry="6" fill="#E3DDF0" />
+          {/* Cute pastel spoon peeking out */}
+          <path
+            d="M66 43 L77 16 C78.5 13 83.5 15 82 18.5 L71 45 Z"
+            fill="#D8E0EB"
+            stroke={INK}
+            strokeWidth={STROKE}
+          />
+          {/* Yogurt bowl base */}
+          <path
+            d="M19 46 C20 71 31 81 50 81 C69 81 80 71 81 46 Z"
+            fill="#F4A8C4"
+            stroke={INK}
+            strokeWidth={STROKE}
+          />
+          <path d="M24 62 C36 67 64 67 76 62" stroke="#FCD3E2" strokeWidth="4" />
+          {/* Bowl rim */}
+          <ellipse
+            cx="50"
+            cy="46"
+            rx="31"
+            ry="11.5"
+            fill="#FFFFFF"
+            stroke={INK}
+            strokeWidth={STROKE}
+          />
+          {/* Creamy yogurt swirl peak */}
+          <path
+            d="M27 46 C28 36 41 32 50 32 C61 32 72 36 73 46 C64 52 36 52 27 46 Z"
+            fill="#FFFDFB"
+            stroke="#DFD6E8"
+            strokeWidth="1.8"
+          />
+          {/* Plump raspberry on top */}
+          <circle cx="47" cy="34" r="5" fill="#E04F76" stroke={INK} strokeWidth="2" />
+          <circle cx="54" cy="35" r="4.6" fill="#EC688B" stroke={INK} strokeWidth="2" />
+          <circle cx="50.5" cy="29" r="4.6" fill="#E04F76" stroke={INK} strokeWidth="2" />
+          <circle cx="49" cy="27.5" r="1.4" fill="#FFC9D8" />
+          {/* Tiny mint leaf */}
+          <path d="M40 31 C36 25 42 20 46 25 Z" fill="#76C488" stroke={INK} strokeWidth="1.7" />
+        </g>
+      )}
+
+      {mealId === 'meal-crab' && (
+        <g strokeLinecap="round" strokeLinejoin="round">
+          {/* Fresh lettuce leaf cushion */}
+          <path
+            d="M15 62 C18 48 34 45 50 48 C66 45 82 48 85 62 C82 77 66 83 50 80 C34 83 18 77 15 62 Z"
+            fill="#9BD89E"
+            stroke={INK}
+            strokeWidth={STROKE}
+          />
+          {/* Lower crab stick / claw stem */}
+          <path
+            d="M54 58 L71 72 C75 75 72 82 65 79 L47 64 Z"
+            fill="#FFF6EF"
+            stroke={INK}
+            strokeWidth={STROKE}
+          />
+          {/* Cute chunky coral-red crab claw */}
+          <path
+            d="M28 57 C19 42 28 21 50 20 C59 20 68 23 73 29 C65 30 57 34 53 40 C58 37 67 37 76 41 C77 56 64 68 48 68 C39 68 32 64 28 57 Z"
+            fill="#F46B5C"
+            stroke={INK}
+            strokeWidth={STROKE}
+          />
+          {/* Soft cream inner claw bevel */}
+          <path
+            d="M35 55 C32 45 36 33 49 28"
+            stroke="#FFD4CB"
+            strokeWidth="4.2"
+          />
+          <path d="M39 50 C37 43 40 36 47 32" stroke="#FFFFFF" strokeWidth="2.1" opacity="0.85" />
+          {/* Little shell ridge lines */}
+          <path d="M47 61 C54 61 60 58 64 53" stroke="#C9483B" strokeWidth="2.1" />
+          {/* Friendly little sparkles */}
+          <circle cx="24" cy="27" r="2.6" fill="#FFE89C" stroke={INK} strokeWidth="1.4" />
+          <circle cx="80" cy="26" r="2.2" fill="#FFE89C" stroke={INK} strokeWidth="1.3" />
+        </g>
+      )}
+
+      {mealId === 'meal-croissant' && (
+        <g strokeLinecap="round" strokeLinejoin="round">
+          {/* Soft shadow */}
+          <ellipse cx="50" cy="77" rx="35" ry="6.5" fill="#E3DDF0" />
+          {/* Left golden tip */}
+          <path
+            d="M12 63 C14 48 24 38 35 37 L37 66 C26 70 15 70 12 63 Z"
+            fill="#E39A46"
+            stroke={INK}
+            strokeWidth={STROKE}
+          />
+          {/* Right golden tip */}
+          <path
+            d="M88 63 C86 48 76 38 65 37 L63 66 C74 70 85 70 88 63 Z"
+            fill="#E39A46"
+            stroke={INK}
+            strokeWidth={STROKE}
+          />
+          {/* Left flaky roll */}
+          <path
+            d="M25 56 C24 34 36 25 46 28 L44 63 C35 64 26 63 25 56 Z"
+            fill="#EEAB56"
+            stroke={INK}
+            strokeWidth={STROKE}
+          />
+          {/* Right flaky roll */}
+          <path
+            d="M75 56 C76 34 64 25 54 28 L56 63 C65 64 74 63 75 56 Z"
+            fill="#EEAB56"
+            stroke={INK}
+            strokeWidth={STROKE}
+          />
+          {/* Center plump flaky crown */}
+          <path
+            d="M36 48 C35 23 65 23 64 48 C63 59 57 65 50 65 C43 65 37 59 36 48 Z"
+            fill="#F6BF6C"
+            stroke={INK}
+            strokeWidth={STROKE}
+          />
+          {/* Warm buttery highlights */}
+          <path d="M43 32 C47 29 53 29 57 32" stroke="#FFF0C8" strokeWidth="3.2" />
+          <path d="M31 39 C33 35 35 33 38 32" stroke="#FFF0C8" strokeWidth="2.4" />
+          <path d="M62 32 C65 33 67 35 69 39" stroke="#FFF0C8" strokeWidth="2.4" />
+        </g>
+      )}
+
+      {mealId === 'meal-waffle' && (
+        <g strokeLinecap="round" strokeLinejoin="round">
+          {/* Soft plate shadow */}
+          <ellipse cx="50" cy="81" rx="34" ry="6.2" fill="#E3DDF0" />
+          {/* Thick golden waffle body */}
+          <rect
+            x="16"
+            y="30"
+            width="68"
+            height="48"
+            rx="14"
+            fill="#D9903A"
+            stroke={INK}
+            strokeWidth={STROKE}
+          />
+          <rect
+            x="16"
+            y="24"
+            width="68"
+            height="46"
+            rx="14"
+            fill="#F6BE65"
+            stroke={INK}
+            strokeWidth={STROKE}
+          />
+          {/* Classic chunky waffle pockets (3 x 2 grid) */}
+          <rect x="25" y="32" width="13" height="12" rx="3" fill="#D78E38" stroke={INK} strokeWidth="1.8" />
+          <rect x="43.5" y="32" width="13" height="12" rx="3" fill="#D78E38" stroke={INK} strokeWidth="1.8" />
+          <rect x="62" y="32" width="13" height="12" rx="3" fill="#D78E38" stroke={INK} strokeWidth="1.8" />
+          <rect x="25" y="49" width="13" height="12" rx="3" fill="#D78E38" stroke={INK} strokeWidth="1.8" />
+          <rect x="43.5" y="49" width="13" height="12" rx="3" fill="#D78E38" stroke={INK} strokeWidth="1.8" />
+          <rect x="62" y="49" width="13" height="12" rx="3" fill="#D78E38" stroke={INK} strokeWidth="1.8" />
+          {/* Whipped cream puff */}
+          <path
+            d="M34 32 C34 22 44 20 50 20 C56 20 66 22 66 32 C66 38 34 38 34 32 Z"
+            fill="#FFFDFB"
+            stroke={INK}
+            strokeWidth={STROKE}
+          />
+          {/* Sweet strawberry on top */}
+          <path
+            d="M50 11 C57 11 60 19 54 25 C52 27 48 27 46 25 C40 19 43 11 50 11 Z"
+            fill="#EA5A6E"
+            stroke={INK}
+            strokeWidth="2.1"
+          />
+          <circle cx="47.5" cy="17.5" r="1.1" fill="#FFE3A3" />
+          <circle cx="52.5" cy="19.5" r="1.1" fill="#FFE3A3" />
+          <path d="M45 11 C48 14 52 14 55 11" stroke="#5EA96E" strokeWidth="2.4" />
+        </g>
+      )}
+
+      {mealId === 'meal-dumpling' && (
+        <g strokeLinecap="round" strokeLinejoin="round">
+          {/* Soft shadow */}
+          <ellipse cx="50" cy="79" rx="36" ry="7" fill="#E3DDF0" />
+          {/* Green bamboo leaf mat */}
+          <path
+            d="M14 68 C19 53 40 50 50 53 C60 50 81 53 86 68 C78 78 22 78 14 68 Z"
+            fill="#88CE92"
+            stroke={INK}
+            strokeWidth={STROKE}
+          />
+          {/* Back dumpling */}
+          <path
+            d="M38 56 C38 36 49 26 62 26 C75 26 85 37 85 55 C85 63 75 66 62 66 C48 66 38 63 38 56 Z"
+            fill="#FFF7EB"
+            stroke={INK}
+            strokeWidth={STROKE}
+          />
+          {/* Pleats on back dumpling */}
+          <path d="M51 30 L56 42 M62 27 L62 41 M73 30 L68 42" stroke="#D9CEBF" strokeWidth="2.1" />
+          {/* Front plump dumpling */}
+          <path
+            d="M16 60 C16 41 27 32 40 32 C53 32 64 42 64 60 C64 68 54 72 40 72 C26 72 16 68 16 60 Z"
+            fill="#FFFDF9"
+            stroke={INK}
+            strokeWidth={STROKE}
+          />
+          {/* Soft bottom shading */}
+          <path d="M23 64 C32 68 48 68 57 64" stroke="#EFE6DA" strokeWidth="3.2" />
+          {/* Pleats on front dumpling */}
+          <path d="M29 36 L34 48 M40 33 L40 47 M51 36 L46 48" stroke="#D4C7B7" strokeWidth="2.2" />
+          {/* Cute rosy cheeks on front dumpling */}
+          <ellipse cx="30" cy="59" rx="3.4" ry="2.1" fill="#F8C0CD" opacity="0.85" />
+          <ellipse cx="50" cy="59" rx="3.4" ry="2.1" fill="#F8C0CD" opacity="0.85" />
+          {/* Happy tiny eyes */}
+          <circle cx="34.5" cy="55.5" r="2.2" fill={INK} />
+          <circle cx="45.5" cy="55.5" r="2.2" fill={INK} />
+          <path d="M37.5 59.5 C39 61.3 41 61.3 42.5 59.5" stroke={INK} strokeWidth="1.8" />
+        </g>
+      )}
+
+      {mealId === 'meal-smoothie' && (
+        <g strokeLinecap="round" strokeLinejoin="round">
+          {/* Cute striped straw */}
+          <path
+            d="M55 42 L67 13 C68 10 73 12 72 15 L60 44 Z"
+            fill="#FFFDFB"
+            stroke={INK}
+            strokeWidth={STROKE}
+          />
+          <path d="M63 23 L68 25 M59 32 L64 34" stroke="#E86D8F" strokeWidth="2.6" />
+          {/* Soft shadow */}
+          <ellipse cx="50" cy="84" rx="26" ry="5.5" fill="#E3DDF0" />
+          {/* Glass body */}
+          <path
+            d="M27 39 L33 78 C34 83 66 83 67 78 L73 39 Z"
+            fill="#F9A8C6"
+            stroke={INK}
+            strokeWidth={STROKE}
+          />
+          {/* Layered peach-berry gradient stripe */}
+          <path
+            d="M30 58 C40 62 60 62 70 58 L67 78 C66 82 34 82 33 78 Z"
+            fill="#FCC29E"
+            stroke="none"
+          />
+          {/* Re-stroke glass outline crisply */}
+          <path
+            d="M27 39 L33 78 C34 83 66 83 67 78 L73 39 Z"
+            fill="none"
+            stroke={INK}
+            strokeWidth={STROKE}
+          />
+          {/* Cute vertical glass sheen */}
+          <path d="M34 45 L38 73" stroke="#FFFFFF" strokeWidth="3.2" opacity="0.7" />
+          {/* Fluffy domed cream lid / foam */}
+          <path
+            d="M24 41 C24 27 36 22 50 22 C64 22 76 27 76 41 Z"
+            fill="#FFFDFB"
+            stroke={INK}
+            strokeWidth={STROKE}
+          />
+          {/* Cute rim */}
+          <rect
+            x="22"
+            y="37"
+            width="56"
+            height="7"
+            rx="3.5"
+            fill="#FFFFFF"
+            stroke={INK}
+            strokeWidth={STROKE}
+          />
+          {/* Berry garnish resting on rim */}
+          <circle cx="34" cy="30" r="6.2" fill="#E45778" stroke={INK} strokeWidth="2.1" />
+          <circle cx="32" cy="28" r="1.7" fill="#FFCCD8" />
+          <path d="M31 24 C34 22 36 22 38 24" stroke="#5DA96E" strokeWidth="2.2" />
         </g>
       )}
     </svg>

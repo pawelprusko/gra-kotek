@@ -19,8 +19,17 @@ import {
 } from './GameModals';
 import { SpecialRoundOverlay } from './SpecialRoundOverlay';
 import { FinalMissionModal } from './FinalMissionModal';
+import { MatchThemeOverlay } from './MatchThemeOverlay';
 import { AmbientLifeLayer } from './AmbientLifeLayer';
 import { TrophyIcon } from '../game/avatarGadgets';
+import {
+  MATCH_THEME_BY_ID,
+  MATCH_THEME_PATTERN_TILE_SIZE,
+  MatchThemeCornerOrnament,
+  MatchThemeFloor,
+  MatchThemeMedallionIcon,
+  MatchThemeMedallionRing,
+} from '../game/matchThemes';
 import {
   ACCENT_PALETTES,
   COMBO_META,
@@ -29,6 +38,7 @@ import {
   type ChallengeCard,
   type ComboType,
   type EquippedGadgets,
+  type MatchThemeId,
   type Player,
   type SurpriseStory,
   type TournamentLength,
@@ -110,6 +120,9 @@ interface GameScreenProps {
   onFinalBannerStateChange?: (active: boolean) => void;
   onNormalRibbonStateChange?: (active: boolean) => void;
   isRulesOpen?: boolean;
+  matchThemeId?: MatchThemeId;
+  showMatchThemeIntro?: boolean;
+  onDismissMatchThemeIntro?: () => void;
 }
 
 interface ScoreFlash {
@@ -449,7 +462,11 @@ export function GameScreen({
   onFinalBannerStateChange,
   onNormalRibbonStateChange,
   isRulesOpen = false,
+  matchThemeId = 'forest',
+  showMatchThemeIntro = false,
+  onDismissMatchThemeIntro,
 }: GameScreenProps) {
+  const matchTheme = MATCH_THEME_BY_ID[matchThemeId] ?? MATCH_THEME_BY_ID.forest;
   const [showTwoPairs, setShowTwoPairs] = useState(false);
   const [showPauseModal, setShowPauseModal] = useState(false);
   const [previewingRoundEvent, setPreviewingRoundEvent] = useState(false);
@@ -690,16 +707,17 @@ export function GameScreen({
     ribbonTimerRef.current = window.setTimeout(checkFinish, minHoldMs);
   };
 
-  // Trigger light "Runda 1 / Y" ribbon AFTER the paw curtain finishes revealing a brand-new game (NOT on Resume!)
+  // Trigger light "Runda 1 / Y" ribbon AFTER the paw curtain AND MatchThemeOverlay finish (NOT on Resume!)
   useEffect(() => {
     if (!isRevealed) return;
+    if (showMatchThemeIntro) return;
     if (!showRound1Ribbon) return;
     if (round !== 1 || currentPlayerIndex !== startingPlayerIndex) return;
 
     onRound1RibbonConsumedRef.current?.();
     lastNormalRoundRef.current = 1;
     triggerRoundRibbon(1);
-  }, [isRevealed, showRound1Ribbon, round, currentPlayerIndex, startingPlayerIndex]);
+  }, [isRevealed, showMatchThemeIntro, showRound1Ribbon, round, currentPlayerIndex, startingPlayerIndex]);
 
   // Trigger light horizontal ribbon + subtle chime at start of normal rounds (non-special, non-final, round >= 2)
   useEffect(() => {
@@ -862,6 +880,7 @@ export function GameScreen({
   const isFinalMissionVisible = Boolean(
     pendingFinalPlayer &&
       isRevealed &&
+      !showMatchThemeIntro &&
       !showRound1Ribbon &&
       !isTurnTransitioning &&
       !isRoundTransition &&
@@ -878,6 +897,7 @@ export function GameScreen({
     pendingChallenge &&
       !pendingFinalPlayer &&
       isRevealed &&
+      !showMatchThemeIntro &&
       !showRound1Ribbon &&
       !isTurnTransitioning &&
       !isRoundTransition &&
@@ -981,6 +1001,7 @@ export function GameScreen({
       specialRoundPending ||
       previewingRoundEvent ||
       showPauseModal ||
+      showMatchThemeIntro ||
       isTurnTransitioning ||
       isRoundTransition
     ) {
@@ -1013,7 +1034,7 @@ export function GameScreen({
       triggerComboBurst('triple', 720);
       setConfettiVariant('triple');
       setConfettiKey((k) => k + 1);
-      if (!result.hasSurprise && !fromTwoPairs) {
+      if (!result.hasSurprise && !fromTwoPairs && !result.triggersFinalMission) {
         playVoiceClip('combo_triple');
       }
     } else if (combo === 'quad') {
@@ -1021,7 +1042,7 @@ export function GameScreen({
       triggerComboBurst('quad', 860);
       setConfettiVariant('quad');
       setConfettiKey((k) => k + 1);
-      if (!result.hasSurprise) {
+      if (!result.hasSurprise && !result.triggersFinalMission) {
         playVoiceClip('combo_quad');
       }
     }
@@ -1152,7 +1173,24 @@ export function GameScreen({
   void FinalRoundToastArtwork;
 
   return (
-    <div className="h-[100dvh] w-full overflow-hidden game-canvas paper-grain flex flex-col">
+    <div className="relative h-[100dvh] w-full overflow-hidden isolate game-canvas paper-grain flex flex-col">
+      {/* Zone 3: Seamless 60fps GPU-scrolled repeating match-theme pattern (zero background-position) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+      >
+        <div
+          className={`absolute will-change-transform ${matchTheme.patternAnimClass}`}
+          style={{
+            inset: -MATCH_THEME_PATTERN_TILE_SIZE,
+            backgroundImage: matchTheme.patternDataUri,
+            backgroundRepeat: 'repeat',
+            backgroundSize: `${MATCH_THEME_PATTERN_TILE_SIZE}px ${MATCH_THEME_PATTERN_TILE_SIZE}px`,
+            opacity: matchTheme.patternOpacity,
+          }}
+        />
+      </div>
+
       {/* Graduated warm amber glow overlays (smooth 1s cross-fade, zero text contrast loss) */}
       <div
         aria-hidden="true"
@@ -1247,6 +1285,7 @@ export function GameScreen({
         paused={Boolean(
           !isRevealed ||
             isRulesOpen ||
+            showMatchThemeIntro ||
             showTwoPairs ||
             pendingFinalPlayer ||
             isFinalMissionVisible ||
@@ -1280,10 +1319,10 @@ export function GameScreen({
         />
       )}
 
-      <div className="app-shell flex-1 min-h-0 safe-pt safe-pb flex flex-col gap-1.5">
-        {/* Clean Top HUD Bar: Partia X/Y · Cel: TARGET_SCORE pkt · Runda N (+ Finał! / Specjalna badge) | Cofnij | ? | Pauza */}
-        <header className="shrink-0 flex justify-between items-start gap-2 min-h-[50px]">
-          <div className="flex flex-col items-start justify-center gap-1 min-w-0">
+      <div className="relative z-[2] app-shell flex-1 min-h-0 safe-pt pb-[8px] flex flex-col gap-1">
+        {/* Clean Top HUD Bar: Partia X/Y · Cel: TARGET_SCORE pkt · Runda N + compact Match Theme pill | Cofnij | ? | Pauza */}
+        <header className="shrink-0 flex justify-between items-start gap-2 min-h-[46px]">
+          <div className="flex flex-col items-start justify-center gap-0.5 min-w-0 rounded-xl bg-[#FCFBF8]/92 backdrop-blur-[2px] border border-[#E6E0D6]/80 px-2 py-0.5 shadow-[0_2px_6px_-4px_rgba(38,48,56,0.2)]">
             <div className="flex items-baseline gap-2 min-w-0 flex-wrap">
               <span className="font-display font-extrabold text-[19px] sm:text-[21px] text-[#263038] tabular-nums leading-none whitespace-nowrap">
                 Partia {tournamentCurrentMatch}/{tournamentTotalMatches}
@@ -1399,7 +1438,7 @@ export function GameScreen({
         </header>
 
         {/* IMMUTABLE ORDER Scoreboard (Gracz 1 -> 2 -> 3 -> ... -> N; only #1 crown moves!) */}
-        <section aria-label="Wyniki graczy" className="shrink-0 pt-[14px]">
+        <section aria-label="Wyniki graczy" className="shrink-0 pt-[10px]">
           {isLargeCrew ? (
             /* Horizontal scroll strip for 5-8 players in fixed turn order */
             <div className="flex items-stretch gap-2 overflow-x-auto no-scrollbar pt-1 pb-1 snap-x">
@@ -1427,7 +1466,7 @@ export function GameScreen({
                       borderColor: isReadyForFinal ? '#D99B26' : isCurrent ? pPal.accent : '#DCD7CE',
                       borderBottomColor: isReadyForFinal ? '#A86E08' : isCurrent ? pPal.edge : '#C6C0B5',
                     }}
-                    className="relative shrink-0 min-w-[116px] snap-center rounded-2xl border-2 border-b-[3px] px-2 py-1.5 flex items-center gap-1.5 transition-colors duration-[250ms] ease-out"
+                    className="relative shrink-0 min-w-[116px] snap-center rounded-2xl border-2 border-b-[3px] px-2 py-1 flex items-center gap-1.5 transition-colors duration-[250ms] ease-out"
                   >
                     {isLeader && !isFlyingIntoThis && (
                       <span
@@ -1530,7 +1569,7 @@ export function GameScreen({
           ) : (
             /* 1-3 players single equal row, 4 players compact 2x2 grid — FIXED ORDER */
             <div
-              className={`grid gap-2 ${
+              className={`grid gap-1.5 ${
                 players.length === 1
                   ? 'grid-cols-1'
                   : players.length === 2
@@ -1565,10 +1604,10 @@ export function GameScreen({
                       borderColor: isReadyForFinal ? '#D99B26' : isCurrent ? pPal.accent : '#DCD7CE',
                       borderBottomColor: isReadyForFinal ? '#A86E08' : isCurrent ? pPal.edge : '#C6C0B5',
                     }}
-                    className={`relative rounded-2xl border-2 border-b-[3px] transition-colors duration-[250ms] ease-out flex flex-col gap-1 ${
+                    className={`relative rounded-2xl border-2 border-b-[3px] transition-colors duration-[250ms] ease-out flex flex-col gap-0.5 ${
                       isThree
-                        ? 'px-1.5 py-1.5 text-center items-center justify-center'
-                        : 'px-2 py-1.5'
+                        ? 'px-1.5 py-1 text-center items-center justify-center'
+                        : 'px-2 py-1'
                     }`}
                   >
                     {isLeader && !isFlyingIntoThis && (
@@ -1698,60 +1737,66 @@ export function GameScreen({
           )}
         </section>
 
-        {/* Active Turn Board (switches to calm neutral stone palette during round transitions) */}
-        <main
-          key={undoSlideKey > 0 ? `board-undo-${undoSlideKey}` : 'board-main'}
-          style={{
-            backgroundColor: isRoundTransition ? '#FAF9F6' : '#FFFFFF',
-            borderColor: isRoundTransition ? '#C9C3BB' : palette.border,
-            borderBottomColor: isRoundTransition ? '#B5AEA5' : palette.edge,
-          }}
-          className={`flex-1 min-h-0 rounded-3xl border-2 border-b-[5px] p-2.5 flex flex-col gap-2 shadow-[0_12px_26px_-14px_rgba(38,48,56,0.16)] transition-colors duration-[250ms] ease-out ${
-            undoSlideKey > 0 ? 'animate-slide-fade-back' : ''
-          }`}
-        >
-          {/* Active Turn Banner (neutral "Przygotujcie kości…" during round transitions) */}
-          {isRoundTransition ? (
-            <div
-              key={`turn-neutral-${round}`}
-              style={{ backgroundColor: '#F5F3EF', borderColor: '#C9C3BB' }}
-              className="shrink-0 h-[60px] rounded-2xl border-2 px-3.5 py-1.5 flex items-center justify-center gap-2.5 transition-colors duration-[250ms] ease-out"
-            >
-              {specialRoundPending ||
-              (activeRoundEvent && activeRoundEvent.round === round) ? (
-                <span
-                  aria-hidden="true"
-                  className="w-9 h-9 rounded-full bg-white border-2 border-[#C9C3BB] flex items-center justify-center text-[#6D655C] shrink-0"
-                >
-                  <Star className="w-[18px] h-[18px] fill-[#E8E2D8]" strokeWidth={2.2} />
-                </span>
-              ) : (
-                <DieFace
-                  value={Math.max(1, Math.min(6, round))}
-                  className="w-9 h-9 shrink-0"
-                  bgColor="#FFFDF7"
-                  borderColor="#6D655C"
-                  pipColor="#6D655C"
-                  edgeColor="#C9C3BB"
+        {/* Active Turn Board wrapped so crisp 84x84 "L" theme corners anchor strictly to outer board edges */}
+        <div className="relative flex-1 min-h-0 flex flex-col">
+          <MatchThemeCornerOrnament themeId={matchTheme.id} corner="tl" />
+          <MatchThemeCornerOrnament themeId={matchTheme.id} corner="tr" />
+          <MatchThemeCornerOrnament themeId={matchTheme.id} corner="bl" />
+          <MatchThemeCornerOrnament themeId={matchTheme.id} corner="br" />
+
+          <main
+            key={undoSlideKey > 0 ? `board-undo-${undoSlideKey}` : 'board-main'}
+            style={{
+              backgroundColor: isRoundTransition ? '#FAF9F6' : '#FFFFFF',
+              borderColor: isRoundTransition ? '#C9C3BB' : palette.border,
+              borderBottomColor: isRoundTransition ? '#B5AEA5' : palette.edge,
+            }}
+            className={`flex-1 min-h-0 rounded-3xl border-2 border-b-[5px] p-2 flex flex-col gap-1.5 shadow-[0_12px_26px_-14px_rgba(38,48,56,0.16)] transition-colors duration-[250ms] ease-out ${
+              undoSlideKey > 0 ? 'animate-slide-fade-back' : ''
+            }`}
+          >
+            {/* Active Turn Banner (neutral "Przygotujcie kości…" during round transitions) */}
+            {isRoundTransition ? (
+              <div
+                key={`turn-neutral-${round}`}
+                style={{ backgroundColor: '#F5F3EF', borderColor: '#C9C3BB' }}
+                className="shrink-0 h-[52px] rounded-2xl border-2 px-3 py-1 flex items-center justify-center gap-2 transition-colors duration-[250ms] ease-out"
+              >
+                {specialRoundPending ||
+                (activeRoundEvent && activeRoundEvent.round === round) ? (
+                  <span
+                    aria-hidden="true"
+                    className="w-8 h-8 rounded-full bg-white border-2 border-[#C9C3BB] flex items-center justify-center text-[#6D655C] shrink-0"
+                  >
+                    <Star className="w-[17px] h-[17px] fill-[#E8E2D8]" strokeWidth={2.2} />
+                  </span>
+                ) : (
+                  <DieFace
+                    value={Math.max(1, Math.min(6, round))}
+                    className="w-8 h-8 shrink-0"
+                    bgColor="#FFFDF7"
+                    borderColor="#6D655C"
+                    pipColor="#6D655C"
+                    edgeColor="#C9C3BB"
+                  />
+                )}
+                <p className="font-display font-extrabold text-[19px] sm:text-xl text-[#3D3A36] leading-tight whitespace-nowrap">
+                  Przygotujcie kości…
+                </p>
+              </div>
+            ) : (
+              <div
+                key={`turn-${currentPlayer.id}-${round}`}
+                style={{ backgroundColor: palette.soft, borderColor: palette.border }}
+                className="shrink-0 rounded-2xl border-2 px-2.5 py-1 flex items-center gap-2 overflow-visible animate-banner-slide transition-colors duration-[250ms] ease-out"
+              >
+                <CatAvatar
+                  style={currentPlayer.cat}
+                  color={currentPlayer.color}
+                  equipped={equippedGadgetsByPlayer[currentPlayer.id]}
+                  gadgetMode="full"
+                  className="w-10 h-10 shrink-0"
                 />
-              )}
-              <p className="font-display font-extrabold text-[20px] sm:text-xl text-[#3D3A36] leading-tight whitespace-nowrap">
-                Przygotujcie kości…
-              </p>
-            </div>
-          ) : (
-            <div
-              key={`turn-${currentPlayer.id}-${round}`}
-              style={{ backgroundColor: palette.soft, borderColor: palette.border }}
-              className="shrink-0 rounded-2xl border-2 px-3 py-1.5 flex items-center gap-2.5 overflow-visible animate-banner-slide transition-colors duration-[250ms] ease-out"
-            >
-              <CatAvatar
-                style={currentPlayer.cat}
-                color={currentPlayer.color}
-                equipped={equippedGadgetsByPlayer[currentPlayer.id]}
-                gadgetMode="full"
-                className="w-11 h-11 shrink-0"
-              />
               <div className="min-w-0 flex-1">
                 <p className="font-display font-extrabold text-xl text-[#263038] leading-tight truncate">
                   Kolej: {currentPlayer.name}
@@ -1868,9 +1913,9 @@ export function GameScreen({
               </p>
             </div>
           ) : (
-            /* Equal-height 2x2 Grid + enlarged centered embossed "2 PARY" medallion */
+            /* Equal-height 2x2 Grid + themed "2 PARY" medallion (corners live on outer <main> frame) */
             <div className={`relative flex-1 min-h-0 ${isRoundTransition ? 'pointer-events-none' : ''}`}>
-              <div className="w-full h-full grid grid-cols-2 grid-rows-2 gap-2.5">
+              <div className="w-full h-full grid grid-cols-2 grid-rows-2 gap-2">
                 {/* Top-Left: PARA */}
                 <button
                   type="button"
@@ -1881,28 +1926,28 @@ export function GameScreen({
                     borderColor: isRoundTransition ? '#C9C3BB' : palette.border,
                     borderBottomColor: isRoundTransition ? '#B5AEA5' : palette.edge,
                   }}
-                  className="h-full min-h-[164px] box-border rounded-tl-2xl rounded-tr-2xl rounded-bl-2xl rounded-br-[60px] token-btn px-2 pt-2 pb-[52px] flex flex-col items-center justify-center gap-1.5 cursor-pointer hover:brightness-[0.98] disabled:hover:brightness-100 transition-[transform,border-bottom-width,background-color,border-color,color] duration-[250ms] ease-out"
+                  className="h-full min-h-[138px] sm:min-h-[150px] box-border rounded-tl-2xl rounded-tr-2xl rounded-bl-2xl rounded-br-[56px] token-btn px-2 pt-1.5 pb-[40px] flex flex-col items-center justify-center gap-1 cursor-pointer hover:brightness-[0.98] disabled:hover:brightness-100 transition-[transform,border-bottom-width,background-color,border-color,color] duration-[250ms] ease-out"
                 >
                   <MiniDiceCluster
                     count={2}
                     value={COMBO_META.pair.sampleDie}
-                    sizeClass="w-8 h-8"
+                    sizeClass="w-7 h-7 sm:w-8 sm:h-8"
                   />
                   <p
                     style={{ color: isRoundTransition ? '#3D3A36' : '#263038' }}
-                    className="font-display font-extrabold text-[23px] leading-none transition-colors duration-[250ms] ease-out"
+                    className="font-display font-extrabold text-[22px] sm:text-[23px] leading-none transition-colors duration-[250ms] ease-out"
                   >
                     Para
                   </p>
                   <p
                     style={{ color: isRoundTransition ? '#57534E' : palette.text }}
-                    className="text-sm font-bold leading-none text-center transition-colors duration-[250ms] ease-out"
+                    className="text-[13px] sm:text-sm font-bold leading-none text-center transition-colors duration-[250ms] ease-out"
                   >
                     2 takie same
                   </p>
                   <p
                     style={{ color: isRoundTransition ? '#57534E' : palette.text }}
-                    className="text-base font-extrabold leading-none tabular-nums transition-colors duration-[250ms] ease-out"
+                    className="text-[15px] sm:text-base font-extrabold leading-none tabular-nums transition-colors duration-[250ms] ease-out"
                   >
                     +2 pkt
                   </p>
@@ -1918,28 +1963,28 @@ export function GameScreen({
                     borderColor: isRoundTransition ? '#C9C3BB' : palette.border,
                     borderBottomColor: isRoundTransition ? '#B5AEA5' : palette.edge,
                   }}
-                  className="h-full min-h-[164px] box-border rounded-tr-2xl rounded-tl-2xl rounded-br-2xl rounded-bl-[60px] token-btn px-2 pt-2 pb-[52px] flex flex-col items-center justify-center gap-1.5 cursor-pointer hover:brightness-[0.98] disabled:hover:brightness-100 transition-[transform,border-bottom-width,background-color,border-color,color] duration-[250ms] ease-out"
+                  className="h-full min-h-[138px] sm:min-h-[150px] box-border rounded-tr-2xl rounded-tl-2xl rounded-br-2xl rounded-bl-[56px] token-btn px-2 pt-1.5 pb-[40px] flex flex-col items-center justify-center gap-1 cursor-pointer hover:brightness-[0.98] disabled:hover:brightness-100 transition-[transform,border-bottom-width,background-color,border-color,color] duration-[250ms] ease-out"
                 >
                   <MiniDiceCluster
                     count={3}
                     value={COMBO_META.triple.sampleDie}
-                    sizeClass="w-7 h-7"
+                    sizeClass="w-[26px] h-[26px] sm:w-7 sm:h-7"
                   />
                   <p
                     style={{ color: isRoundTransition ? '#3D3A36' : '#263038' }}
-                    className="font-display font-extrabold text-[23px] leading-none transition-colors duration-[250ms] ease-out"
+                    className="font-display font-extrabold text-[22px] sm:text-[23px] leading-none transition-colors duration-[250ms] ease-out"
                   >
                     Trójka
                   </p>
                   <p
                     style={{ color: isRoundTransition ? '#57534E' : palette.text }}
-                    className="text-sm font-bold leading-none text-center transition-colors duration-[250ms] ease-out"
+                    className="text-[13px] sm:text-sm font-bold leading-none text-center transition-colors duration-[250ms] ease-out"
                   >
                     3 takie same
                   </p>
                   <p
                     style={{ color: isRoundTransition ? '#57534E' : palette.text }}
-                    className="text-base font-extrabold leading-none tabular-nums transition-colors duration-[250ms] ease-out"
+                    className="text-[15px] sm:text-base font-extrabold leading-none tabular-nums transition-colors duration-[250ms] ease-out"
                   >
                     +3 pkt
                   </p>
@@ -1955,30 +2000,30 @@ export function GameScreen({
                     borderColor: isRoundTransition ? '#C9C3BB' : palette.border,
                     borderBottomColor: isRoundTransition ? '#B5AEA5' : palette.edge,
                   }}
-                  className="h-full min-h-[164px] box-border rounded-bl-2xl rounded-tl-2xl rounded-br-2xl rounded-tr-[60px] token-btn px-1.5 pt-[52px] pb-2 flex flex-col items-center justify-center gap-1 cursor-pointer hover:brightness-[0.98] disabled:hover:brightness-100 transition-[transform,border-bottom-width,background-color,border-color,color] duration-[250ms] ease-out"
+                  className="h-full min-h-[138px] sm:min-h-[150px] box-border rounded-bl-2xl rounded-tl-2xl rounded-br-2xl rounded-tr-[56px] token-btn px-1.5 pt-[38px] pb-1.5 flex flex-col items-center justify-center gap-0.5 cursor-pointer hover:brightness-[0.98] disabled:hover:brightness-100 transition-[transform,border-bottom-width,background-color,border-color,color] duration-[250ms] ease-out"
                 >
                   <MiniDiceCluster
                     count={4}
                     value={COMBO_META.quad.sampleDie}
                     grid2x2
-                    sizeClass="w-7 h-7"
+                    sizeClass="w-6 h-6 sm:w-7 sm:h-7"
                   />
                   <p
                     style={{ color: isRoundTransition ? '#3D3A36' : '#263038' }}
-                    className="font-display font-extrabold text-[23px] leading-none transition-colors duration-[250ms] ease-out"
+                    className="font-display font-extrabold text-[21px] sm:text-[23px] leading-none transition-colors duration-[250ms] ease-out"
                   >
                     Czwórka
                   </p>
                   <p
                     style={{ color: isRoundTransition ? '#57534E' : palette.text }}
-                    className="text-sm font-bold leading-none text-center transition-colors duration-[250ms] ease-out"
+                    className="text-[13px] sm:text-sm font-bold leading-none text-center transition-colors duration-[250ms] ease-out"
                   >
                     4 takie same
                   </p>
                   <div className="inline-flex items-center gap-1.5 leading-none whitespace-nowrap">
                     <span
                       style={{ color: isRoundTransition ? '#57534E' : palette.text }}
-                      className="text-base font-extrabold tabular-nums transition-colors duration-[250ms] ease-out"
+                      className="text-[15px] sm:text-base font-extrabold tabular-nums transition-colors duration-[250ms] ease-out"
                     >
                       +4 pkt
                     </span>
@@ -1992,7 +2037,7 @@ export function GameScreen({
                             }
                           : undefined
                       }
-                      className="px-2 py-0.5 rounded-full bg-[#FFF3C9] border border-[#E6BD5A] text-[13px] font-extrabold text-[#6E4500] leading-none tabular-nums transition-colors duration-[250ms] ease-out"
+                      className="px-2 py-0.5 rounded-full bg-[#FFF3C9] border border-[#E6BD5A] text-[12px] sm:text-[13px] font-extrabold text-[#6E4500] leading-none tabular-nums transition-colors duration-[250ms] ease-out"
                     >
                       +{JACKPOT_BONUS}
                     </span>
@@ -2004,15 +2049,15 @@ export function GameScreen({
                   type="button"
                   disabled={isRoundTransition}
                   onClick={() => handleComboChoice('none', false)}
-                  className="h-full min-h-[164px] box-border rounded-br-2xl rounded-bl-2xl rounded-tr-2xl rounded-tl-[60px] token-btn border-[#C9C3BB] border-b-[#B5AEA5] bg-[#F5F3EF] hover:bg-[#ECE8E0] disabled:hover:bg-[#F5F3EF] px-2 pt-[52px] pb-2 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-[transform,border-bottom-width,background-color,border-color] duration-[250ms] ease-out"
+                  className="h-full min-h-[138px] sm:min-h-[150px] box-border rounded-br-2xl rounded-bl-2xl rounded-tr-2xl rounded-tl-[56px] token-btn border-[#C9C3BB] border-b-[#B5AEA5] bg-[#F5F3EF] hover:bg-[#ECE8E0] disabled:hover:bg-[#F5F3EF] px-2 pt-[40px] pb-1.5 flex flex-col items-center justify-center gap-1 cursor-pointer transition-[transform,border-bottom-width,background-color,border-color] duration-[250ms] ease-out"
                 >
-                  <span className="w-10 h-10 rounded-full bg-white border-2 border-[#CEC8BD] flex items-center justify-center text-[#52606A]">
+                  <span className="w-9 h-9 rounded-full bg-white border-2 border-[#CEC8BD] flex items-center justify-center text-[#52606A]">
                     <CircleSlash className="w-5 h-5" />
                   </span>
-                  <p className="font-display font-extrabold text-[22px] text-[#3D4A54] leading-none text-center">
+                  <p className="font-display font-extrabold text-[21px] sm:text-[22px] text-[#3D4A54] leading-none text-center">
                     Brak pary
                   </p>
-                  <p className="text-base font-bold text-[#52606A] leading-none tabular-nums">
+                  <p className="text-[15px] sm:text-base font-bold text-[#52606A] leading-none tabular-nums">
                     0 pkt
                   </p>
                 </button>
@@ -2027,13 +2072,17 @@ export function GameScreen({
                 />
               )}
 
-              {/* Centered embossed double-ring "2 PARY" gold token (+20–25% responsive medallion) */}
+              {/* Zone 1: Animated outer decorative ring ONLY (pointer-events-none, hitbox unchanged) */}
+              <MatchThemeMedallionRing themeId={matchTheme.id} muted={isRoundTransition} />
+
+              {/* Centered embossed "2 PARY" medallion (static, horizontal, high-contrast labels) */}
               <button
                 type="button"
                 disabled={isRoundTransition}
                 onClick={() => {
                   if (
                     isRoundTransition ||
+                    showMatchThemeIntro ||
                     showTwoPairs ||
                     feedback ||
                     pendingFinalPlayer ||
@@ -2064,28 +2113,61 @@ export function GameScreen({
                   setShowTwoPairs(true);
                 }}
                 aria-label="2 PARY — szansa"
-                className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-[clamp(104px,28vw,118px)] h-[clamp(104px,28vw,118px)] rounded-full bg-gradient-to-br from-[#FFF4C9] via-[#F5C74F] to-[#E8A828] border-[4px] border-white ring-2 flex flex-col items-center justify-center active:scale-90 transition-[transform,opacity,filter] duration-[250ms] ease-out cursor-pointer focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#6B5AA6] ${
+                style={
                   isRoundTransition
-                    ? 'opacity-80 saturate-[0.3] ring-[#B5AEA5] text-[#4E4842] shadow-sm'
-                    : 'ring-[#C99B2E] text-[#6E4500] animate-gold-pulse'
+                    ? undefined
+                    : {
+                        background: matchTheme.medallionGradient,
+                        color: matchTheme.medallionText,
+                        boxShadow: `0 0 0 2.5px ${matchTheme.medallionRing}, 0 8px 18px -8px ${matchTheme.medallionGlow}`,
+                      }
+                }
+                className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-[clamp(108px,29vw,122px)] h-[clamp(108px,29vw,122px)] rounded-full border-[4px] border-white flex flex-col items-center justify-center active:scale-90 transition-[transform,opacity,filter] duration-[250ms] ease-out cursor-pointer focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#6B5AA6] ${
+                  isRoundTransition
+                    ? 'bg-gradient-to-br from-[#F5F3EF] via-[#E8E2D8] to-[#D6CFC5] opacity-80 saturate-[0.3] ring-2 ring-[#B5AEA5] text-[#4E4842] shadow-sm'
+                    : ''
                 }`}
               >
-                <span className={`w-[calc(100%-16px)] h-[calc(100%-16px)] rounded-full border-2 flex flex-col items-center justify-center gap-0.5 ${
-                  isRoundTransition ? 'border-[#A8A095]/55' : 'border-[#D4A024]/70'
-                }`}>
-                  <Sparkles className="w-5 h-5" aria-hidden="true" />
-                  <span className="font-display font-extrabold text-[22px] leading-none tracking-tight">
+                <span
+                  style={
+                    isRoundTransition
+                      ? undefined
+                      : {
+                          borderColor: matchTheme.medallionInnerBorder,
+                          background: matchTheme.medallionDiscBg,
+                        }
+                  }
+                  className={`w-[calc(100%-14px)] h-[calc(100%-14px)] rounded-full border-2 flex flex-col items-center justify-center gap-0 ${
+                    isRoundTransition ? 'border-[#A8A095]/55' : ''
+                  }`}
+                >
+                  {isRoundTransition ? (
+                    <Sparkles className="w-[26px] h-[26px] shrink-0" aria-hidden="true" />
+                  ) : (
+                    <MatchThemeMedallionIcon
+                      themeId={matchTheme.id}
+                      className="w-[26px] h-[26px] sm:w-[28px] sm:h-[28px] shrink-0 mb-0.5"
+                    />
+                  )}
+                  <span className="font-display font-extrabold text-[20px] sm:text-[21px] leading-[1.02] tracking-tight whitespace-nowrap">
                     2 PARY
                   </span>
-                  <span className="text-[13px] font-extrabold leading-none">
+                  <span
+                    style={isRoundTransition ? undefined : { color: matchTheme.medallionSubtext }}
+                    className="text-[12px] sm:text-[12.5px] font-extrabold leading-none mt-0.5 whitespace-nowrap"
+                  >
                     Szansa
                   </span>
                 </span>
               </button>
             </div>
           )}
-        </main>
+          </main>
+        </div>
       </div>
+
+      {/* Full-bleed illustrated SVG floor with solid safe-area bottom fill */}
+      <MatchThemeFloor themeId={matchTheme.id} />
 
       {/* Overlays & Modals */}
       {showTwoPairs && (
@@ -2098,8 +2180,9 @@ export function GameScreen({
 
       {isFinalMissionVisible && pendingFinalPlayer && (
         <FinalMissionModal
-          key={pendingFinalPlayer.id}
+          key={`${pendingFinalPlayer.id}-${round}`}
           player={pendingFinalPlayer}
+          round={round}
           equipped={equippedGadgetsByPlayer[pendingFinalPlayer.id]}
           targetScore={targetScore}
           hasFailedOnce={Boolean(finalMissionFailedOnceByPlayer?.[pendingFinalPlayer.id])}
@@ -2158,6 +2241,18 @@ export function GameScreen({
           isPreview
           stage="modal"
           onClose={() => setPreviewingRoundEvent(false)}
+        />
+      )}
+
+      {showMatchThemeIntro && isRevealed && (
+        <MatchThemeOverlay
+          themeId={matchTheme.id}
+          tournamentCurrentMatch={tournamentCurrentMatch}
+          tournamentTotalMatches={tournamentTotalMatches}
+          voiceEnabled={voiceEnabled}
+          sfxEnabled={sfxEnabled}
+          musicEnabled={musicEnabled}
+          onDone={() => onDismissMatchThemeIntro?.()}
         />
       )}
     </div>

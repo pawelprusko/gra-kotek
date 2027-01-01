@@ -61,6 +61,7 @@ export function MatchWinnerScreen({
   const [confettiKey, setConfettiKey] = useState(0);
   const [selectedGadgetId, setSelectedGadgetId] = useState<GadgetId | null>(null);
   const [isConfirmingGadget, setIsConfirmingGadget] = useState(false);
+  const [isSlideLocked, setIsSlideLocked] = useState(false);
   const claimingRef = useRef(false);
   const gadgetVoiceTimerRef = useRef<number | null>(null);
   const cancelGadgetWaitRef = useRef<(() => void) | null>(null);
@@ -86,7 +87,17 @@ export function MatchWinnerScreen({
     setSelectedGadgetId(null);
     setIsConfirmingGadget(false);
     claimingRef.current = false;
-  }, [activeReward?.playerId, rewardQueue.length]);
+    if (pickerStep > 1 && isPickingReward) {
+      setIsSlideLocked(true);
+      const lockTimer = window.setTimeout(() => {
+        setIsSlideLocked(false);
+      }, 220);
+      return () => {
+        window.clearTimeout(lockTimer);
+      };
+    }
+    setIsSlideLocked(false);
+  }, [activeReward?.playerId, rewardQueue.length, pickerStep, isPickingReward]);
 
   useEffect(() => {
     if (!isRevealed) return;
@@ -154,7 +165,7 @@ export function MatchWinnerScreen({
   };
 
   const handleConfirmGadget = () => {
-    if (!rewardPlayer || !selectedGadgetId || claimingRef.current) return;
+    if (!rewardPlayer || !selectedGadgetId || claimingRef.current || isSlideLocked) return;
     claimingRef.current = true;
     setIsConfirmingGadget(true);
 
@@ -227,12 +238,15 @@ export function MatchWinnerScreen({
           </div>
         </header>
 
-        <main className="flex-1 min-h-0 flex flex-col justify-center gap-2.5 py-1.5 overflow-y-auto no-scrollbar">
+        <main className="flex-1 min-h-0 flex flex-col justify-center gap-2.5 py-1.5 overflow-y-auto overflow-x-hidden no-scrollbar">
           {isPickingReward && rewardPlayer && activeReward ? (
             /* Sequential gadget reward picker with live avatar preview */
             <section
+              key={`reward-${rewardPlayer.id}`}
               aria-label="Wybór nagrody dla kotka"
-              className="bg-white rounded-3xl border-2 border-[#E6BD5A] border-b-[5px] border-b-[#C99B2E] p-3.5 flex flex-col items-center gap-2.5 shadow-[0_14px_30px_-14px_rgba(110,69,0,0.26)] animate-modal-spring"
+              className={`bg-white rounded-3xl border-2 border-[#E6BD5A] border-b-[5px] border-b-[#C99B2E] p-3.5 flex flex-col items-center gap-2.5 shadow-[0_14px_30px_-14px_rgba(110,69,0,0.26)] ${
+                pickerStep > 1 ? 'animate-slide-fade-fwd' : 'animate-modal-spring'
+              }`}
             >
               <div className="text-center">
                 <p className="text-xs font-extrabold text-[#6E4500] uppercase tracking-wide flex items-center justify-center gap-1">
@@ -281,9 +295,9 @@ export function MatchWinnerScreen({
                     <button
                       key={gid}
                       type="button"
-                      disabled={isConfirmingGadget}
+                      disabled={isConfirmingGadget || isSlideLocked}
                       onClick={() => {
-                        if (isConfirmingGadget) return;
+                        if (isConfirmingGadget || isSlideLocked) return;
                         playGadgetPreviewPop(tileIdx);
                         setSelectedGadgetId(gid);
                       }}
@@ -309,7 +323,7 @@ export function MatchWinnerScreen({
 
               <button
                 type="button"
-                disabled={!selectedGadgetId || isConfirmingGadget}
+                disabled={!selectedGadgetId || isConfirmingGadget || isSlideLocked}
                 onClick={handleConfirmGadget}
                 className="w-full h-13 rounded-2xl token-btn token-primary font-display font-extrabold text-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
               >

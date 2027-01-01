@@ -44,7 +44,29 @@ export type MealId =
   | 'meal-egg'
   | 'meal-onigiri'
   | 'meal-cupcake'
-  | 'meal-pancakes';
+  | 'meal-pancakes'
+  | 'meal-salmon'
+  | 'meal-broth'
+  | 'meal-yogurt'
+  | 'meal-crab'
+  | 'meal-croissant'
+  | 'meal-waffle'
+  | 'meal-dumpling'
+  | 'meal-smoothie';
+
+export type MatchThemeId =
+  | 'forest'
+  | 'magic'
+  | 'space'
+  | 'robots'
+  | 'pirates'
+  | 'ocean'
+  | 'winter'
+  | 'sweets'
+  | 'dragons'
+  | 'meadow'
+  | 'music'
+  | 'circus';
 
 export type AudioMood = 'menu' | 'game' | 'summary';
 
@@ -481,6 +503,8 @@ export interface ActiveMatchState {
   phase?: 'feeding' | 'playing';
   feedingPlayerIndex?: number;
   currentMealPairIds?: [MealId, MealId] | null;
+  matchThemeId?: MatchThemeId;
+  matchThemeIntroShown?: boolean;
   players: Player[];
   currentPlayerIndex: number;
   startingPlayerIndex?: number;

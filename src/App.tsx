@@ -49,6 +49,7 @@ import {
 } from './game/tournament';
 import { equipGadget } from './game/avatarGadgets';
 import { drawMealPair } from './game/catMeals';
+import { drawMatchThemeId } from './game/matchThemes';
 import {
   clearActiveMatch,
   loadActiveMatch,
@@ -148,6 +149,7 @@ export default function App() {
     stage: 'intro' | 'modal';
   } | null>(null);
   const [specialRoundScoreFlashKey, setSpecialRoundScoreFlashKey] = useState(0);
+  const [showMatchThemeIntro, setShowMatchThemeIntro] = useState(false);
   const [showRound1Ribbon, setShowRound1Ribbon] = useState(false);
   const [isRoundTransition, setIsRoundTransition] = useState(false);
 
@@ -353,6 +355,7 @@ export default function App() {
     roundTransitionKindRef.current = 'none';
     setIsRoundTransition(false);
     setSpecialRoundPending(null);
+    setShowMatchThemeIntro(false);
     setShowRound1Ribbon(false);
     setFinalMissionToast(null);
     setModalMusicMode('none');
@@ -635,6 +638,7 @@ export default function App() {
     }
 
     const initialMealPair = drawMealPair();
+    const initialMatchThemeId = drawMatchThemeId();
 
     const newMatch: ActiveMatchState = {
       modeId: modeMeta.id,
@@ -653,6 +657,8 @@ export default function App() {
       phase: 'feeding',
       feedingPlayerIndex: 0,
       currentMealPairIds: initialMealPair,
+      matchThemeId: initialMatchThemeId,
+      matchThemeIntroShown: false,
       players,
       currentPlayerIndex: startingPlayerIndex,
       startingPlayerIndex,
@@ -692,25 +698,61 @@ export default function App() {
       phase: 'playing',
       feedingPlayerIndex: 0,
       currentMealPairIds: null,
+      matchThemeId: match.matchThemeId ?? drawMatchThemeId(),
       updatedAt: Date.now(),
     };
+    const needsThemeIntro = !playingMatch.matchThemeIntroShown;
     activeMatchRef.current = playingMatch;
     saveActiveMatch(playingMatch);
 
     runPawTransition(() => {
       clearPendingTurnOverlays();
-      roundTransitionKindRef.current = 'round1';
       setIsRoundTransition(true);
-      if (playingMatch.players.length > 1) {
-        queuedTurnOverlayPlayerRef.current = playingMatch.players[0];
+      if (needsThemeIntro) {
+        // Hold Round 1 voice & G1 turn overlay cleanly until MatchThemeOverlay closes!
+        setShowMatchThemeIntro(true);
+      } else {
+        roundTransitionKindRef.current = 'round1';
+        if (playingMatch.players.length > 1) {
+          queuedTurnOverlayPlayerRef.current = playingMatch.players[0];
+        }
+        setShowRound1Ribbon(true);
       }
-      setShowRound1Ribbon(true);
       setHomeSlideBack(false);
       setActiveMatch(playingMatch);
       setHadChallengeThisTurn(false);
       setPendingChallenge(null);
       setScreen('PLAYING');
     });
+  };
+
+  const handleDismissMatchThemeIntro = () => {
+    const match = activeMatchRef.current ?? activeMatch;
+    if (!match) {
+      setShowMatchThemeIntro(false);
+      setIsRoundTransition(false);
+      return;
+    }
+    const updatedMatch: ActiveMatchState = {
+      ...match,
+      matchThemeIntroShown: true,
+      updatedAt: Date.now(),
+    };
+    activeMatchRef.current = updatedMatch;
+    saveActiveMatch(updatedMatch);
+    setActiveMatch(updatedMatch);
+    setShowMatchThemeIntro(false);
+
+    if (updatedMatch.round === 1 && updatedMatch.history.length === 0) {
+      roundTransitionKindRef.current = 'round1';
+      setIsRoundTransition(true);
+      if (updatedMatch.players.length > 1) {
+        queuedTurnOverlayPlayerRef.current = updatedMatch.players[0];
+      }
+      setShowRound1Ribbon(true);
+    } else {
+      setIsRoundTransition(false);
+    }
   };
 
   const handleAdvanceFeeding = () => {
@@ -1159,6 +1201,7 @@ export default function App() {
     );
 
     const initialMealPair = drawMealPair();
+    const initialMatchThemeId = drawMatchThemeId();
 
     const nextMatch: ActiveMatchState = {
       ...activeMatch,
@@ -1181,6 +1224,8 @@ export default function App() {
       phase: 'feeding',
       feedingPlayerIndex: 0,
       currentMealPairIds: initialMealPair,
+      matchThemeId: initialMatchThemeId,
+      matchThemeIntroShown: false,
       updatedAt: Date.now(),
     };
 
@@ -1280,6 +1325,10 @@ export default function App() {
                   setScreen('FEEDING');
                 } else {
                   setHadChallengeThisTurn(Boolean(activeMatch?.eventState.hadTaskThisTurn));
+                  if (activeMatch && activeMatch.matchThemeIntroShown === false) {
+                    setIsRoundTransition(true);
+                    setShowMatchThemeIntro(true);
+                  }
                   setHomeSlideBack(false);
                   setScreen('PLAYING');
                 }
@@ -1383,6 +1432,9 @@ export default function App() {
             onCloseSpecialRound={handleCloseSpecialRound}
             showRound1Ribbon={showRound1Ribbon}
             onRound1RibbonConsumed={() => setShowRound1Ribbon(false)}
+            matchThemeId={activeMatch.matchThemeId ?? 'forest'}
+            showMatchThemeIntro={showMatchThemeIntro}
+            onDismissMatchThemeIntro={handleDismissMatchThemeIntro}
             onFinalBannerStateChange={(active) => {
               if (!active && roundTransitionKindRef.current === 'final') {
                 roundTransitionKindRef.current = 'none';

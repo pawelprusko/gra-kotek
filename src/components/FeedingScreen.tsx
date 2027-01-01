@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Play, Volume2, VolumeX } from 'lucide-react';
+import { Play, Volume2, VolumeX } from 'lucide-react';
 import { CatAvatar } from './CatAvatar';
 import { MEAL_BY_ID, MealIcon } from '../game/catMeals';
 import {
@@ -77,6 +77,7 @@ export function FeedingScreen({
   const [isMunching, setIsMunching] = useState(false);
   const [showSparkles, setShowSparkles] = useState(false);
   const [bubbleText, setBubbleText] = useState<string | null>(null);
+  const [isSlideLocked, setIsSlideLocked] = useState(false);
 
   const avatarWrapRef = useRef<HTMLDivElement | null>(null);
   const tileRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -130,6 +131,16 @@ export function FeedingScreen({
     setIsMunching(false);
     setShowSparkles(false);
     setBubbleText(null);
+    if (feedingPlayerIndex > 0) {
+      setIsSlideLocked(true);
+      const lockTimer = window.setTimeout(() => {
+        setIsSlideLocked(false);
+      }, 220);
+      return () => {
+        window.clearTimeout(lockTimer);
+      };
+    }
+    setIsSlideLocked(false);
   }, [player.id, feedingPlayerIndex, tournamentCurrentMatch]);
 
   // Play intro voice once per cat opening (after paw reveal completes)
@@ -227,7 +238,7 @@ export function FeedingScreen({
   };
 
   const handlePickMeal = (mealId: MealId) => {
-    if (hasChosenRef.current || hasAdvancedRef.current) return;
+    if (isSlideLocked || hasChosenRef.current || hasAdvancedRef.current) return;
     hasChosenRef.current = true;
 
     // Immediately interrupt any intro voice line that is still playing
@@ -279,6 +290,15 @@ export function FeedingScreen({
       setBubbleText(reaction.text);
       setStage('reacting');
 
+      // Non-last cats auto-advance after voice ends (+550ms) or 1900ms muted fallback.
+      // Last cat (N/N) waits for manual tap on "Zacznij rozgrywkę".
+      if (isLastCat) {
+        if (!isSoundMuted && voiceEnabled) {
+          playVoiceClip(reaction.id);
+        }
+        return;
+      }
+
       let voiceSettled = false;
       const scheduleAdvanceAfterVoice = (delayMs: number) => {
         if (voiceSettled || hasAdvancedRef.current) return;
@@ -306,7 +326,7 @@ export function FeedingScreen({
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden board-canvas paper-grain flex flex-col">
       {/* Intentionally NO AmbientLifeLayer on FeedingScreen for calm focus on cat & meal */}
-      <div className="relative z-10 app-shell flex-1 min-h-0 safe-pt safe-pb flex flex-col justify-between gap-2">
+      <div className="relative z-10 app-shell flex-1 min-h-0 safe-pt safe-pb flex flex-col justify-between gap-2 overflow-x-hidden">
         {/* Top bar: Progress | Sound toggle | Pomiń */}
         <header className="shrink-0 h-11 flex items-center justify-between gap-2">
           <div className="shrink-0 px-3 h-9 rounded-xl bg-white/90 border-2 border-[#D2C9E8] flex items-center justify-center">
@@ -343,6 +363,13 @@ export function FeedingScreen({
           </div>
         </header>
 
+        {/* Active player card (reuses Wizard slide-fade-in-fwd transition between cats) */}
+        <div
+          key={`feed-player-${feedingPlayerIndex}-${player.id}`}
+          className={`flex-1 min-h-0 flex flex-col justify-between gap-2 overflow-x-hidden ${
+            feedingPlayerIndex > 0 ? 'animate-slide-fade-fwd' : ''
+          }`}
+        >
         {/* Heading & Center Dressed Cat with Reaction Speech Bubble */}
         <main className="flex-1 min-h-0 flex flex-col items-center justify-center gap-2 text-center">
           <div className="shrink-0 flex flex-col items-center gap-0.5 px-2">
@@ -434,7 +461,7 @@ export function FeedingScreen({
             {mealPairIds.map((mealId) => {
               const meal = MEAL_BY_ID[mealId];
               const isSelected = selectedMealId === mealId;
-              const isDisabled = stage !== 'picking';
+              const isDisabled = stage !== 'picking' || isSlideLocked;
               return (
                 <button
                   key={mealId}
@@ -448,7 +475,7 @@ export function FeedingScreen({
                   className={`rounded-3xl border-2 border-b-[5px] px-2 py-3 flex flex-col items-center justify-center gap-1.5 min-h-[144px] sm:min-h-[156px] transition-all cursor-pointer active:translate-y-[2px] active:border-b-[3px] disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B5AA6] ${
                     isSelected
                       ? 'bg-[#FFF5CC] border-[#C98A18] border-b-[#9E6E08] opacity-90'
-                      : isDisabled
+                      : stage !== 'picking'
                       ? 'bg-white/75 border-[#DCD6E6] border-b-[#C5BDD4] opacity-45'
                       : 'bg-white border-[#D6CEE8] border-b-[#B5A8DF] hover:bg-[#FAF7FF] shadow-[0_10px_22px_-12px_rgba(69,56,112,0.24)]'
                   }`}
@@ -467,32 +494,24 @@ export function FeedingScreen({
             })}
           </div>
 
-          {/* Gentle shortcut button visible only while the reaction bubble is on screen */}
-          <div className="h-11 flex items-center justify-center">
-            {stage === 'reacting' && (
+          {/* Last cat (N/N) shows prominent manual start button after reaction bubble */}
+          <div className="min-h-[54px] flex items-center justify-center">
+            {stage === 'reacting' && isLastCat && (
               <button
                 type="button"
                 onClick={() => {
                   playClick();
                   finishAndAdvance();
                 }}
-                className="h-10 px-6 rounded-2xl token-btn token-primary font-display font-extrabold text-[16px] flex items-center justify-center gap-1.5 cursor-pointer animate-speech-bubble-pop"
+                className="h-[52px] w-full max-w-[300px] px-6 rounded-2xl token-btn token-primary font-display font-extrabold text-[18px] flex items-center justify-center gap-2 cursor-pointer animate-speech-bubble-pop"
               >
-                {isLastCat ? (
-                  <>
-                    <Play className="w-4 h-4 fill-current" />
-                    <span>Zaczynamy!</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Dalej</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
+                <Play className="w-4 h-4 fill-current shrink-0" />
+                <span className="whitespace-nowrap">Zacznij rozgrywkę</span>
               </button>
             )}
           </div>
         </footer>
+        </div>
       </div>
 
       {/* Floating cloned meal SVG flying along an arc to the cat's mouth */}

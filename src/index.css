@@ -1653,3 +1653,179 @@
   }
 }
 
+/* Match Themes (12 calm outer-ring decorations ONLY — inner "2 PARY" text stays static & horizontal) */
+@keyframes mt-sway {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+
+@keyframes mt-sparkle {
+  0%, 100% { opacity: 0.72; transform: scale(0.96) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.04) rotate(8deg); }
+}
+
+@keyframes mt-orbit {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes mt-gear-step {
+  0%, 12% { transform: rotate(0deg); }
+  25%, 37% { transform: rotate(30deg); }
+  50%, 62% { transform: rotate(60deg); }
+  75%, 87% { transform: rotate(90deg); }
+  100% { transform: rotate(120deg); }
+}
+
+@keyframes mt-wave {
+  0%, 100% { transform: translateY(-2.5px) rotate(-3deg); }
+  50% { transform: translateY(2.5px) rotate(3deg); }
+}
+
+@keyframes mt-float {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-4px) scale(1.03); }
+}
+
+@keyframes mt-spin-slow {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes mt-pulse-soft {
+  0%, 100% { transform: scale(0.97); }
+  50% { transform: scale(1.04); }
+}
+
+@keyframes mt-ember {
+  0%, 100% { opacity: 0.78; transform: scale(0.98); }
+  50% { opacity: 1; transform: scale(1.05); }
+}
+
+@keyframes mt-sun-turn {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes mt-beat {
+  0%, 100% { transform: scale(0.97); }
+  20% { transform: scale(1.045); }
+  45% { transform: scale(0.99); }
+  65% { transform: scale(1.025); }
+}
+
+@keyframes mt-marquee {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes mt-bulb-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.35; }
+}
+
+@keyframes mt-overlay-in {
+  0% { opacity: 0; transform: scale(0.88) translateY(14px); }
+  65% { opacity: 1; transform: scale(1.02) translateY(-2px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.animate-mt-sway { transform-origin: center; animation: mt-sway 4.4s ease-in-out infinite; }
+.animate-mt-sparkle { transform-origin: center; animation: mt-sparkle 3.6s ease-in-out infinite; }
+.animate-mt-orbit { transform-origin: center; animation: mt-orbit 7s linear infinite; }
+.animate-mt-gear-step { transform-origin: center; animation: mt-gear-step 6.2s cubic-bezier(0.35, 0.1, 0.25, 1) infinite; }
+.animate-mt-wave { transform-origin: center; animation: mt-wave 4.2s ease-in-out infinite; }
+.animate-mt-float { transform-origin: center; animation: mt-float 4.8s ease-in-out infinite; }
+.animate-mt-spin-slow { transform-origin: center; animation: mt-spin-slow 7s linear infinite; }
+.animate-mt-pulse-soft { transform-origin: center; animation: mt-pulse-soft 3.4s ease-in-out infinite; }
+.animate-mt-ember { transform-origin: center; animation: mt-ember 3.2s ease-in-out infinite; }
+.animate-mt-sun-turn { transform-origin: center; animation: mt-sun-turn 7s linear infinite; }
+.animate-mt-beat { transform-origin: center; animation: mt-beat 3.1s ease-in-out infinite; }
+.animate-mt-marquee { transform-origin: center; animation: mt-marquee 7s linear infinite; }
+.animate-mt-bulb-blink { animation: mt-bulb-blink 1.6s steps(2, end) infinite; }
+.animate-mt-overlay-in { animation: mt-overlay-in 360ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-mt-sway,
+  .animate-mt-sparkle,
+  .animate-mt-orbit,
+  .animate-mt-gear-step,
+  .animate-mt-wave,
+  .animate-mt-float,
+  .animate-mt-spin-slow,
+  .animate-mt-pulse-soft,
+  .animate-mt-ember,
+  .animate-mt-sun-turn,
+  .animate-mt-beat,
+  .animate-mt-marquee,
+  .animate-mt-bulb-blink {
+    animation: none !important;
+  }
+
+  .animate-mt-overlay-in {
+    transform: none !important;
+    animation: sr-backdrop-in 220ms ease-out both !important;
+  }
+}
+
+/* Seamless 60fps GPU background pattern drift (exact 144x144px period, zero background-position) */
+@keyframes mt-bg-down-right {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(144px, 144px, 0); }
+}
+
+@keyframes mt-bg-up-right {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(144px, -144px, 0); }
+}
+
+@keyframes mt-bg-up-left {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(-144px, -144px, 0); }
+}
+
+@keyframes mt-bg-down-left {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(-144px, 144px, 0); }
+}
+
+@keyframes mt-bg-right {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(144px, 0, 0); }
+}
+
+@keyframes mt-bg-up {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(0, -144px, 0); }
+}
+
+.animate-mt-bg-forest  { animation: mt-bg-down-right 38s linear infinite; }
+.animate-mt-bg-magic   { animation: mt-bg-up-right   34s linear infinite; }
+.animate-mt-bg-space   { animation: mt-bg-up-left    42s linear infinite; }
+.animate-mt-bg-robots  { animation: mt-bg-right      32s linear infinite; }
+.animate-mt-bg-pirates { animation: mt-bg-down-right 36s linear infinite; }
+.animate-mt-bg-ocean   { animation: mt-bg-up         30s linear infinite; }
+.animate-mt-bg-winter  { animation: mt-bg-down-left  32s linear infinite; }
+.animate-mt-bg-sweets  { animation: mt-bg-down-right 35s linear infinite; }
+.animate-mt-bg-dragons { animation: mt-bg-up-right   28s linear infinite; }
+.animate-mt-bg-meadow  { animation: mt-bg-up-left    40s linear infinite; }
+.animate-mt-bg-music   { animation: mt-bg-up-right   30s linear infinite; }
+.animate-mt-bg-circus  { animation: mt-bg-down-left  34s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-mt-bg-forest,
+  .animate-mt-bg-magic,
+  .animate-mt-bg-space,
+  .animate-mt-bg-robots,
+  .animate-mt-bg-pirates,
+  .animate-mt-bg-ocean,
+  .animate-mt-bg-winter,
+  .animate-mt-bg-sweets,
+  .animate-mt-bg-dragons,
+  .animate-mt-bg-meadow,
+  .animate-mt-bg-music,
+  .animate-mt-bg-circus {
+    animation: none !important;
+    transform: none !important;
+  }
+}
