@@ -13,9 +13,11 @@ import {
   type EquippedGadgets,
   type GadgetId,
   type GameModeId,
+  type GiftCardId,
   type MatchThemeId,
   type MatchWinnerPhaseState,
   type MealId,
+  type PlayerGiftPlan,
   type PlayerProfile,
   type SavedSquad,
   type TargetWins,
@@ -88,6 +90,36 @@ export interface PersistentAllDecks extends PersistentEventDecks {
   specialRounds: PersistentDeck;
   meals: PersistentDeck;
   matchThemes: PersistentDeck;
+  giftCards: PersistentDeck;
+}
+
+const VALID_GIFT_CARD_IDS = new Set<string>(['golden_roll', 'double_turn', 'cat_joker']);
+
+function isValidGiftCardId(value: unknown): value is GiftCardId {
+  return typeof value === 'string' && VALID_GIFT_CARD_IDS.has(value);
+}
+
+function normalizeGiftPlanFromStorage(
+  raw: unknown,
+  players: Array<{ id: string }>
+): Record<string, PlayerGiftPlan> {
+  const source =
+    raw && typeof raw === 'object' ? (raw as Record<string, Partial<PlayerGiftPlan>>) : {};
+  const result: Record<string, PlayerGiftPlan> = {};
+  const allowedTargets = new Set<number>([2, 4, 5]);
+  for (let i = 0; i < players.length; i += 1) {
+    const p = players[i];
+    const entry = source[p.id];
+    const targetRound =
+      entry && typeof entry.targetRound === 'number' && allowedTargets.has(entry.targetRound)
+        ? (entry.targetRound as 2 | 4 | 5)
+        : 4;
+    result[p.id] = {
+      targetRound,
+      usedThisMatch: Boolean(entry?.usedThisMatch),
+    };
+  }
+  return result;
 }
 
 const VALID_COLOR_SET = new Set<string>(ACCENT_ORDER);
@@ -500,6 +532,38 @@ export function parseActiveMatchRaw(raw: string | null): {
       ? Boolean(parsed.matchThemeIntroShown)
       : true;
 
+    const hasGiftPlan =
+      parsed.giftPlanByPlayer && typeof parsed.giftPlanByPlayer === 'object';
+    const giftPlanByPlayer = hasGiftPlan
+      ? normalizeGiftPlanFromStorage(parsed.giftPlanByPlayer, migratedPlayers)
+      : undefined;
+    const pendingGiftCardId: GiftCardId | null = isValidGiftCardId(parsed.pendingGiftCardId)
+      ? parsed.pendingGiftCardId
+      : null;
+    const pendingGiftPlayerId =
+      pendingGiftCardId &&
+      typeof parsed.pendingGiftPlayerId === 'string' &&
+      validPlayerIds.has(parsed.pendingGiftPlayerId)
+        ? parsed.pendingGiftPlayerId
+        : null;
+    const activeGiftCardId: GiftCardId | null = isValidGiftCardId(parsed.activeGiftCardId)
+      ? parsed.activeGiftCardId
+      : null;
+    const activeGiftPlayerId =
+      activeGiftCardId &&
+      typeof parsed.activeGiftPlayerId === 'string' &&
+      validPlayerIds.has(parsed.activeGiftPlayerId)
+        ? parsed.activeGiftPlayerId
+        : null;
+    const doubleTurnRemaining =
+      typeof parsed.doubleTurnRemaining === 'number' && parsed.doubleTurnRemaining > 0
+        ? Math.floor(parsed.doubleTurnRemaining)
+        : 0;
+    const doubleTurnStep: 1 | 2 | null =
+      parsed.doubleTurnStep === 1 || parsed.doubleTurnStep === 2
+        ? parsed.doubleTurnStep
+        : null;
+
     const match: ActiveMatchState = {
       modeId,
       targetScore,
@@ -519,6 +583,15 @@ export function parseActiveMatchRaw(raw: string | null): {
       currentMealPairIds,
       matchThemeId,
       matchThemeIntroShown,
+      giftPlanByPlayer,
+      pendingGiftCardId,
+      pendingGiftPlayerId,
+      activeGiftCardId,
+      activeGiftPlayerId,
+      doubleTurnRemaining,
+      doubleTurnStep,
+      suppressEventsThisTurn: Boolean(parsed.suppressEventsThisTurn),
+      lastTurnOpenedGift: Boolean(parsed.lastTurnOpenedGift),
       players: migratedPlayers,
       currentPlayerIndex,
       startingPlayerIndex: 0,
@@ -697,6 +770,7 @@ function cloneAllDecks(decks: PersistentAllDecks): PersistentAllDecks {
     specialRounds: cloneDeck(decks.specialRounds),
     meals: cloneDeck(decks.meals),
     matchThemes: cloneDeck(decks.matchThemes),
+    giftCards: cloneDeck(decks.giftCards),
   };
 }
 
@@ -742,6 +816,7 @@ export function loadPersistentDecks(): PersistentAllDecks | null {
           specialRounds: parseDeck(parsed.specialRounds),
           meals: parseDeck(parsed.meals),
           matchThemes: parseDeck(parsed.matchThemes),
+          giftCards: parseDeck(parsed.giftCards),
         };
         memoryPersistentDecks = cloneAllDecks(result);
         lastPersistentSaveFailed = false;
@@ -791,6 +866,7 @@ export function loadPersistentDecks(): PersistentAllDecks | null {
         specialRounds: parsedSpecial,
         meals: emptyDeck(),
         matchThemes: emptyDeck(),
+        giftCards: emptyDeck(),
       };
       savePersistentDecks(migrated);
       return cloneAllDecks(migrated);
@@ -829,6 +905,7 @@ export function savePersistentEventDecks(decks: PersistentEventDecks) {
     specialRounds: existing ? existing.specialRounds : emptyDeck(),
     meals: existing ? existing.meals : emptyDeck(),
     matchThemes: existing ? existing.matchThemes : emptyDeck(),
+    giftCards: existing ? existing.giftCards : emptyDeck(),
   });
 }
 
@@ -848,6 +925,7 @@ export function savePersistentSpecialDeck(deck: PersistentDeck) {
     specialRounds: deck,
     meals: existing ? existing.meals : emptyDeck(),
     matchThemes: existing ? existing.matchThemes : emptyDeck(),
+    giftCards: existing ? existing.giftCards : emptyDeck(),
   });
 }
 
@@ -867,6 +945,7 @@ export function savePersistentMealsDeck(deck: PersistentDeck) {
     specialRounds: existing ? existing.specialRounds : emptyDeck(),
     meals: deck,
     matchThemes: existing ? existing.matchThemes : emptyDeck(),
+    giftCards: existing ? existing.giftCards : emptyDeck(),
   });
 }
 
@@ -886,5 +965,26 @@ export function savePersistentMatchThemesDeck(deck: PersistentDeck) {
     specialRounds: existing ? existing.specialRounds : emptyDeck(),
     meals: existing ? existing.meals : emptyDeck(),
     matchThemes: deck,
+    giftCards: existing ? existing.giftCards : emptyDeck(),
+  });
+}
+
+export function loadPersistentGiftCardsDeck(): PersistentDeck | null {
+  const all = loadPersistentDecks();
+  return all ? all.giftCards : null;
+}
+
+export function savePersistentGiftCardsDeck(deck: PersistentDeck) {
+  const existing = loadPersistentDecks();
+  savePersistentDecks({
+    challenges: existing ? existing.challenges : emptyDeck(),
+    small: existing ? existing.small : emptyDeck(),
+    consolation: existing ? existing.consolation : emptyDeck(),
+    medium: existing ? existing.medium : emptyDeck(),
+    large: existing ? existing.large : emptyDeck(),
+    specialRounds: existing ? existing.specialRounds : emptyDeck(),
+    meals: existing ? existing.meals : emptyDeck(),
+    matchThemes: existing ? existing.matchThemes : emptyDeck(),
+    giftCards: deck,
   });
 }

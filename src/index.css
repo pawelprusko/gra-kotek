@@ -1829,3 +1829,302 @@
     transform: none !important;
   }
 }
+
+/* ============================================================================
+ * Pudełko Niespodzianki (Gift Box) Animations
+ * ============================================================================ */
+
+/* State A: very calm, subtle breathing (~4.2 s) so sleeping state clearly reads as waiting */
+@keyframes gift-sleep-breathe {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50%      { transform: translate3d(0, -1px, 0) scale(1.03); }
+}
+
+/* Quick wiggle when tapping a sleeping gift box */
+@keyframes gift-wiggle {
+  0%   { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  18%  { transform: translate3d(-2px, -2px, 0) rotate(-11deg) scale(1.06); }
+  38%  { transform: translate3d(2px, -3px, 0) rotate(11deg) scale(1.08); }
+  58%  { transform: translate3d(-1.5px, -1px, 0) rotate(-7deg) scale(1.04); }
+  78%  { transform: translate3d(1px, 0, 0) rotate(5deg) scale(1.01); }
+  100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+}
+
+/* State B: rotating golden sunburst behind ready gift box */
+@keyframes gift-sunburst-spin {
+  0%   { transform: rotate(0deg) scale(1); }
+  50%  { transform: rotate(180deg) scale(1.08); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+/* State B: energetic springy hop */
+@keyframes gift-ready-hop {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  16% { transform: translate3d(0, -7px, 0) rotate(-8deg) scale(1.1); }
+  30% { transform: translate3d(0, 1px, 0) rotate(3deg) scale(0.95); }
+  46% { transform: translate3d(0, -6px, 0) rotate(8deg) scale(1.09); }
+  62% { transform: translate3d(0, 0, 0) rotate(-2deg) scale(1); }
+}
+
+@keyframes gift-ready-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 212, 59, 0.68), 0 6px 14px -5px rgba(109, 40, 217, 0.55); }
+  50%      { box-shadow: 0 0 0 9px rgba(255, 212, 59, 0), 0 8px 20px -4px rgba(224, 161, 27, 0.8); }
+}
+
+/* Springy wake-up pop when gift wakes from Czeka -> OTWÓRZ! */
+@keyframes gift-wake-pop {
+  0%   { transform: scale(0.65) rotate(-8deg); }
+  42%  { transform: scale(1.35) rotate(8deg); }
+  70%  { transform: scale(0.94) rotate(-3deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+/* Golden shimmer sweep across Kolej strip on gift activation */
+@keyframes gift-banner-shimmer {
+  0%   { transform: translate3d(-120%, 0, 0) skewX(-22deg); opacity: 0; }
+  18%  { opacity: 0.92; }
+  72%  { opacity: 0.78; }
+  100% { transform: translate3d(240%, 0, 0) skewX(-22deg); opacity: 0; }
+}
+
+/* Wake-up radial flash centered at the Kolej gift slot (~420 ms) */
+@keyframes gift-wake-flash {
+  0%   { opacity: 0; transform: scale(0.5); }
+  30%  { opacity: 0.55; transform: scale(1.05); }
+  100% { opacity: 0; transform: scale(1.45); }
+}
+
+/* Expanding golden shockwave rings (activation & opening explosion) */
+@keyframes gift-shockwave {
+  0%   { transform: scale(0.15); opacity: 0.95; }
+  100% { transform: scale(2.8); opacity: 0; }
+}
+
+/* Radial activation firework stars shooting around Kolej strip */
+@keyframes gift-wake-particle {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.35);
+    opacity: 0;
+  }
+  16% {
+    opacity: 1;
+  }
+  62% {
+    transform: translate3d(calc(var(--gw-x) * 0.88), calc(var(--gw-y) * 0.88), 0) rotate(calc(var(--gw-r) * 0.7)) scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(var(--gw-x), calc(var(--gw-y) + 28px), 0) rotate(var(--gw-r)) scale(0.3);
+    opacity: 0;
+  }
+}
+
+/* Strong reminder pulse when child taps a combo tile before opening the gift */
+@keyframes gift-reminder-pulse {
+  0%   { transform: scale(1) rotate(0deg); }
+  20%  { transform: scale(1.22) rotate(-10deg); }
+  45%  { transform: scale(1.26) rotate(10deg); }
+  70%  { transform: scale(1.14) rotate(-6deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+/* Explosion Phase 1: anticipation squash & rapid shake (0–220 ms) */
+@keyframes gift-anticipation {
+  0%   { transform: translate3d(0, 0, 0) scale(1, 1) rotate(0deg); }
+  18%  { transform: translate3d(-5px, 4px, 0) scale(1.12, 0.86) rotate(-6deg); }
+  38%  { transform: translate3d(6px, 5px, 0) scale(1.16, 0.82) rotate(7deg); }
+  58%  { transform: translate3d(-6px, 6px, 0) scale(1.2, 0.78) rotate(-8deg); }
+  78%  { transform: translate3d(5px, 7px, 0) scale(1.24, 0.75) rotate(7deg); }
+  100% { transform: translate3d(0, 0, 0) scale(1.08, 0.92) rotate(0deg); }
+}
+
+/* Growing golden glow halo charging behind shaking box (0–220 ms) */
+@keyframes gift-charge-halo {
+  0%   { transform: scale(0.55); opacity: 0.25; }
+  100% { transform: scale(1.55); opacity: 0.95; }
+}
+
+/* Explosion Phase 2: blinding warm radial gold-white flash (~440 ms) */
+@keyframes gift-screen-flash {
+  0%   { opacity: 0; }
+  24%  { opacity: 0.94; }
+  100% { opacity: 0; }
+}
+
+/* Explosion Phase 2: flying lid rotation & fade */
+@keyframes gift-lid-fly {
+  0%   { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); opacity: 1; }
+  22%  { transform: translate3d(10px, -96px, 0) rotate(22deg) scale(1.12); opacity: 1; }
+  66%  { transform: translate3d(34px, -210px, 0) rotate(64deg) scale(0.95); opacity: 0.9; }
+  100% { transform: translate3d(48px, -265px, 0) rotate(90deg) scale(0.72); opacity: 0; }
+}
+
+/* Explosion Phase 2: base rebound pop & fade */
+@keyframes gift-base-pop {
+  0%   { transform: translate3d(0, 0, 0) scale(1, 1); opacity: 1; }
+  20%  { transform: translate3d(0, 8px, 0) scale(1.18, 0.82); opacity: 1; }
+  50%  { transform: translate3d(0, -6px, 0) scale(1.04, 1.06); opacity: 0.95; }
+  100% { transform: translate3d(0, 18px, 0) scale(0.84, 0.84); opacity: 0; }
+}
+
+/* Explosion Phase 2: radial particle burst with gravity arc */
+@keyframes gift-particle-burst {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.35);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  52% {
+    transform: translate3d(calc(var(--gp-x) * 0.86), calc(var(--gp-y) * 0.96), 0) rotate(calc(var(--gp-r) * 0.65)) scale(1.14);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(var(--gp-x), calc(var(--gp-y) + 86px), 0) rotate(var(--gp-r)) scale(0.4);
+    opacity: 0;
+  }
+}
+
+/* Smooth GiftModal card entrance after explosion (~650 ms) */
+@keyframes gift-modal-reveal {
+  0%   { transform: scale(0.55); opacity: 0; }
+  68%  { transform: scale(1.03); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* Golden roll subtle board glow */
+@keyframes gift-golden-border-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(230, 189, 90, 0.45); }
+  50%      { box-shadow: 0 0 0 5px rgba(230, 189, 90, 0.0); }
+}
+
+/* Brief toast ("Jeszcze jeden rzut!") */
+@keyframes gift-toast-pop {
+  0%   { transform: translate3d(0, 14px, 0) scale(0.82); opacity: 0; }
+  18%  { transform: translate3d(0, -3px, 0) scale(1.04); opacity: 1; }
+  30%  { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+  82%  { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+  100% { transform: translate3d(0, -10px, 0) scale(0.94); opacity: 0; }
+}
+
+.animate-gift-sleep-breathe {
+  animation: gift-sleep-breathe 4.2s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+.animate-gift-wiggle {
+  animation: gift-wiggle 0.42s ease-out;
+  transform-origin: center bottom;
+}
+
+.animate-gift-sunburst-spin {
+  animation: gift-sunburst-spin 6.5s linear infinite;
+  transform-origin: center center;
+}
+
+.animate-gift-ready-hop {
+  animation: gift-ready-hop 1.1s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+.animate-gift-ready-glow {
+  animation: gift-ready-glow 1.25s ease-in-out infinite;
+}
+
+.animate-gift-wake-pop {
+  animation: gift-wake-pop 0.56s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
+  transform-origin: center center;
+}
+
+.animate-gift-banner-shimmer {
+  animation: gift-banner-shimmer 0.72s cubic-bezier(0.25, 0.8, 0.35, 1) forwards;
+}
+
+.animate-gift-wake-flash {
+  animation: gift-wake-flash 0.42s ease-out forwards;
+  transform-origin: center center;
+}
+
+.animate-gift-shockwave {
+  animation: gift-shockwave 0.62s cubic-bezier(0.16, 0.84, 0.3, 1) forwards;
+  transform-origin: center center;
+}
+
+.animate-gift-wake-particle {
+  animation: gift-wake-particle 0.72s cubic-bezier(0.16, 0.86, 0.32, 1) forwards;
+  transform-origin: center center;
+}
+
+.animate-gift-reminder-pulse {
+  animation: gift-reminder-pulse 0.46s ease-out;
+  transform-origin: center center;
+}
+
+.animate-gift-anticipation {
+  animation: gift-anticipation 0.22s linear forwards;
+  transform-origin: center bottom;
+}
+
+.animate-gift-charge-halo {
+  animation: gift-charge-halo 0.22s ease-in forwards;
+  transform-origin: center center;
+}
+
+.animate-gift-screen-flash {
+  animation: gift-screen-flash 0.44s ease-out forwards;
+}
+
+.animate-gift-lid-fly {
+  animation: gift-lid-fly 0.92s cubic-bezier(0.22, 0.9, 0.32, 1) forwards;
+  transform-origin: center center;
+}
+
+.animate-gift-base-pop {
+  animation: gift-base-pop 0.78s cubic-bezier(0.22, 0.9, 0.32, 1) forwards;
+  transform-origin: center bottom;
+}
+
+.animate-gift-particle {
+  animation: gift-particle-burst 1.05s cubic-bezier(0.14, 0.86, 0.32, 1) forwards;
+  transform-origin: center center;
+}
+
+.animate-gift-modal-reveal {
+  animation: gift-modal-reveal 0.38s cubic-bezier(0.2, 0.95, 0.32, 1) forwards;
+  transform-origin: center center;
+}
+
+.animate-gift-golden-pulse {
+  animation: gift-golden-border-pulse 1.6s ease-in-out infinite;
+}
+
+.animate-gift-toast-pop {
+  animation: gift-toast-pop 1.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-gift-sleep-breathe,
+  .animate-gift-wiggle,
+  .animate-gift-sunburst-spin,
+  .animate-gift-ready-hop,
+  .animate-gift-ready-glow,
+  .animate-gift-wake-pop,
+  .animate-gift-banner-shimmer,
+  .animate-gift-wake-flash,
+  .animate-gift-shockwave,
+  .animate-gift-wake-particle,
+  .animate-gift-reminder-pulse,
+  .animate-gift-anticipation,
+  .animate-gift-charge-halo,
+  .animate-gift-screen-flash,
+  .animate-gift-lid-fly,
+  .animate-gift-base-pop,
+  .animate-gift-particle,
+  .animate-gift-modal-reveal,
+  .animate-gift-golden-pulse,
+  .animate-gift-toast-pop {
+    animation: none !important;
+  }
+}
+

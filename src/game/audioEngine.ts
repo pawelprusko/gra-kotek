@@ -2434,3 +2434,160 @@ export function playMatchThemeIntro() {
   scheduleCelestaBell(ac, dest, NOTE_FREQ.C5, now + 0.16, 0.48, 0.048, true);
   scheduleCelestaBell(ac, dest, NOTE_FREQ.F5, now + 0.22, 0.56, 0.042, true);
 }
+
+/** Playful soft wooden-box rattle when tapping a sleeping/waiting gift box. */
+export function playGiftRattle() {
+  if (!sfxEnabled) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  const ac = getCtx();
+  if (!ac) return;
+  const dest = ensureSfxBus(ac);
+  const noise = getNoiseBuffer(ac);
+  const now = ac.currentTime;
+
+  [0, 0.065, 0.13].forEach((off, i) => {
+    const t = now + off;
+    const src = ac.createBufferSource();
+    src.buffer = noise;
+    const bp = ac.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1600 + i * 260, t);
+    bp.Q.setValueAtTime(3.2, t);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.075 - i * 0.012, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(dest);
+    src.start(t);
+    src.stop(t + 0.06);
+  });
+
+  woodNote(NOTE_FREQ.G4, 0.01, 0.075, 0.042);
+  woodNote(NOTE_FREQ.B4, 0.08, 0.08, 0.036);
+}
+
+/** Bright gentle two-note chime announcing a gift box is ready to open on turn start. */
+export function playGiftReady() {
+  if (!sfxEnabled) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  const ac = getCtx();
+  if (!ac) return;
+  const dest = ensureSfxBus(ac);
+  const now = ac.currentTime;
+
+  warmTone(NOTE_FREQ.E5, 0, 0.2, 0.075, 'triangle', NOTE_FREQ.E5 * 1.01, 0.01);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.G5, now + 0.08, 0.36, 0.06, true);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.C6, now + 0.16, 0.48, 0.064, true);
+}
+
+/**
+ * Celebratory ~700 ms gift explosion SFX:
+ * 0–200 ms rising tension shimmer -> crisp lid pop -> sparkling upward chime arpeggio.
+ */
+export function playGiftBurst() {
+  if (!sfxEnabled) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  const ac = getCtx();
+  if (!ac) return;
+  const dest = ensureSfxBus(ac);
+  const now = ac.currentTime;
+
+  // Phase 1: 0–200 ms rising anticipation shimmer
+  warmTone(280, 0.0, 0.21, 0.065, 'triangle', 680, 0.015);
+  const shimmerSrc = ac.createBufferSource();
+  shimmerSrc.buffer = getWhooshBuffer(ac);
+  const shimmerBp = ac.createBiquadFilter();
+  shimmerBp.type = 'bandpass';
+  shimmerBp.Q.setValueAtTime(2.0, now);
+  shimmerBp.frequency.setValueAtTime(520, now);
+  shimmerBp.frequency.exponentialRampToValueAtTime(1900, now + 0.2);
+  const shimmerG = ac.createGain();
+  shimmerG.gain.setValueAtTime(0.0001, now);
+  shimmerG.gain.exponentialRampToValueAtTime(0.075, now + 0.18);
+  shimmerG.gain.exponentialRampToValueAtTime(0.0001, now + 0.23);
+  shimmerSrc.connect(shimmerBp);
+  shimmerBp.connect(shimmerG);
+  shimmerG.connect(dest);
+  shimmerSrc.start(now);
+  shimmerSrc.stop(now + 0.25);
+
+  // Phase 2: 205 ms crisp lid pop!
+  const popAt = 0.205;
+  warmTone(220, popAt, 0.12, 0.145, 'sine', 64, 0.006);
+  const popNoise = ac.createBufferSource();
+  popNoise.buffer = getNoiseBuffer(ac);
+  const popBp = ac.createBiquadFilter();
+  popBp.type = 'bandpass';
+  popBp.frequency.setValueAtTime(1400, now + popAt);
+  popBp.frequency.exponentialRampToValueAtTime(420, now + popAt + 0.12);
+  popBp.Q.setValueAtTime(1.4, now + popAt);
+  const popG = ac.createGain();
+  popG.gain.setValueAtTime(0.0001, now + popAt);
+  popG.gain.exponentialRampToValueAtTime(0.16, now + popAt + 0.008);
+  popG.gain.exponentialRampToValueAtTime(0.0001, now + popAt + 0.13);
+  popNoise.connect(popBp);
+  popBp.connect(popG);
+  popG.connect(dest);
+  popNoise.start(now + popAt);
+  popNoise.stop(now + popAt + 0.15);
+
+  // Phase 3: 240–700 ms sparkling upward chime arpeggio
+  const arpNotes = [
+    NOTE_FREQ.C5,
+    NOTE_FREQ.E5,
+    NOTE_FREQ.G5,
+    NOTE_FREQ.B5,
+    NOTE_FREQ.C6,
+    NOTE_FREQ.E6,
+  ];
+  arpNotes.forEach((freq, idx) => {
+    const off = 0.24 + idx * 0.068;
+    scheduleCelestaBell(ac, dest, freq, now + off, 0.42, 0.062 - idx * 0.004, true);
+  });
+}
+
+/** Confident cheerful confirmation chord when tapping "Super, gram!" in GiftModal. */
+export function playGiftConfirm() {
+  if (!sfxEnabled) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  const ac = getCtx();
+  if (!ac) return;
+  const dest = ensureSfxBus(ac);
+  const now = ac.currentTime;
+
+  woodNote(NOTE_FREQ.F4, 0, 0.14, 0.075);
+  woodNote(NOTE_FREQ.A4, 0.045, 0.16, 0.072);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.C5, now + 0.09, 0.32, 0.064, true);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.F5, now + 0.14, 0.4, 0.06, true);
+}
+
+/** Gentle playful nudge when tapping a combo tile before opening the ready gift. */
+export function playGiftReminder() {
+  if (!sfxEnabled) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  const ac = getCtx();
+  if (!ac) return;
+  const dest = ensureSfxBus(ac);
+  const now = ac.currentTime;
+
+  woodNote(NOTE_FREQ.E4, 0, 0.09, 0.062);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.G5, now + 0.06, 0.24, 0.048, true);
+}
+
+/** Upbeat two-hop fanfare when "Jeszcze jeden rzut!" triggers for double_turn. */
+export function playGiftDoubleTurnNext() {
+  if (!sfxEnabled) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  const ac = getCtx();
+  if (!ac) return;
+  const dest = ensureSfxBus(ac);
+  const now = ac.currentTime;
+
+  woodNote(NOTE_FREQ.C5, 0, 0.13, 0.072);
+  woodNote(NOTE_FREQ.E5, 0.07, 0.14, 0.075);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.G5, now + 0.13, 0.3, 0.064, true);
+  scheduleCelestaBell(ac, dest, NOTE_FREQ.C6, now + 0.2, 0.44, 0.066, true);
+}
+

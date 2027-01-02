@@ -463,6 +463,13 @@ export interface MatchWinnerPhaseState {
   isTournamentFinal: boolean;
 }
 
+export type GiftCardId = 'golden_roll' | 'double_turn' | 'cat_joker';
+
+export interface PlayerGiftPlan {
+  targetRound: 2 | 4 | 5;
+  usedThisMatch: boolean;
+}
+
 export interface TurnSnapshot {
   playerId: string;
   playerIndex: number;
@@ -486,6 +493,15 @@ export interface TurnSnapshot {
   previousCompletedFinalPlayerIds?: string[];
   previousPendingFinalMissionPlayerId?: string | null;
   previousFinalMissionFailedOnceByPlayer?: Record<string, boolean>;
+  previousGiftPlanByPlayer?: Record<string, PlayerGiftPlan>;
+  previousPendingGiftCardId?: GiftCardId | null;
+  previousPendingGiftPlayerId?: string | null;
+  previousActiveGiftCardId?: GiftCardId | null;
+  previousActiveGiftPlayerId?: string | null;
+  previousDoubleTurnRemaining?: number;
+  previousDoubleTurnStep?: 1 | 2 | null;
+  previousSuppressEventsThisTurn?: boolean;
+  previousLastTurnOpenedGift?: boolean;
 }
 
 export interface ActiveMatchState {
@@ -507,6 +523,15 @@ export interface ActiveMatchState {
   currentMealPairIds?: [MealId, MealId] | null;
   matchThemeId?: MatchThemeId;
   matchThemeIntroShown?: boolean;
+  giftPlanByPlayer?: Record<string, PlayerGiftPlan>;
+  pendingGiftCardId?: GiftCardId | null;
+  pendingGiftPlayerId?: string | null;
+  activeGiftCardId?: GiftCardId | null;
+  activeGiftPlayerId?: string | null;
+  doubleTurnRemaining?: number;
+  doubleTurnStep?: 1 | 2 | null;
+  suppressEventsThisTurn?: boolean;
+  lastTurnOpenedGift?: boolean;
   players: Player[];
   currentPlayerIndex: number;
   startingPlayerIndex?: number;

@@ -1138,6 +1138,50 @@ const TOURNAMENT_AND_FINAL_VOICE_MANIFEST: readonly VoiceClipEntry[] = [
       },
     ],
   },
+  {
+    id: 'gift_ready',
+    category: 'events',
+    filename: 'gift_ready.wav',
+    parts: [
+      {
+        text: 'Niespodzianka! Masz prezent, otwórz go!',
+        style: 'excited, joyful, warm and encouraging surprise cue for kids',
+      },
+    ],
+  },
+  {
+    id: 'gift_golden_roll',
+    category: 'events',
+    filename: 'gift_golden_roll.wav',
+    parts: [
+      {
+        text: 'Złoty rzut! W tym rzucie wszystkie punkty liczą się podwójnie!',
+        style: 'bright, triumphant, playful and crystal clear for kids',
+      },
+    ],
+  },
+  {
+    id: 'gift_double_turn',
+    category: 'events',
+    filename: 'gift_double_turn.wav',
+    parts: [
+      {
+        text: 'Podwójna kolejka! Rzucasz aż dwa razy z rzędu!',
+        style: 'cheerful, energetic, enthusiastic and smiling for kids',
+      },
+    ],
+  },
+  {
+    id: 'gift_cat_joker',
+    category: 'events',
+    filename: 'gift_cat_joker.wav',
+    parts: [
+      {
+        text: 'Koci joker! Po rzucie przekręć jedną dowolną kostkę i wybierz lepszy wynik!',
+        style: 'mischievous, warm, playful and encouraging for kids',
+      },
+    ],
+  },
 ];
 
 /**

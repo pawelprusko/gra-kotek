@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CircleSlash,
   Crown,
@@ -31,6 +32,15 @@ import {
   MatchThemeMedallionRing,
 } from '../game/matchThemes';
 import {
+  GIFT_CARD_META,
+  GiftBoxSvg,
+  GiftParticleSvg,
+  GiftSunburstSvg,
+  getActiveGiftPillLabel,
+  isGiftReadyForPlayer,
+  type GiftParticleShape,
+} from '../game/giftCards';
+import {
   ACCENT_PALETTES,
   COMBO_META,
   JACKPOT_BONUS,
@@ -38,8 +48,10 @@ import {
   type ChallengeCard,
   type ComboType,
   type EquippedGadgets,
+  type GiftCardId,
   type MatchThemeId,
   type Player,
+  type PlayerGiftPlan,
   type SurpriseStory,
   type TargetWins,
 } from '../game/types';
@@ -48,6 +60,9 @@ import {
   playClick,
   playCoin,
   playFinalRoundChime,
+  playGiftRattle,
+  playGiftReady,
+  playGiftReminder,
   playJackpot,
   playLeaderChange,
   playMiss,
@@ -100,6 +115,7 @@ interface GameScreenProps {
     isJackpot: boolean;
     leaderChanged: boolean;
     triggersFinalMission: boolean;
+    keptTurnForDouble?: boolean;
   };
   onAcceptSurprise: () => void;
   onFinalMissionSuccess: (dieValue: number) => void;
@@ -123,6 +139,49 @@ interface GameScreenProps {
   matchThemeId?: MatchThemeId;
   showMatchThemeIntro?: boolean;
   onDismissMatchThemeIntro?: () => void;
+  giftPlanByPlayer?: Record<string, PlayerGiftPlan>;
+  pendingGiftCardId?: GiftCardId | null;
+  activeGiftCardId?: GiftCardId | null;
+  activeGiftPlayerId?: string | null;
+  doubleTurnStep?: 1 | 2 | null;
+  doubleTurnToast?: { text: string; key: number } | null;
+  lastTurnOpenedGift?: boolean;
+  onOpenGift?: () => void;
+}
+
+interface WakeBurstParticle {
+  id: number;
+  dx: number;
+  dy: number;
+  rot: number;
+  size: number;
+  color: string;
+  shape: GiftParticleShape;
+  delayMs: number;
+}
+
+const WAKE_PARTICLE_COLORS = ['#FFD43B', '#FFF5B8', '#8B5CF6', '#35C9B9', '#F45D96', '#FFAE2B'];
+const WAKE_PARTICLE_SHAPES: GiftParticleShape[] = ['star', 'sparkle', 'star', 'ribbon'];
+
+function buildWakeBurstParticles(count = 18): WakeBurstParticle[] {
+  const list: WakeBurstParticle[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const ring = i % 2 === 0 ? 1.0 : 0.72;
+    const angle = (i / count) * Math.PI * 2 + ((i * 19) % 7 - 3) * 0.05;
+    const rx = 128 * ring + ((i * 13) % 18);
+    const ry = 88 * ring + ((i * 17) % 16);
+    list.push({
+      id: i,
+      dx: Math.round(Math.cos(angle) * rx - 18),
+      dy: Math.round(Math.sin(angle) * ry),
+      rot: (i % 2 === 0 ? 1 : -1) * (120 + ((i * 37) % 160)),
+      size: i % 3 === 0 ? 26 : i % 3 === 1 ? 20 : 14,
+      color: WAKE_PARTICLE_COLORS[i % WAKE_PARTICLE_COLORS.length],
+      shape: WAKE_PARTICLE_SHAPES[i % WAKE_PARTICLE_SHAPES.length],
+      delayMs: (i % 4) * 20,
+    });
+  }
+  return list;
 }
 
 interface ScoreFlash {
@@ -465,6 +524,14 @@ export function GameScreen({
   matchThemeId = 'forest',
   showMatchThemeIntro = false,
   onDismissMatchThemeIntro,
+  giftPlanByPlayer,
+  pendingGiftCardId = null,
+  activeGiftCardId = null,
+  activeGiftPlayerId = null,
+  doubleTurnStep = null,
+  doubleTurnToast = null,
+  lastTurnOpenedGift = false,
+  onOpenGift,
 }: GameScreenProps) {
   const matchTheme = MATCH_THEME_BY_ID[matchThemeId] ?? MATCH_THEME_BY_ID.forest;
   const [showTwoPairs, setShowTwoPairs] = useState(false);
@@ -531,6 +598,21 @@ export function GameScreen({
   const [pinnedBadgeKey, setPinnedBadgeKey] = useState(0);
 
   const [turnDieValue, setTurnDieValue] = useState<number>(5);
+  const [giftWiggleKey, setGiftWiggleKey] = useState(0);
+  const [giftReminderKey, setGiftReminderKey] = useState(0);
+  const [giftRevealedTurnKey, setGiftRevealedTurnKey] = useState<string | null>(null);
+  const [wakeBurst, setWakeBurst] = useState<{ x: number; y: number; key: number } | null>(null);
+  const [wakePopKey, setWakePopKey] = useState(0);
+  const giftAnchorRef = useRef<HTMLDivElement | null>(null);
+  const giftBoxCenterRef = useRef<HTMLSpanElement | null>(null);
+  const lastGiftReadySfxKeyRef = useRef<string | null>(null);
+  const lastGiftReadyVoiceKeyRef = useRef<string | null>(null);
+  const lastWakeAnimKeyRef = useRef<string | null>(null);
+  const pendingWakeAnimRef = useRef<string | null>(null);
+  const giftReadySfxTimerRef = useRef<number | null>(null);
+  const giftReadyVoiceTimerRef = useRef<number | null>(null);
+  const wakeBurstTimerRef = useRef<number | null>(null);
+  const wakeBurstParticles = useMemo(() => buildWakeBurstParticles(18), []);
   const lastAnnouncedRoundRef = useRef<number | null>(null);
   const lastNormalRoundRef = useRef<number>(round);
   const lastSpecialFlashKeyRef = useRef<number>(0);
@@ -616,6 +698,9 @@ export function GameScreen({
       if (exitTimerRef.current !== null) window.clearTimeout(exitTimerRef.current);
       if (multiFlashTimerRef.current !== null) window.clearTimeout(multiFlashTimerRef.current);
       if (comboBurstTimerRef.current !== null) window.clearTimeout(comboBurstTimerRef.current);
+      if (giftReadySfxTimerRef.current !== null) window.clearTimeout(giftReadySfxTimerRef.current);
+      if (giftReadyVoiceTimerRef.current !== null) window.clearTimeout(giftReadyVoiceTimerRef.current);
+      if (wakeBurstTimerRef.current !== null) window.clearTimeout(wakeBurstTimerRef.current);
       clearBannerTimers();
       setFinalRoundIntensity(0);
       setModalMusicMode('none');
@@ -991,6 +1076,145 @@ export function GameScreen({
   const nextPlayerIndex = (currentPlayerIndex + 1) % players.length;
   const nextPlayer = players[nextPlayerIndex];
 
+  const currentGiftPlan = giftPlanByPlayer?.[currentPlayer.id] ?? null;
+  const isActiveGiftForCurrentPlayer = Boolean(
+    activeGiftCardId && activeGiftPlayerId === currentPlayer.id
+  );
+  const isGoldenRollActive = isActiveGiftForCurrentPlayer && activeGiftCardId === 'golden_roll';
+  const isCatJokerActive = isActiveGiftForCurrentPlayer && activeGiftCardId === 'cat_joker';
+  const isDoubleTurnActive = isActiveGiftForCurrentPlayer && activeGiftCardId === 'double_turn';
+  const giftTurnKey = `${tournamentCurrentMatch}-${round}-${currentPlayer.id}`;
+  const giftReadyForActivePlayer = isGiftReadyForPlayer({
+    plan: currentGiftPlan,
+    round,
+    score: currentPlayer.score,
+    targetScore,
+    isDoubleTurnSecondRoll: isDoubleTurnActive && doubleTurnStep === 2,
+    hasActiveGiftForPlayer: isActiveGiftForCurrentPlayer,
+    hasPendingGiftForPlayer: Boolean(pendingGiftCardId),
+    lastTurnOpenedGift,
+  });
+  // Visual reveal is strictly keyed per match-round-player so changing turns synchronously
+  // hides OTWÓRZ! (shows calm Czeka + bright tiles) with zero leaked frames before/during splashscreen.
+  const giftVisualRevealed =
+    giftReadyForActivePlayer && giftRevealedTurnKey === giftTurnKey;
+  const showGiftSleeping = Boolean(
+    currentGiftPlan &&
+      !currentGiftPlan.usedThisMatch &&
+      !giftVisualRevealed &&
+      !isActiveGiftForCurrentPlayer &&
+      !pendingGiftCardId
+  );
+  const showGiftUsed = Boolean(
+    currentGiftPlan &&
+      currentGiftPlan.usedThisMatch &&
+      !isActiveGiftForCurrentPlayer &&
+      !pendingGiftCardId
+  );
+
+  const canAnnounceGift =
+    giftReadyForActivePlayer &&
+    isRevealed &&
+    !showMatchThemeIntro &&
+    !showRound1Ribbon &&
+    !isTurnTransitioning &&
+    !isRoundTransition &&
+    !normalRibbon &&
+    !finalBanner &&
+    !specialRoundPending &&
+    !previewingRoundEvent &&
+    !isFinalMissionVisible &&
+    !pendingChallenge &&
+    !pendingSurprise &&
+    !pendingGiftCardId &&
+    !showPauseModal &&
+    !feedback;
+
+  // Frame-exact atomic reveal before browser paint:
+  // 1) Flip giftRevealedTurnKey -> mounts OTWÓRZ! box + dims 4 tiles
+  // 2) On that exact pre-paint commit, measure giftBoxCenterRef and trigger wake firework + playGiftReady()
+  useLayoutEffect(() => {
+    if (!canAnnounceGift) return;
+
+    if (giftRevealedTurnKey !== giftTurnKey) {
+      pendingWakeAnimRef.current = giftTurnKey;
+      setGiftRevealedTurnKey(giftTurnKey);
+      return;
+    }
+
+    if (pendingWakeAnimRef.current !== giftTurnKey) return;
+    pendingWakeAnimRef.current = null;
+
+    if (lastWakeAnimKeyRef.current !== giftTurnKey) {
+      lastWakeAnimKeyRef.current = giftTurnKey;
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
+      if (!prefersReduced && typeof window !== 'undefined') {
+        const rect =
+          giftBoxCenterRef.current?.getBoundingClientRect() ??
+          giftAnchorRef.current?.getBoundingClientRect();
+        const cx = rect ? rect.left + rect.width / 2 : window.innerWidth - 96;
+        const cy = rect ? rect.top + rect.height / 2 : 168;
+        const burstKey = Date.now();
+        setWakePopKey(burstKey);
+        setWakeBurst({ x: cx, y: cy, key: burstKey });
+        if (wakeBurstTimerRef.current !== null) window.clearTimeout(wakeBurstTimerRef.current);
+        wakeBurstTimerRef.current = window.setTimeout(() => {
+          wakeBurstTimerRef.current = null;
+          setWakeBurst(null);
+        }, 780);
+      }
+    }
+
+    if (lastGiftReadySfxKeyRef.current !== giftTurnKey) {
+      lastGiftReadySfxKeyRef.current = giftTurnKey;
+      playGiftReady();
+    }
+  }, [canAnnounceGift, giftRevealedTurnKey, giftTurnKey]);
+
+  // Voice cue starts strictly after splashscreen exit + playGiftReady() chime (StrictMode-safe).
+  useEffect(() => {
+    if (!canAnnounceGift || !giftVisualRevealed) return;
+    if (lastGiftReadyVoiceKeyRef.current === giftTurnKey) return;
+
+    if (giftReadyVoiceTimerRef.current !== null) {
+      window.clearTimeout(giftReadyVoiceTimerRef.current);
+    }
+
+    const timer = window.setTimeout(() => {
+      giftReadyVoiceTimerRef.current = null;
+      if (lastGiftReadyVoiceKeyRef.current === giftTurnKey) return;
+      if (!isRoundVoiceActiveOrPending()) {
+        lastGiftReadyVoiceKeyRef.current = giftTurnKey;
+        stopLongSpeech();
+        playVoiceClip('gift_ready');
+      } else {
+        giftReadyVoiceTimerRef.current = window.setTimeout(() => {
+          giftReadyVoiceTimerRef.current = null;
+          if (lastGiftReadyVoiceKeyRef.current === giftTurnKey) return;
+          lastGiftReadyVoiceKeyRef.current = giftTurnKey;
+          stopLongSpeech();
+          playVoiceClip('gift_ready');
+        }, 1200);
+      }
+    }, 360);
+    giftReadyVoiceTimerRef.current = timer;
+
+    return () => {
+      if (giftReadyVoiceTimerRef.current === timer) {
+        window.clearTimeout(timer);
+        giftReadyVoiceTimerRef.current = null;
+      }
+    };
+  }, [canAnnounceGift, giftVisualRevealed, giftTurnKey]);
+
+  const triggerGiftReminder = () => {
+    playGiftReminder();
+    setGiftReminderKey((k) => k + 1);
+  };
+
   const handleComboChoice = (combo: ComboType, fromTwoPairs = false) => {
     if (
       submitLockRef.current ||
@@ -998,6 +1222,7 @@ export function GameScreen({
       pendingFinalPlayer ||
       pendingChallenge ||
       pendingSurprise ||
+      pendingGiftCardId ||
       specialRoundPending ||
       previewingRoundEvent ||
       showPauseModal ||
@@ -1005,6 +1230,15 @@ export function GameScreen({
       isTurnTransitioning ||
       isRoundTransition
     ) {
+      return;
+    }
+
+    if (giftReadyForActivePlayer) {
+      if (!giftVisualRevealed) {
+        pendingWakeAnimRef.current = giftTurnKey;
+        setGiftRevealedTurnKey(giftTurnKey);
+      }
+      triggerGiftReminder();
       return;
     }
 
@@ -1130,6 +1364,15 @@ export function GameScreen({
     setPreviewingRoundEvent(false);
     setMultiScoreFlashes([]);
     lastAnnouncedRoundRef.current = null;
+    lastGiftReadyVoiceKeyRef.current = null;
+    if (giftReadySfxTimerRef.current !== null) {
+      window.clearTimeout(giftReadySfxTimerRef.current);
+      giftReadySfxTimerRef.current = null;
+    }
+    if (giftReadyVoiceTimerRef.current !== null) {
+      window.clearTimeout(giftReadyVoiceTimerRef.current);
+      giftReadyVoiceTimerRef.current = null;
+    }
     submitLockRef.current = false;
     setFeedback(null);
     setComboBurst(null);
@@ -1293,6 +1536,8 @@ export function GameScreen({
             pendingChallenge ||
             isChallengeVisible ||
             pendingSurprise ||
+            pendingGiftCardId ||
+            doubleTurnToast ||
             showPauseModal ||
             specialRoundPending ||
             previewingRoundEvent ||
@@ -1307,6 +1552,25 @@ export function GameScreen({
             multiScoreFlashes.length > 0
         )}
       />
+
+      {/* Brief centered toast for double_turn second roll ("Jeszcze jeden rzut!") */}
+      {doubleTurnToast && (
+        <div
+          key={`dt-${doubleTurnToast.key}`}
+          className="fixed inset-x-0 top-[42%] z-[9200] flex justify-center pointer-events-none px-4"
+        >
+          <div
+            role="status"
+            aria-live="polite"
+            className="px-5 py-3 rounded-3xl bg-[#F3EEFF] border-2 border-[#9B82E0] border-b-[5px] border-b-[#6D4DC4] shadow-[0_18px_36px_-12px_rgba(60,40,115,0.4)] flex items-center justify-center gap-2 animate-gift-toast-pop"
+          >
+            <Sparkles className="w-6 h-6 text-[#7A5CC7] shrink-0" />
+            <span className="font-display font-extrabold text-[22px] sm:text-[24px] text-[#3C2873] leading-none whitespace-nowrap">
+              {doubleTurnToast.text}
+            </span>
+          </div>
+        </div>
+      )}
 
       <ConfettiCanvas activeKey={confettiKey} variant={confettiVariant} />
 
@@ -1352,50 +1616,6 @@ export function GameScreen({
                   <span>Ostatnia runda!</span>
                 </span>
               )}
-
-              {/* High-contrast clickable "Specjalna" badge stacked cleanly under Runda X/Y */}
-              {activeRoundEvent &&
-                activeRoundEvent.round === round &&
-                !specialRoundPending && (
-                  <button
-                    key={`sr-pin-${pinnedBadgeKey}-${activeRoundEvent.card.id}`}
-                    type="button"
-                    onClick={() => {
-                      playClick();
-                      setPreviewingRoundEvent(true);
-                    }}
-                    aria-label="Runda specjalna — kliknij, aby zobaczyć opis wydarzenia"
-                    style={
-                      activeRoundEvent.card.tone === 'negative'
-                        ? {
-                            backgroundImage: 'linear-gradient(135deg, #4338CA 0%, #6D28D9 100%)',
-                            borderColor: '#FDE68A',
-                            borderBottomColor: '#312E81',
-                          }
-                        : {
-                            backgroundImage: 'linear-gradient(135deg, #5B21B6 0%, #7C3AED 100%)',
-                            borderColor: '#DDD6FE',
-                            borderBottomColor: '#3B0764',
-                          }
-                    }
-                    className="w-fit px-2.5 py-[4px] rounded-full border border-b-[2.5px] text-[12px] sm:text-[13px] font-extrabold text-white leading-none whitespace-nowrap inline-flex items-center gap-[6px] shadow-[0_3px_8px_-3px_rgba(49,46,129,0.5)] cursor-pointer active:scale-95 transition-transform animate-sr-pin-hop"
-                  >
-                    {activeRoundEvent.card.tone === 'negative' ? (
-                      <Star
-                        className="w-[14px] h-[14px] text-[#FDE047] fill-[#FDE047] shrink-0"
-                        strokeWidth={2.2}
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <Sparkles
-                        className="w-[14px] h-[14px] text-[#FDE047] fill-[#FDE047] shrink-0"
-                        strokeWidth={2.2}
-                        aria-hidden="true"
-                      />
-                    )}
-                    <span>Specjalna</span>
-                  </button>
-                )}
             </div>
           </div>
 
@@ -1800,17 +2020,34 @@ export function GameScreen({
               <div
                 key={`turn-${currentPlayer.id}-${round}`}
                 style={{ backgroundColor: palette.soft, borderColor: palette.border }}
-                className="shrink-0 rounded-2xl border-2 px-2.5 py-1 flex items-center gap-2 overflow-visible animate-banner-slide transition-colors duration-[250ms] ease-out"
+                className="relative shrink-0 rounded-2xl border-2 px-2.5 py-1 flex items-center gap-2 overflow-visible animate-banner-slide transition-colors duration-[250ms] ease-out"
               >
+                {/* Golden shimmer sweep across Kolej strip when gift wakes up */}
+                {wakeBurst && (
+                  <div
+                    key={`shimmer-${wakeBurst.key}`}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 rounded-2xl overflow-hidden"
+                  >
+                    <div
+                      className="w-[52%] h-full animate-gift-banner-shimmer"
+                      style={{
+                        background:
+                          'linear-gradient(90deg, rgba(255,212,59,0) 0%, rgba(255,244,180,0.72) 48%, rgba(255,212,59,0.58) 65%, rgba(255,212,59,0) 100%)',
+                      }}
+                    />
+                  </div>
+                )}
+
                 <CatAvatar
                   style={currentPlayer.cat}
                   color={currentPlayer.color}
                   equipped={equippedGadgetsByPlayer[currentPlayer.id]}
                   gadgetMode="full"
-                  className="w-10 h-10 shrink-0"
+                  className="relative z-10 w-10 h-10 shrink-0"
                 />
-              <div className="min-w-0 flex-1">
-                <p className="font-display font-extrabold text-xl text-[#263038] leading-tight truncate">
+              <div className="relative z-10 min-w-0 flex-1">
+                <p className="font-display font-extrabold text-[18px] sm:text-xl text-[#263038] leading-tight truncate">
                   Kolej: {currentPlayer.name}
                 </p>
                 {players.length > 1 && (
@@ -1823,24 +2060,124 @@ export function GameScreen({
                 )}
               </div>
 
-              {/* Small animated ivory die signaling "it's this player's turn to roll!" */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none shrink-0 pr-0.5 flex items-center justify-center overflow-visible"
-              >
-                <div className="animate-turn-die-idle overflow-visible">
-                  <div className="animate-turn-die-enter overflow-visible">
-                    <DieFace
-                      value={turnDieValue}
-                      className="w-9 h-9 drop-shadow-[0_3px_5px_rgba(43,51,60,0.14)]"
-                      bgColor="#FFFDF7"
-                      borderColor="#2B333C"
-                      pipColor="#2B333C"
-                      edgeColor="#ADA28E"
-                    />
+              {/* Right slot in Kolej strip: 3 unmistakable Gift Box states (+ active turn pill) */}
+              {giftVisualRevealed ? (
+                <div
+                  ref={giftAnchorRef}
+                  className="relative z-20 shrink-0 flex items-center justify-center"
+                >
+                  {/* Separate outer wrapper for reminder pulse so it never overrides ready glow */}
+                  <div
+                    key={`gift-rem-${currentPlayer.id}-${round}-${giftReminderKey}-${wakePopKey}`}
+                    className={
+                      giftReminderKey > 0
+                        ? 'animate-gift-reminder-pulse'
+                        : wakePopKey > 0
+                          ? 'animate-gift-wake-pop'
+                          : ''
+                    }
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (giftReadySfxTimerRef.current !== null) {
+                          window.clearTimeout(giftReadySfxTimerRef.current);
+                          giftReadySfxTimerRef.current = null;
+                        }
+                        if (giftReadyVoiceTimerRef.current !== null) {
+                          window.clearTimeout(giftReadyVoiceTimerRef.current);
+                          giftReadyVoiceTimerRef.current = null;
+                        }
+                        stopLongSpeech();
+                        onOpenGift?.();
+                      }}
+                      aria-label={`Otwórz prezent dla ${currentPlayer.name}`}
+                      className="relative flex items-center gap-1.5 pl-1 pr-2 py-0.5 rounded-2xl bg-[#FFF6D6] border-2 border-[#2B333C] border-b-[4px] cursor-pointer active:translate-y-[1px] active:border-b-[2px] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7A5CC7] animate-gift-ready-glow"
+                    >
+                      <span
+                        ref={giftBoxCenterRef}
+                        className="relative flex items-center justify-center w-[42px] h-[42px] -my-1 shrink-0"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute -inset-2.5 flex items-center justify-center animate-gift-sunburst-spin"
+                        >
+                          <GiftSunburstSvg className="w-[62px] h-[62px]" />
+                        </span>
+                        <span className="relative animate-gift-ready-hop">
+                          <GiftBoxSvg variant="ready" className="w-[42px] h-[42px]" />
+                        </span>
+                      </span>
+                      <span className="relative px-2.5 py-1 rounded-full bg-[#FFD43B] border-2 border-[#2B333C] font-display font-extrabold text-[12px] sm:text-[13px] leading-none text-[#2B1B4E] tracking-wide whitespace-nowrap">
+                        OTWÓRZ!
+                      </span>
+                    </button>
                   </div>
                 </div>
-              </div>
+              ) : isActiveGiftForCurrentPlayer && activeGiftCardId ? (
+                <span
+                  style={{
+                    backgroundColor: GIFT_CARD_META[activeGiftCardId].softHex,
+                    borderColor: GIFT_CARD_META[activeGiftCardId].borderHex,
+                    color: GIFT_CARD_META[activeGiftCardId].textHex,
+                  }}
+                  className="relative z-10 shrink-0 px-2.5 py-1 rounded-2xl border-2 text-[12px] sm:text-[13px] font-extrabold leading-tight whitespace-nowrap shadow-[0_2px_0_rgba(43,51,60,0.08)]"
+                >
+                  {getActiveGiftPillLabel(activeGiftCardId, doubleTurnStep)}
+                </span>
+              ) : showGiftSleeping ? (
+                <div
+                  ref={giftAnchorRef}
+                  className="relative z-10 shrink-0 flex flex-col items-center justify-center"
+                >
+                  <button
+                    key={`gift-sleep-${currentPlayer.id}-${giftWiggleKey}`}
+                    type="button"
+                    onClick={() => {
+                      playGiftRattle();
+                      setGiftWiggleKey((k) => k + 1);
+                    }}
+                    aria-label="Prezent niespodzianka jeszcze czeka"
+                    className="flex flex-col items-center justify-center gap-[2px] px-1 cursor-default bg-transparent border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#94A0B2] rounded-xl"
+                  >
+                    <span
+                      className={
+                        giftWiggleKey > 0 ? 'animate-gift-wiggle' : 'animate-gift-sleep-breathe'
+                      }
+                    >
+                      <GiftBoxSvg variant="sleeping" className="w-[34px] h-[34px]" />
+                    </span>
+                    <span className="text-[12px] sm:text-[13px] font-extrabold leading-none text-[#334155] whitespace-nowrap">
+                      Czeka
+                    </span>
+                  </button>
+                </div>
+              ) : showGiftUsed ? (
+                <div
+                  aria-label="Prezent już wykorzystany"
+                  className="relative z-10 pointer-events-none shrink-0 pr-0.5 flex items-center justify-center"
+                >
+                  <GiftBoxSvg variant="used" className="w-[42px] h-[42px]" />
+                </div>
+              ) : (
+                <div
+                  aria-hidden="true"
+                  className="relative z-10 pointer-events-none shrink-0 pr-0.5 flex items-center justify-center overflow-visible"
+                >
+                  <div className="animate-turn-die-idle overflow-visible">
+                    <div className="animate-turn-die-enter overflow-visible">
+                      <DieFace
+                        value={turnDieValue}
+                        className="w-9 h-9 drop-shadow-[0_3px_5px_rgba(43,51,60,0.14)]"
+                        bgColor="#FFFDF7"
+                        borderColor="#2B333C"
+                        pipColor="#2B333C"
+                        edgeColor="#ADA28E"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -1926,7 +2263,17 @@ export function GameScreen({
             </div>
           ) : (
             /* Equal-height 2x2 Grid + themed "2 PARY" medallion (corners live on outer <main> frame) */
-            <div className={`relative flex-1 min-h-0 ${isRoundTransition ? 'pointer-events-none' : ''}`}>
+            <div
+              className={`relative flex-1 min-h-0 rounded-2xl transition-[opacity,box-shadow] duration-[220ms] ${
+                isRoundTransition ? 'pointer-events-none' : ''
+              } ${giftVisualRevealed ? 'opacity-[0.65]' : 'opacity-100'} ${
+                isGoldenRollActive
+                  ? 'ring-[3px] ring-[#E6BD5A] animate-gift-golden-pulse p-0.5'
+                  : isCatJokerActive
+                  ? 'ring-[3px] ring-[#59C9BB] p-0.5'
+                  : ''
+              }`}
+            >
               <div className="w-full h-full grid grid-cols-2 grid-rows-2 gap-2">
                 {/* Top-Left: PARA */}
                 <button
@@ -1934,9 +2281,21 @@ export function GameScreen({
                   disabled={isRoundTransition}
                   onClick={() => handleComboChoice('pair', false)}
                   style={{
-                    backgroundColor: isRoundTransition ? '#F5F3EF' : palette.soft,
-                    borderColor: isRoundTransition ? '#C9C3BB' : palette.border,
-                    borderBottomColor: isRoundTransition ? '#B5AEA5' : palette.edge,
+                    backgroundColor: isRoundTransition
+                      ? '#F5F3EF'
+                      : isGoldenRollActive
+                      ? '#FFF8DC'
+                      : palette.soft,
+                    borderColor: isRoundTransition
+                      ? '#C9C3BB'
+                      : isGoldenRollActive
+                      ? '#E6BD5A'
+                      : palette.border,
+                    borderBottomColor: isRoundTransition
+                      ? '#B5AEA5'
+                      : isGoldenRollActive
+                      ? '#B68012'
+                      : palette.edge,
                   }}
                   className="h-full min-h-[138px] sm:min-h-[150px] box-border rounded-tl-2xl rounded-tr-2xl rounded-bl-2xl rounded-br-[56px] token-btn px-2 pt-1.5 pb-[40px] flex flex-col items-center justify-center gap-1 cursor-pointer hover:brightness-[0.98] disabled:hover:brightness-100 transition-[transform,border-bottom-width,background-color,border-color,color] duration-[250ms] ease-out"
                 >
@@ -1952,16 +2311,28 @@ export function GameScreen({
                     Para
                   </p>
                   <p
-                    style={{ color: isRoundTransition ? '#57534E' : palette.text }}
+                    style={{
+                      color: isRoundTransition
+                        ? '#57534E'
+                        : isGoldenRollActive
+                        ? '#6E4500'
+                        : palette.text,
+                    }}
                     className="text-[13px] sm:text-sm font-bold leading-none text-center transition-colors duration-[250ms] ease-out"
                   >
                     2 takie same
                   </p>
                   <p
-                    style={{ color: isRoundTransition ? '#57534E' : palette.text }}
+                    style={{
+                      color: isRoundTransition
+                        ? '#57534E'
+                        : isGoldenRollActive
+                        ? '#6E4500'
+                        : palette.text,
+                    }}
                     className="text-[15px] sm:text-base font-extrabold leading-none tabular-nums transition-colors duration-[250ms] ease-out"
                   >
-                    +2 pkt
+                    +{isGoldenRollActive ? COMBO_META.pair.points * 2 : COMBO_META.pair.points} pkt
                   </p>
                 </button>
 
@@ -1971,9 +2342,21 @@ export function GameScreen({
                   disabled={isRoundTransition}
                   onClick={() => handleComboChoice('triple', false)}
                   style={{
-                    backgroundColor: isRoundTransition ? '#F5F3EF' : palette.soft,
-                    borderColor: isRoundTransition ? '#C9C3BB' : palette.border,
-                    borderBottomColor: isRoundTransition ? '#B5AEA5' : palette.edge,
+                    backgroundColor: isRoundTransition
+                      ? '#F5F3EF'
+                      : isGoldenRollActive
+                      ? '#FFF8DC'
+                      : palette.soft,
+                    borderColor: isRoundTransition
+                      ? '#C9C3BB'
+                      : isGoldenRollActive
+                      ? '#E6BD5A'
+                      : palette.border,
+                    borderBottomColor: isRoundTransition
+                      ? '#B5AEA5'
+                      : isGoldenRollActive
+                      ? '#B68012'
+                      : palette.edge,
                   }}
                   className="h-full min-h-[138px] sm:min-h-[150px] box-border rounded-tr-2xl rounded-tl-2xl rounded-br-2xl rounded-bl-[56px] token-btn px-2 pt-1.5 pb-[40px] flex flex-col items-center justify-center gap-1 cursor-pointer hover:brightness-[0.98] disabled:hover:brightness-100 transition-[transform,border-bottom-width,background-color,border-color,color] duration-[250ms] ease-out"
                 >
@@ -1989,16 +2372,28 @@ export function GameScreen({
                     Trójka
                   </p>
                   <p
-                    style={{ color: isRoundTransition ? '#57534E' : palette.text }}
+                    style={{
+                      color: isRoundTransition
+                        ? '#57534E'
+                        : isGoldenRollActive
+                        ? '#6E4500'
+                        : palette.text,
+                    }}
                     className="text-[13px] sm:text-sm font-bold leading-none text-center transition-colors duration-[250ms] ease-out"
                   >
                     3 takie same
                   </p>
                   <p
-                    style={{ color: isRoundTransition ? '#57534E' : palette.text }}
+                    style={{
+                      color: isRoundTransition
+                        ? '#57534E'
+                        : isGoldenRollActive
+                        ? '#6E4500'
+                        : palette.text,
+                    }}
                     className="text-[15px] sm:text-base font-extrabold leading-none tabular-nums transition-colors duration-[250ms] ease-out"
                   >
-                    +3 pkt
+                    +{isGoldenRollActive ? COMBO_META.triple.points * 2 : COMBO_META.triple.points} pkt
                   </p>
                 </button>
 
@@ -2008,9 +2403,21 @@ export function GameScreen({
                   disabled={isRoundTransition}
                   onClick={() => handleComboChoice('quad', false)}
                   style={{
-                    backgroundColor: isRoundTransition ? '#F5F3EF' : palette.soft,
-                    borderColor: isRoundTransition ? '#C9C3BB' : palette.border,
-                    borderBottomColor: isRoundTransition ? '#B5AEA5' : palette.edge,
+                    backgroundColor: isRoundTransition
+                      ? '#F5F3EF'
+                      : isGoldenRollActive
+                      ? '#FFF8DC'
+                      : palette.soft,
+                    borderColor: isRoundTransition
+                      ? '#C9C3BB'
+                      : isGoldenRollActive
+                      ? '#E6BD5A'
+                      : palette.border,
+                    borderBottomColor: isRoundTransition
+                      ? '#B5AEA5'
+                      : isGoldenRollActive
+                      ? '#B68012'
+                      : palette.edge,
                   }}
                   className="h-full min-h-[138px] sm:min-h-[150px] box-border rounded-bl-2xl rounded-tl-2xl rounded-br-2xl rounded-tr-[56px] token-btn px-1.5 pt-[38px] pb-1.5 flex flex-col items-center justify-center gap-0.5 cursor-pointer hover:brightness-[0.98] disabled:hover:brightness-100 transition-[transform,border-bottom-width,background-color,border-color,color] duration-[250ms] ease-out"
                 >
@@ -2027,17 +2434,29 @@ export function GameScreen({
                     Czwórka
                   </p>
                   <p
-                    style={{ color: isRoundTransition ? '#57534E' : palette.text }}
+                    style={{
+                      color: isRoundTransition
+                        ? '#57534E'
+                        : isGoldenRollActive
+                        ? '#6E4500'
+                        : palette.text,
+                    }}
                     className="text-[13px] sm:text-sm font-bold leading-none text-center transition-colors duration-[250ms] ease-out"
                   >
                     4 takie same
                   </p>
                   <div className="inline-flex items-center gap-1.5 leading-none whitespace-nowrap">
                     <span
-                      style={{ color: isRoundTransition ? '#57534E' : palette.text }}
+                      style={{
+                        color: isRoundTransition
+                          ? '#57534E'
+                          : isGoldenRollActive
+                          ? '#6E4500'
+                          : palette.text,
+                      }}
                       className="text-[15px] sm:text-base font-extrabold tabular-nums transition-colors duration-[250ms] ease-out"
                     >
-                      +4 pkt
+                      +{isGoldenRollActive ? COMBO_META.quad.points * 2 : COMBO_META.quad.points} pkt
                     </span>
                     <span
                       style={
@@ -2051,7 +2470,7 @@ export function GameScreen({
                       }
                       className="px-2 py-0.5 rounded-full bg-[#FFF3C9] border border-[#E6BD5A] text-[12px] sm:text-[13px] font-extrabold text-[#6E4500] leading-none tabular-nums transition-colors duration-[250ms] ease-out"
                     >
-                      +{JACKPOT_BONUS}
+                      +{isGoldenRollActive ? JACKPOT_BONUS * 2 : JACKPOT_BONUS}
                     </span>
                   </div>
                 </button>
@@ -2100,11 +2519,16 @@ export function GameScreen({
                     pendingFinalPlayer ||
                     pendingChallenge ||
                     pendingSurprise ||
+                    pendingGiftCardId ||
                     specialRoundPending ||
                     previewingRoundEvent ||
                     showPauseModal ||
                     isTurnTransitioning
                   ) {
+                    return;
+                  }
+                  if (giftReadyForActivePlayer) {
+                    triggerGiftReminder();
                     return;
                   }
                   if (normalRibbon) dismissNormalRibbon();
@@ -2185,6 +2609,7 @@ export function GameScreen({
       {showTwoPairs && (
         <TwoPairsModal
           player={currentPlayer}
+          isGoldenRoll={isGoldenRollActive}
           onResolve={handleTwoPairsResolve}
           onCancel={() => setShowTwoPairs(false)}
         />
@@ -2270,6 +2695,78 @@ export function GameScreen({
           onDone={() => onDismissMatchThemeIntro?.()}
         />
       )}
+      {wakeBurst &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            key={`wake-fx-${wakeBurst.key}`}
+            aria-hidden="true"
+            className="fixed inset-0 pointer-events-none z-[1000] overflow-hidden"
+          >
+            {/* Short bright gold radial flash centered at the gift box */}
+            <div
+              className="absolute rounded-full animate-gift-wake-flash"
+              style={{
+                left: `${wakeBurst.x - 140}px`,
+                top: `${wakeBurst.y - 140}px`,
+                width: '280px',
+                height: '280px',
+                background:
+                  'radial-gradient(circle, rgba(255,253,220,0.98) 0%, rgba(255,212,59,0.68) 42%, rgba(255,212,59,0) 74%)',
+              }}
+            />
+
+            {/* Two expanding golden shockwave rings */}
+            <div
+              className="absolute rounded-full border-[4px] border-[#FFD43B] animate-gift-shockwave"
+              style={{
+                left: `${wakeBurst.x - 42}px`,
+                top: `${wakeBurst.y - 42}px`,
+                width: '84px',
+                height: '84px',
+              }}
+            />
+            <div
+              className="absolute rounded-full border-[3px] border-[#FFF5B8] animate-gift-shockwave"
+              style={{
+                left: `${wakeBurst.x - 52}px`,
+                top: `${wakeBurst.y - 52}px`,
+                width: '104px',
+                height: '104px',
+                animationDelay: '110ms',
+              }}
+            />
+
+            {/* 18 large crisp inline SVG stars/sparkles radiating around Kolej strip */}
+            {wakeBurstParticles.map((pt) => (
+              <div
+                key={pt.id}
+                className="absolute animate-gift-wake-particle"
+                style={
+                  {
+                    left: `${wakeBurst.x}px`,
+                    top: `${wakeBurst.y}px`,
+                    width: `${pt.size}px`,
+                    height: `${pt.size}px`,
+                    marginLeft: `${-pt.size / 2}px`,
+                    marginTop: `${-pt.size / 2}px`,
+                    '--gw-x': `${pt.dx}px`,
+                    '--gw-y': `${pt.dy}px`,
+                    '--gw-r': `${pt.rot}deg`,
+                    animationDelay: `${pt.delayMs}ms`,
+                  } as React.CSSProperties
+                }
+              >
+                <GiftParticleSvg
+                  shape={pt.shape}
+                  color={pt.color}
+                  size={pt.size}
+                />
+              </div>
+            ))}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

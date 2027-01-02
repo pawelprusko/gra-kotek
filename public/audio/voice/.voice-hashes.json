@@ -527,6 +527,38 @@
     "bytes": 165680,
     "updatedAt": "2027-01-01T00:10:49.858Z"
   },
+  "gift_cat_joker": {
+    "hash": "7fdc68f6f886648b15182ff36ef1c8ce1edb850b2441349f89ccd0034f5ee7de",
+    "filename": "gift_cat_joker.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 349040,
+    "updatedAt": "2027-01-01T22:54:00.030Z"
+  },
+  "gift_double_turn": {
+    "hash": "357e5bf1ada861e9c7d18eb5744d3ddced73ff98078443f06f1cdbdc17a0656d",
+    "filename": "gift_double_turn.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 194480,
+    "updatedAt": "2027-01-01T22:53:52.649Z"
+  },
+  "gift_golden_roll": {
+    "hash": "8d63418430adf4f06047d13cecae1bf7d96c496b13ea4c872e1a492e5d5197e1",
+    "filename": "gift_golden_roll.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 251120,
+    "updatedAt": "2027-01-01T22:53:41.933Z"
+  },
+  "gift_ready": {
+    "hash": "33bc45a9ac4f398839a6b64b071801d969cd2e725ce41796b9ed726bff0f86eb",
+    "filename": "gift_ready.wav",
+    "voice": "Sulafat",
+    "model": "gemini-3.8-flash-tts",
+    "bytes": 198800,
+    "updatedAt": "2027-01-01T22:53:10.273Z"
+  },
   "match_theme_circus": {
     "hash": "ee76914275f4f981e9190f81d9dc70040b365831107c152161aa38fc5349f18a",
     "filename": "match_theme_circus.wav",

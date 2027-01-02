@@ -10,6 +10,7 @@ import { RulesModal } from './components/RulesModal';
 import { PawTransitionOverlay, usePawTransition } from './components/PawTransition';
 import { TurnTransitionOverlay } from './components/TurnTransitionOverlay';
 import { PortraitLockOverlay } from './components/PortraitLockOverlay';
+import { GiftModal } from './components/GiftModal';
 import {
   COMBO_META,
   GAME_MODES,
@@ -24,6 +25,7 @@ import {
   type EquippedGadgets,
   type GadgetId,
   type GameModeId,
+  type GiftCardId,
   type Player,
   type PlayerProfile,
   type SavedSquad,
@@ -51,6 +53,13 @@ import { equipGadget } from './game/avatarGadgets';
 import { drawMealPair } from './game/catMeals';
 import { drawMatchThemeId } from './game/matchThemes';
 import {
+  cloneGiftPlanByPlayer,
+  createInitialGiftPlanByPlayer,
+  drawGiftCard,
+  ensureGiftPlanForPlayers,
+  isGiftReadyForPlayer,
+} from './game/giftCards';
+import {
   clearActiveMatch,
   loadActiveMatch,
   loadAudioPrefs,
@@ -65,6 +74,7 @@ import {
 import {
   playFinalMissionFail,
   playFinalMissionSuccess,
+  playGiftDoubleTurnNext,
   playPawWhoosh,
   playPlayerTurnChange,
   playSpecialRoundApply,
@@ -153,12 +163,18 @@ export default function App() {
   const [showMatchThemeIntro, setShowMatchThemeIntro] = useState(false);
   const [showRound1Ribbon, setShowRound1Ribbon] = useState(false);
   const [isRoundTransition, setIsRoundTransition] = useState(false);
+  const [giftSkipExplosion, setGiftSkipExplosion] = useState(false);
+  const [doubleTurnToast, setDoubleTurnToast] = useState<{
+    text: string;
+    key: number;
+  } | null>(null);
 
   const turnAdvanceTimerRef = useRef<number | null>(null);
   const turnOverlayTimerRef = useRef<number | null>(null);
   const catSoundTimerRef = useRef<number | null>(null);
   const finalToastTimerRef = useRef<number | null>(null);
   const finalVoiceTimerRef = useRef<number | null>(null);
+  const doubleTurnToastTimerRef = useRef<number | null>(null);
   const specialIntroTimerRef = useRef<number | null>(null);
   const specialMusicBridgeTimerRef = useRef<number | null>(null);
   const specialPostCloseTimerRef = useRef<number | null>(null);
@@ -252,7 +268,8 @@ export default function App() {
               screenRef.current === 'PLAYING' &&
               !pendingChallengeRef.current &&
               !specialRoundPendingRef.current &&
-              !pendingFinalMissionRef.current
+              !pendingFinalMissionRef.current &&
+              !activeMatchRef.current?.pendingGiftCardId
             ) {
               maybePlayTurnCatSound();
             }
@@ -290,6 +307,9 @@ export default function App() {
       if (catSoundTimerRef.current !== null) window.clearTimeout(catSoundTimerRef.current);
       if (finalToastTimerRef.current !== null) window.clearTimeout(finalToastTimerRef.current);
       if (finalVoiceTimerRef.current !== null) window.clearTimeout(finalVoiceTimerRef.current);
+      if (doubleTurnToastTimerRef.current !== null) {
+        window.clearTimeout(doubleTurnToastTimerRef.current);
+      }
       clearSpecialRoundTimers();
     };
   }, [clearSpecialRoundTimers]);
@@ -346,6 +366,10 @@ export default function App() {
       window.clearTimeout(finalVoiceTimerRef.current);
       finalVoiceTimerRef.current = null;
     }
+    if (doubleTurnToastTimerRef.current !== null) {
+      window.clearTimeout(doubleTurnToastTimerRef.current);
+      doubleTurnToastTimerRef.current = null;
+    }
     if (!opts?.keepLongSpeech) {
       stopLongSpeech();
     }
@@ -359,6 +383,8 @@ export default function App() {
     setShowMatchThemeIntro(false);
     setShowRound1Ribbon(false);
     setFinalMissionToast(null);
+    setDoubleTurnToast(null);
+    setGiftSkipExplosion(false);
     setModalMusicMode('none');
     setPendingChallenge(null);
     setHadChallengeThisTurn(false);
@@ -490,6 +516,17 @@ export default function App() {
         lastSpecialRoundWasNegative: card.tone === 'negative',
         pendingFinalMissionPlayerId: nextNeedsFinal ? updatedNextPlayer.id : null,
         finalMissionFailedOnceByPlayer: syncedFailedOnce,
+        pendingGiftCardId: null,
+        pendingGiftPlayerId: null,
+        activeGiftCardId: null,
+        activeGiftPlayerId: null,
+        doubleTurnRemaining: 0,
+        doubleTurnStep: null,
+        suppressEventsThisTurn: false,
+        lastTurnOpenedGift: Boolean(
+          match.activeGiftCardId &&
+            match.activeGiftPlayerId === match.players[match.currentPlayerIndex]?.id
+        ),
         updatedAt: Date.now(),
       };
 
@@ -533,9 +570,27 @@ export default function App() {
       match.completedFinalPlayerIds
     );
 
+    const outgoingPlayer = match.players[match.currentPlayerIndex];
+    const outgoingTurnOpenedGift = Boolean(
+      match.activeGiftCardId &&
+        outgoingPlayer &&
+        match.activeGiftPlayerId === outgoingPlayer.id
+    );
+    const ensuredGiftPlan = ensureGiftPlanForPlayers(match.giftPlanByPlayer, match.players);
+    const nextGiftReady =
+      !nextNeedsFinal &&
+      isGiftReadyForPlayer({
+        plan: ensuredGiftPlan[nextPlayer.id],
+        round: nextRound,
+        score: nextPlayer.score,
+        targetScore: match.targetScore,
+        isDoubleTurnSecondRoll: false,
+        lastTurnOpenedGift: outgoingTurnOpenedGift,
+      });
+
     let challenge: ChallengeCard | null = null;
     let nextState = match.eventState;
-    if (!nextNeedsFinal) {
+    if (!nextNeedsFinal && !nextGiftReady) {
       const drawn = maybeDrawChallenge(
         match.eventState,
         nextPlayer.id,
@@ -567,6 +622,15 @@ export default function App() {
       pendingFinalMissionPlayerId: nextNeedsFinal ? nextPlayer.id : null,
       finalMissionFailedOnceByPlayer: syncedFailedOnce,
       activeRoundEvent: isWrapping ? null : match.activeRoundEvent,
+      giftPlanByPlayer: ensuredGiftPlan,
+      pendingGiftCardId: null,
+      pendingGiftPlayerId: null,
+      activeGiftCardId: null,
+      activeGiftPlayerId: null,
+      doubleTurnRemaining: 0,
+      doubleTurnStep: null,
+      suppressEventsThisTurn: nextGiftReady,
+      lastTurnOpenedGift: outgoingTurnOpenedGift,
       updatedAt: Date.now(),
     };
 
@@ -583,6 +647,7 @@ export default function App() {
         setModalMusicMode('hold');
       }
       runTurnTransition(nextPlayer, {
+        suppressCatSound: nextGiftReady,
         equipped: match.equippedGadgetsByPlayer[nextPlayer.id],
       });
     } else if (opts?.fromBonus) {
@@ -615,8 +680,20 @@ export default function App() {
       if (queuedTurnOverlayPlayerRef.current) {
         const queued = queuedTurnOverlayPlayerRef.current;
         queuedTurnOverlayPlayerRef.current = null;
+        const m = activeMatchRef.current;
+        const queuedGiftReady = Boolean(
+          m &&
+            isGiftReadyForPlayer({
+              plan: m.giftPlanByPlayer?.[queued.id],
+              round: m.round,
+              score: queued.score,
+              targetScore: m.targetScore,
+              lastTurnOpenedGift: Boolean(m.lastTurnOpenedGift),
+            })
+        );
         runTurnTransition(queued, {
-          equipped: activeMatch?.equippedGadgetsByPlayer[queued.id],
+          suppressCatSound: queuedGiftReady,
+          equipped: m?.equippedGadgetsByPlayer[queued.id],
         });
       }
     }, popDelayMs);
@@ -661,6 +738,15 @@ export default function App() {
       currentMealPairIds: initialMealPair,
       matchThemeId: initialMatchThemeId,
       matchThemeIntroShown: false,
+      giftPlanByPlayer: createInitialGiftPlanByPlayer(players),
+      pendingGiftCardId: null,
+      pendingGiftPlayerId: null,
+      activeGiftCardId: null,
+      activeGiftPlayerId: null,
+      doubleTurnRemaining: 0,
+      doubleTurnStep: null,
+      suppressEventsThisTurn: false,
+      lastTurnOpenedGift: false,
       players,
       currentPlayerIndex: startingPlayerIndex,
       startingPlayerIndex,
@@ -831,6 +917,83 @@ export default function App() {
     setPendingChallenge(null);
   };
 
+  const handleOpenGift = () => {
+    const match = activeMatchRef.current ?? activeMatch;
+    if (!match) return;
+    if (match.pendingGiftCardId) return;
+    const curPlayer = match.players[match.currentPlayerIndex];
+    if (!curPlayer) return;
+
+    const ensuredPlan = ensureGiftPlanForPlayers(match.giftPlanByPlayer, match.players);
+    const playerPlan = ensuredPlan[curPlayer.id];
+    const ready = isGiftReadyForPlayer({
+      plan: playerPlan,
+      round: match.round,
+      score: curPlayer.score,
+      targetScore: match.targetScore,
+      isDoubleTurnSecondRoll:
+        match.activeGiftCardId === 'double_turn' &&
+        match.activeGiftPlayerId === curPlayer.id &&
+        match.doubleTurnStep === 2,
+      hasActiveGiftForPlayer: match.activeGiftPlayerId === curPlayer.id && Boolean(match.activeGiftCardId),
+      lastTurnOpenedGift: Boolean(match.lastTurnOpenedGift),
+    });
+    if (!ready) return;
+
+    unlockAudio();
+    stopLongSpeech();
+
+    const cardId: GiftCardId = drawGiftCard();
+    const updatedPlan = {
+      ...cloneGiftPlanByPlayer(ensuredPlan),
+      [curPlayer.id]: {
+        targetRound: playerPlan.targetRound,
+        usedThisMatch: true,
+      },
+    };
+    const updatedMatch: ActiveMatchState = {
+      ...match,
+      giftPlanByPlayer: updatedPlan,
+      pendingGiftCardId: cardId,
+      pendingGiftPlayerId: curPlayer.id,
+      suppressEventsThisTurn: true,
+      updatedAt: Date.now(),
+    };
+
+    setGiftSkipExplosion(false);
+    activeMatchRef.current = updatedMatch;
+    saveActiveMatch(updatedMatch);
+    setActiveMatch(updatedMatch);
+    setPendingChallenge(null);
+    setHadChallengeThisTurn(false);
+  };
+
+  const handleConfirmGift = () => {
+    const match = activeMatchRef.current ?? activeMatch;
+    if (!match || !match.pendingGiftCardId) return;
+    const cardId = match.pendingGiftCardId;
+    const playerId = match.pendingGiftPlayerId ?? match.players[match.currentPlayerIndex]?.id ?? null;
+    if (!playerId) return;
+
+    const isDouble = cardId === 'double_turn';
+    const updatedMatch: ActiveMatchState = {
+      ...match,
+      pendingGiftCardId: null,
+      pendingGiftPlayerId: null,
+      activeGiftCardId: cardId,
+      activeGiftPlayerId: playerId,
+      doubleTurnRemaining: isDouble ? 1 : 0,
+      doubleTurnStep: isDouble ? 1 : null,
+      suppressEventsThisTurn: true,
+      updatedAt: Date.now(),
+    };
+
+    setGiftSkipExplosion(false);
+    activeMatchRef.current = updatedMatch;
+    saveActiveMatch(updatedMatch);
+    setActiveMatch(updatedMatch);
+  };
+
   const handleSubmitTurn = (combo: ComboType, fromTwoPairs: boolean) => {
     if (!activeMatch) {
       return {
@@ -839,6 +1002,7 @@ export default function App() {
         isJackpot: false,
         leaderChanged: false,
         triggersFinalMission: false,
+        keptTurnForDouble: false,
       };
     }
 
@@ -849,8 +1013,20 @@ export default function App() {
 
     const curIdx = activeMatch.currentPlayerIndex;
     const curPlayer = activeMatch.players[curIdx];
-    const basePoints = combo === 'none' ? 0 : COMBO_META[combo].points;
-    const jackpotPoints = combo === 'quad' ? JACKPOT_BONUS : 0;
+    const isActiveGiftForCur =
+      Boolean(activeMatch.activeGiftCardId) &&
+      activeMatch.activeGiftPlayerId === curPlayer.id;
+    const isGoldenRoll = isActiveGiftForCur && activeMatch.activeGiftCardId === 'golden_roll';
+    const isDoubleTurnFirstRoll =
+      isActiveGiftForCur &&
+      activeMatch.activeGiftCardId === 'double_turn' &&
+      (activeMatch.doubleTurnRemaining ?? 0) > 0 &&
+      activeMatch.doubleTurnStep === 1;
+    const suppressEvents = Boolean(activeMatch.suppressEventsThisTurn || isActiveGiftForCur);
+
+    const multiplier = isGoldenRoll ? 2 : 1;
+    const basePoints = (combo === 'none' ? 0 : COMBO_META[combo].points) * multiplier;
+    const jackpotPoints = (combo === 'quad' ? JACKPOT_BONUS : 0) * multiplier;
     const totalEarned = basePoints + jackpotPoints;
 
     const updatedPlayers = activeMatch.players.map((p, idx) => {
@@ -871,16 +1047,18 @@ export default function App() {
       };
     });
 
-    // Balanced Koci bonus draw (hard rule: never alongside Zadanie in the same turn!)
-    const { story, nextState } = maybeDrawSurprise(activeMatch.eventState, {
-      isMiss: combo === 'none',
-      isQuad: combo === 'quad',
-      playerId: curPlayer.id,
-      playerCompletedTurns: curPlayer.turnsPlayed + 1,
-      playerCount: activeMatch.players.length,
-      hadTaskThisTurn: Boolean(hadChallengeThisTurn || activeMatch.eventState.hadTaskThisTurn),
-      isEndgame: isEndgameState(updatedPlayers, activeMatch.targetScore),
-    });
+    // Balanced Koci bonus draw (hard rule: never alongside Zadanie OR during a Gift turn!)
+    const { story, nextState } = suppressEvents
+      ? { story: null, nextState: activeMatch.eventState }
+      : maybeDrawSurprise(activeMatch.eventState, {
+          isMiss: combo === 'none',
+          isQuad: combo === 'quad',
+          playerId: curPlayer.id,
+          playerCompletedTurns: curPlayer.turnsPlayed + 1,
+          playerCount: activeMatch.players.length,
+          hadTaskThisTurn: Boolean(hadChallengeThisTurn || activeMatch.eventState.hadTaskThisTurn),
+          isEndgame: isEndgameState(updatedPlayers, activeMatch.targetScore),
+        });
 
     const newLeaders = computeLeaderIds(updatedPlayers);
     const leaderChanged = newLeaders.join(',') !== activeMatch.leaderIds.join(',');
@@ -917,6 +1095,15 @@ export default function App() {
       previousFinalMissionFailedOnceByPlayer: {
         ...(activeMatch.finalMissionFailedOnceByPlayer ?? {}),
       },
+      previousGiftPlanByPlayer: cloneGiftPlanByPlayer(activeMatch.giftPlanByPlayer),
+      previousPendingGiftCardId: activeMatch.pendingGiftCardId ?? null,
+      previousPendingGiftPlayerId: activeMatch.pendingGiftPlayerId ?? null,
+      previousActiveGiftCardId: activeMatch.activeGiftCardId ?? null,
+      previousActiveGiftPlayerId: activeMatch.activeGiftPlayerId ?? null,
+      previousDoubleTurnRemaining: activeMatch.doubleTurnRemaining ?? 0,
+      previousDoubleTurnStep: activeMatch.doubleTurnStep ?? null,
+      previousSuppressEventsThisTurn: Boolean(activeMatch.suppressEventsThisTurn),
+      previousLastTurnOpenedGift: Boolean(activeMatch.lastTurnOpenedGift),
     };
 
     const syncedFailedOnce = syncFinalMissionFailedOnceState(
@@ -924,6 +1111,9 @@ export default function App() {
       activeMatch.targetScore,
       activeMatch.finalMissionFailedOnceByPlayer
     );
+
+    // If 1st roll of double_turn and player did NOT hit Final Mission, keep the same player for roll 2!
+    const keepForSecondRoll = Boolean(isDoubleTurnFirstRoll && !triggersFinalMission && !story);
 
     const nextMatch: ActiveMatchState = {
       ...activeMatch,
@@ -933,9 +1123,16 @@ export default function App() {
       leaderIds: newLeaders,
       pendingFinalMissionPlayerId: triggersFinalMission ? curPlayer.id : null,
       finalMissionFailedOnceByPlayer: syncedFailedOnce,
+      activeGiftCardId: keepForSecondRoll ? 'double_turn' : triggersFinalMission ? null : activeMatch.activeGiftCardId,
+      activeGiftPlayerId: keepForSecondRoll ? curPlayer.id : triggersFinalMission ? null : activeMatch.activeGiftPlayerId,
+      doubleTurnRemaining: 0,
+      doubleTurnStep: keepForSecondRoll ? 2 : null,
+      suppressEventsThisTurn: keepForSecondRoll ? true : false,
       updatedAt: Date.now(),
     };
 
+    activeMatchRef.current = nextMatch;
+    saveActiveMatch(nextMatch);
     setActiveMatch(nextMatch);
 
     if (story) {
@@ -949,21 +1146,47 @@ export default function App() {
         isJackpot: combo === 'quad',
         leaderChanged,
         triggersFinalMission: false,
+        keptTurnForDouble: false,
       };
     }
 
     if (triggersFinalMission) {
-      // Immediately open FinalMissionModal in this exact same turn!
+      // Immediately open FinalMissionModal in this exact same turn (skips 2nd roll of double_turn)!
       return {
         hasSurprise: false,
         totalEarned,
         isJackpot: combo === 'quad',
         leaderChanged,
         triggersFinalMission: true,
+        keptTurnForDouble: false,
       };
     }
 
     const delay = combo === 'quad' ? 1450 : 720;
+
+    if (keepForSecondRoll) {
+      turnAdvanceTimerRef.current = window.setTimeout(() => {
+        turnAdvanceTimerRef.current = null;
+        playGiftDoubleTurnNext();
+        setDoubleTurnToast({ text: 'Jeszcze jeden rzut!', key: Date.now() });
+        if (doubleTurnToastTimerRef.current !== null) {
+          window.clearTimeout(doubleTurnToastTimerRef.current);
+        }
+        doubleTurnToastTimerRef.current = window.setTimeout(() => {
+          doubleTurnToastTimerRef.current = null;
+          setDoubleTurnToast(null);
+        }, 1600);
+      }, delay);
+      return {
+        hasSurprise: false,
+        totalEarned,
+        isJackpot: combo === 'quad',
+        leaderChanged,
+        triggersFinalMission: false,
+        keptTurnForDouble: true,
+      };
+    }
+
     turnAdvanceTimerRef.current = window.setTimeout(() => {
       turnAdvanceTimerRef.current = null;
       advanceTurnAfterScoring(nextMatch);
@@ -975,6 +1198,7 @@ export default function App() {
       isJackpot: combo === 'quad',
       leaderChanged,
       triggersFinalMission: false,
+      keptTurnForDouble: false,
     };
   };
 
@@ -1226,6 +1450,15 @@ export default function App() {
       currentMealPairIds: initialMealPair,
       matchThemeId: initialMatchThemeId,
       matchThemeIntroShown: false,
+      giftPlanByPlayer: createInitialGiftPlanByPlayer(resetPlayers),
+      pendingGiftCardId: null,
+      pendingGiftPlayerId: null,
+      activeGiftCardId: null,
+      activeGiftPlayerId: null,
+      doubleTurnRemaining: 0,
+      doubleTurnStep: null,
+      suppressEventsThisTurn: false,
+      lastTurnOpenedGift: false,
       updatedAt: Date.now(),
     };
 
@@ -1260,6 +1493,17 @@ export default function App() {
       completedFinalPlayerIds: last.previousCompletedFinalPlayerIds ?? [],
       pendingFinalMissionPlayerId: last.previousPendingFinalMissionPlayerId ?? null,
       finalMissionFailedOnceByPlayer: last.previousFinalMissionFailedOnceByPlayer ?? {},
+      giftPlanByPlayer: last.previousGiftPlanByPlayer
+        ? cloneGiftPlanByPlayer(last.previousGiftPlanByPlayer)
+        : ensureGiftPlanForPlayers(activeMatch.giftPlanByPlayer, last.previousPlayers),
+      pendingGiftCardId: last.previousPendingGiftCardId ?? null,
+      pendingGiftPlayerId: last.previousPendingGiftPlayerId ?? null,
+      activeGiftCardId: last.previousActiveGiftCardId ?? null,
+      activeGiftPlayerId: last.previousActiveGiftPlayerId ?? null,
+      doubleTurnRemaining: last.previousDoubleTurnRemaining ?? 0,
+      doubleTurnStep: last.previousDoubleTurnStep ?? null,
+      suppressEventsThisTurn: Boolean(last.previousSuppressEventsThisTurn),
+      lastTurnOpenedGift: Boolean(last.previousLastTurnOpenedGift),
       history: activeMatch.history.slice(0, -1),
       updatedAt: Date.now(),
     });
@@ -1325,9 +1569,32 @@ export default function App() {
                   setScreen('FEEDING');
                 } else {
                   setHadChallengeThisTurn(Boolean(activeMatch?.eventState.hadTaskThisTurn));
+                  if (activeMatch) {
+                    const needsGiftPlan = !activeMatch.giftPlanByPlayer;
+                    if (needsGiftPlan) {
+                      const migrated: ActiveMatchState = {
+                        ...activeMatch,
+                        giftPlanByPlayer: ensureGiftPlanForPlayers(
+                          activeMatch.giftPlanByPlayer,
+                          activeMatch.players
+                        ),
+                        updatedAt: Date.now(),
+                      };
+                      activeMatchRef.current = migrated;
+                      setActiveMatch(migrated);
+                      saveActiveMatch(migrated);
+                    }
+                    if (activeMatch.pendingGiftCardId) {
+                      setGiftSkipExplosion(true);
+                    } else {
+                      setGiftSkipExplosion(false);
+                    }
+                  }
                   if (activeMatch && activeMatch.matchThemeIntroShown === false) {
                     setIsRoundTransition(true);
                     setShowMatchThemeIntro(true);
+                  } else {
+                    setShowMatchThemeIntro(false);
                   }
                   setHomeSlideBack(false);
                   setScreen('PLAYING');
@@ -1441,7 +1708,15 @@ export default function App() {
                 if (!specialRoundPendingRef.current && queuedTurnOverlayPlayerRef.current) {
                   const queued = queuedTurnOverlayPlayerRef.current;
                   queuedTurnOverlayPlayerRef.current = null;
+                  const queuedGiftReady = isGiftReadyForPlayer({
+                    plan: activeMatch.giftPlanByPlayer?.[queued.id],
+                    round: activeMatch.round,
+                    score: queued.score,
+                    targetScore: activeMatch.targetScore,
+                    lastTurnOpenedGift: Boolean(activeMatch.lastTurnOpenedGift),
+                  });
                   runTurnTransition(queued, {
+                    suppressCatSound: queuedGiftReady,
                     equipped: activeMatch.equippedGadgetsByPlayer[queued.id],
                   });
                 }
@@ -1459,8 +1734,15 @@ export default function App() {
                 if (!specialRoundPendingRef.current && queuedTurnOverlayPlayerRef.current) {
                   const queued = queuedTurnOverlayPlayerRef.current;
                   queuedTurnOverlayPlayerRef.current = null;
+                  const queuedGiftReady = isGiftReadyForPlayer({
+                    plan: activeMatch.giftPlanByPlayer?.[queued.id],
+                    round: activeMatch.round,
+                    score: queued.score,
+                    targetScore: activeMatch.targetScore,
+                    lastTurnOpenedGift: Boolean(activeMatch.lastTurnOpenedGift),
+                  });
                   runTurnTransition(queued, {
-                    suppressCatSound: isRound1,
+                    suppressCatSound: isRound1 || queuedGiftReady,
                     equipped: activeMatch.equippedGadgetsByPlayer[queued.id],
                   });
                 }
@@ -1471,6 +1753,14 @@ export default function App() {
             onToggleVoice={handleToggleVoice}
             onOpenRules={() => setShowRules(true)}
             isRulesOpen={showRules}
+            giftPlanByPlayer={activeMatch.giftPlanByPlayer}
+            pendingGiftCardId={activeMatch.pendingGiftCardId ?? null}
+            activeGiftCardId={activeMatch.activeGiftCardId ?? null}
+            activeGiftPlayerId={activeMatch.activeGiftPlayerId ?? null}
+            doubleTurnStep={activeMatch.doubleTurnStep ?? null}
+            doubleTurnToast={doubleTurnToast}
+            lastTurnOpenedGift={Boolean(activeMatch.lastTurnOpenedGift)}
+            onOpenGift={handleOpenGift}
             onResolveChallenge={handleResolveChallenge}
             onSubmitTurn={handleSubmitTurn}
             onAcceptSurprise={handleAcceptSurprise}
@@ -1490,6 +1780,25 @@ export default function App() {
             onFinishGame={handleFinishEarly}
           />
         )}
+
+        {screen === 'PLAYING' &&
+          activeMatch &&
+          activeMatch.pendingGiftCardId &&
+          !showMatchThemeIntro &&
+          !isRoundTransition &&
+          !turnOverlay &&
+          !isTransitioning && (
+            <GiftModal
+              key={`gift-${activeMatch.pendingGiftPlayerId ?? activeMatch.players[activeMatch.currentPlayerIndex].id}-${activeMatch.pendingGiftCardId}`}
+              player={
+                activeMatch.players.find((p) => p.id === activeMatch.pendingGiftPlayerId) ??
+                activeMatch.players[activeMatch.currentPlayerIndex]
+              }
+              cardId={activeMatch.pendingGiftCardId}
+              skipExplosion={giftSkipExplosion}
+              onConfirm={handleConfirmGift}
+            />
+          )}
 
         {screen === 'MATCH_WINNER' && activeMatch && activeMatch.matchWinnerPhase && (
           <MatchWinnerScreen

@@ -13,6 +13,8 @@ import { VoiceReplayButton } from './VoiceReplayButton';
 import { DieFace } from './DieFace';
 import {
   ACCENT_PALETTES,
+  COMBO_META,
+  JACKPOT_BONUS,
   type ChallengeCard,
   type ComboType,
   type Player,
@@ -25,11 +27,17 @@ import { getBonusClipId, getTaskClipId } from '../data/voiceManifest';
 /* 1. 2 PARY Reroll Modal */
 interface TwoPairsModalProps {
   player: Player;
+  isGoldenRoll?: boolean;
   onResolve: (resultCombo: Exclude<ComboType, 'none'>) => void;
   onCancel: () => void;
 }
 
-export function TwoPairsModal({ player, onResolve, onCancel }: TwoPairsModalProps) {
+export function TwoPairsModal({
+  player,
+  isGoldenRoll = false,
+  onResolve,
+  onCancel,
+}: TwoPairsModalProps) {
   const [attemptsDone, setAttemptsDone] = useState<number>(0);
   const [popPaw, setPopPaw] = useState<number>(0);
   const pal = ACCENT_PALETTES[player.color];
@@ -78,6 +86,12 @@ export function TwoPairsModal({ player, onResolve, onCancel }: TwoPairsModalProp
           >
             2 PARY
           </h2>
+          {isGoldenRoll && (
+            <div className="mt-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFF3C9] border border-[#E6BD5A] text-[13px] font-extrabold text-[#6E4500] leading-tight">
+              <Sparkles className="w-3.5 h-3.5 text-[#C98A18]" />
+              <span>Złoty Rzut ×2</span>
+            </div>
+          )}
           <p className="text-[18px] font-bold text-[#263038] leading-[1.35] mt-2">
             Zostaw jedną parę. Drugą rzucaj 4 razy.
           </p>
@@ -131,7 +145,14 @@ export function TwoPairsModal({ player, onResolve, onCancel }: TwoPairsModalProp
             }}
             className="w-full h-13 rounded-2xl token-btn font-display font-extrabold text-[17px] sm:text-lg flex items-center justify-between gap-2 px-3.5 cursor-pointer"
           >
-            <span className="whitespace-nowrap">Została Para</span>
+            <span className="flex items-center gap-1.5 min-w-0">
+              <span className="whitespace-nowrap">Została Para</span>
+              {isGoldenRoll && (
+                <span className="px-1.5 py-0.5 rounded-full bg-[#FFF3C9] border border-[#E6BD5A] text-[12px] font-extrabold text-[#6E4500] leading-none tabular-nums">
+                  +{COMBO_META.pair.points * 2}
+                </span>
+              )}
+            </span>
             <span className="inline-flex items-center gap-[3px] shrink-0" aria-hidden="true">
               {Array.from({ length: 2 }).map((_, i) => (
                 <DieFace key={i} value={5} className="w-[22px] h-[22px] sm:w-6 sm:h-6 shrink-0" />
@@ -154,7 +175,14 @@ export function TwoPairsModal({ player, onResolve, onCancel }: TwoPairsModalProp
             }}
             className="w-full h-13 rounded-2xl token-btn font-display font-extrabold text-[17px] sm:text-lg flex items-center justify-between gap-2 px-3.5 cursor-pointer"
           >
-            <span className="whitespace-nowrap">Weszła Trójka</span>
+            <span className="flex items-center gap-1.5 min-w-0">
+              <span className="whitespace-nowrap">Weszła Trójka</span>
+              {isGoldenRoll && (
+                <span className="px-1.5 py-0.5 rounded-full bg-[#FFF3C9] border border-[#E6BD5A] text-[12px] font-extrabold text-[#6E4500] leading-none tabular-nums">
+                  +{COMBO_META.triple.points * 2}
+                </span>
+              )}
+            </span>
             <span className="inline-flex items-center gap-[3px] shrink-0" aria-hidden="true">
               {Array.from({ length: 3 }).map((_, i) => (
                 <DieFace key={i} value={5} className="w-[22px] h-[22px] sm:w-6 sm:h-6 shrink-0" />
@@ -177,7 +205,14 @@ export function TwoPairsModal({ player, onResolve, onCancel }: TwoPairsModalProp
             }}
             className="w-full h-13 rounded-2xl token-btn font-display font-extrabold text-[17px] sm:text-lg flex items-center justify-between gap-2 px-3.5 cursor-pointer"
           >
-            <span className="whitespace-nowrap">Weszła Czwórka</span>
+            <span className="flex items-center gap-1.5 min-w-0">
+              <span className="whitespace-nowrap">Weszła Czwórka</span>
+              {isGoldenRoll && (
+                <span className="px-1.5 py-0.5 rounded-full bg-[#FFF3C9] border border-[#E6BD5A] text-[12px] font-extrabold text-[#6E4500] leading-none tabular-nums">
+                  +{(COMBO_META.quad.points + JACKPOT_BONUS) * 2}
+                </span>
+              )}
+            </span>
             <span className="inline-flex items-center gap-[3px] shrink-0" aria-hidden="true">
               {Array.from({ length: 4 }).map((_, i) => (
                 <DieFace key={i} value={5} className="w-[22px] h-[22px] sm:w-6 sm:h-6 shrink-0" />

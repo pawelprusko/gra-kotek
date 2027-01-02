@@ -3,7 +3,9 @@ import { Play } from 'lucide-react';
 import { MATCH_THEME_BY_ID, MatchThemeEmblem } from '../game/matchThemes';
 import type { MatchThemeId } from '../game/types';
 import { playClick, playMatchThemeIntro } from '../game/audioEngine';
-import { playVoiceClipWithCompletion, stopLongSpeech } from '../audio/mascotVoiceEngine';
+import { playVoiceClip, stopLongSpeech } from '../audio/mascotVoiceEngine';
+
+export const MATCH_THEME_GHOST_TAP_GUARD_MS = 350;
 
 interface MatchThemeOverlayProps {
   themeId: MatchThemeId;
@@ -24,61 +26,63 @@ export function MatchThemeOverlay({
   musicEnabled,
   onDone,
 }: MatchThemeOverlayProps) {
+  void sfxEnabled;
+  void musicEnabled;
   const theme = MATCH_THEME_BY_ID[themeId];
-  const isAllMuted = !voiceEnabled && !sfxEnabled && !musicEnabled;
   const closedRef = useRef(false);
+  const mountedAtRef = useRef<number>(Date.now());
+  const sfxTimerRef = useRef<number | null>(null);
   const voiceTimerRef = useRef<number | null>(null);
-  const autoCloseTimerRef = useRef<number | null>(null);
-  const cancelWaitRef = useRef<(() => void) | null>(null);
+  const sfxStartedRef = useRef(false);
+  const voiceStartedRef = useRef(false);
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
 
   const cleanupTimers = () => {
+    if (sfxTimerRef.current !== null) {
+      window.clearTimeout(sfxTimerRef.current);
+      sfxTimerRef.current = null;
+    }
     if (voiceTimerRef.current !== null) {
       window.clearTimeout(voiceTimerRef.current);
       voiceTimerRef.current = null;
     }
-    if (autoCloseTimerRef.current !== null) {
-      window.clearTimeout(autoCloseTimerRef.current);
-      autoCloseTimerRef.current = null;
-    }
-    cancelWaitRef.current?.();
-    cancelWaitRef.current = null;
   };
 
-  const closeOverlay = (fromTap = false) => {
+  // Manual-only dismissal triggered exclusively by clicking the "Gramy!" button.
+  const handleConfirm = () => {
     if (closedRef.current) return;
+    // Ignore stray ghost taps carried over from FeedingScreen buttons ("Zacznij rozgrywkę" / "Pomiń")
+    if (Date.now() - mountedAtRef.current < MATCH_THEME_GHOST_TAP_GUARD_MS) return;
     closedRef.current = true;
     cleanupTimers();
     stopLongSpeech();
-    if (fromTap) playClick();
+    playClick();
     onDoneRef.current();
   };
 
   useEffect(() => {
-    closedRef.current = false;
-    playMatchThemeIntro();
+    // Reset timer refs cleanly on unmount while guarding playback against React StrictMode double-mount.
+    // Audio end, mute state, or playback/autoplay errors NEVER close this overlay.
+    if (!sfxStartedRef.current && !closedRef.current) {
+      sfxTimerRef.current = window.setTimeout(() => {
+        sfxTimerRef.current = null;
+        if (closedRef.current || sfxStartedRef.current) return;
+        sfxStartedRef.current = true;
+        playMatchThemeIntro();
+      }, 40);
+    }
 
-    const scheduleAutoClose = (delayMs: number) => {
-      if (closedRef.current) return;
-      cancelWaitRef.current = null;
-      autoCloseTimerRef.current = window.setTimeout(() => {
-        autoCloseTimerRef.current = null;
-        closeOverlay(false);
-      }, delayMs);
-    };
-
-    if (isAllMuted || !voiceEnabled) {
-      scheduleAutoClose(2600);
-    } else {
+    if (voiceEnabled && !voiceStartedRef.current && !closedRef.current) {
       voiceTimerRef.current = window.setTimeout(() => {
         voiceTimerRef.current = null;
-        if (closedRef.current) return;
-        cancelWaitRef.current = playVoiceClipWithCompletion(
-          theme.voiceClipId,
-          () => scheduleAutoClose(450),
-          2600
-        );
+        if (closedRef.current || voiceStartedRef.current) return;
+        voiceStartedRef.current = true;
+        try {
+          playVoiceClip(theme.voiceClipId);
+        } catch {
+          // Keep overlay open even if voice playback fails or autoplay is blocked
+        }
       }, 220);
     }
 
@@ -86,15 +90,14 @@ export function MatchThemeOverlay({
       cleanupTimers();
       stopLongSpeech();
     };
-  }, [themeId, theme.voiceClipId, voiceEnabled, isAllMuted]);
+  }, [theme.voiceClipId, voiceEnabled]);
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={`Klimat partii: ${theme.title}`}
-      onClick={() => closeOverlay(true)}
-      className="fixed inset-0 z-[72] bg-[#1E1A2B]/55 backdrop-blur-[3px] flex items-center justify-center p-4 cursor-pointer animate-sr-backdrop-in"
+      className="fixed inset-0 z-[72] bg-[#1E1A2B]/55 backdrop-blur-[3px] flex items-center justify-center p-4 animate-sr-backdrop-in"
     >
       <div
         style={{
@@ -143,10 +146,7 @@ export function MatchThemeOverlay({
 
         <button
           type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            closeOverlay(true);
-          }}
+          onClick={handleConfirm}
           style={{
             backgroundColor: theme.accent,
             borderColor: theme.accentEdge,
